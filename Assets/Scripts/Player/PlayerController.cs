@@ -236,9 +236,9 @@ namespace LestingCraft
             return false;
         }
 
-        void LockCursor(bool lock)
+        void LockCursor(bool doLock)
         {
-            if (lock)
+            if (doLock)
             {
                 if (Cursor.lockState != CursorLockMode.Locked)
                     Cursor.lockState = CursorLockMode.Locked;
