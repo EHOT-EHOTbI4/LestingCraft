@@ -29,6 +29,52 @@ jobs:
           restore-keys: |
             Library-
 
+      - name: Prepare Docker (move data-root to D:, start service)
+        shell: pwsh
+        run: |
+          # Unity Windows image is huge; the C: drive on windows-2025 runners
+          # only has ~14 GB free. Point Docker's storage at D: where there is
+          # more space, and make sure the Docker service is running (it may
+          # boot stopped on fresh windows-latest runners).
+          $ErrorActionPreference = 'Continue'
+          Write-Host "::group::Disk space before"
+          Get-PSDrive -PSProvider FileSystem | Select-Object Name, @{n='Used(GB)';e={[math]::Round($_.Used/1GB,1)}}, @{n='Free(GB)';e={[math]::Round($_.Free/1GB,1)}} | Format-Table -AutoSize
+          Write-Host "::endgroup::"
+
+          # Start Docker service if it is not running
+          try {
+            (Get-Service -Name com.docker.service -ErrorAction Stop).Start()
+            Write-Host "Docker service started."
+          } catch {
+            Write-Host "Docker service start: $($_.Exception.Message)"
+          }
+
+          # Move Docker data-root to D:\docker
+          $daemonJson = 'C:\ProgramData\Docker\config\daemon.json'
+          $dockerRoot = 'D:\docker'
+          New-Item -ItemType Directory -Path $dockerRoot -Force | Out-Null
+          $config = @{}
+          if (Test-Path $daemonJson) {
+            try { $config = Get-Content $daemonJson -Raw | ConvertFrom-Json } catch {}
+          }
+          $config | Add-Member -NotePropertyName 'data-root' -NotePropertyValue $dockerRoot -Force
+          $config | ConvertTo-Json -Depth 10 | Set-Content $daemonJson -Encoding UTF8
+          Write-Host "Docker data-root set to $dockerRoot"
+
+          # Restart Docker service to pick up new config
+          try {
+            (Get-Service -Name com.docker.service -ErrorAction Stop).Stop()
+            Start-Sleep -Seconds 3
+            (Get-Service -Name com.docker.service -ErrorAction Stop).Start()
+            Write-Host "Docker service restarted."
+          } catch {
+            Write-Host "Docker service restart: $($_.Exception.Message)"
+          }
+
+          Write-Host "::group::Disk space after"
+          Get-PSDrive -PSProvider FileSystem | Select-Object Name, @{n='Used(GB)';e={[math]::Round($_.Used/1GB,1)}}, @{n='Free(GB)';e={[math]::Round($_.Free/1GB,1)}} | Format-Table -AutoSize
+          Write-Host "::endgroup::"
+
       - name: Build with Unity (game-ci/unity-builder@v4)
         uses: game-ci/unity-builder@v4
         env:
