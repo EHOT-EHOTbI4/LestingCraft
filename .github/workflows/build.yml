@@ -29,27 +29,28 @@ jobs:
           restore-keys: |
             Library-
 
-      - name: Prepare Docker (move data-root to D:, start service)
+      - name: Prepare Docker (move data-root to D:, restart daemon)
         shell: pwsh
         run: |
-          # Unity Windows image is huge; the C: drive on windows-2025 runners
-          # only has ~14 GB free. Point Docker's storage at D: where there is
-          # more space, and make sure the Docker service is running (it may
-          # boot stopped on fresh windows-latest runners).
+          # The Unity Windows image is large (~25 GB extracted). On windows-2025
+          # runners the C: drive is small (~27 GB free), while D: has ~150 GB.
+          # Docker stores images on C: by default, so we move its data-root to D:
+          # and restart the Docker daemon so the new config takes effect.
           $ErrorActionPreference = 'Continue'
+
           Write-Host "::group::Disk space before"
-          Get-PSDrive -PSProvider FileSystem | Select-Object Name, @{n='Used(GB)';e={[math]::Round($_.Used/1GB,1)}}, @{n='Free(GB)';e={[math]::Round($_.Free/1GB,1)}} | Format-Table -AutoSize
+          Get-PSDrive -PSProvider FileSystem |
+            Select-Object Name, @{n='Used(GB)';e={[math]::Round($_.Used/1GB,1)}}, @{n='Free(GB)';e={[math]::Round($_.Free/1GB,1)}} |
+            Format-Table -AutoSize
           Write-Host "::endgroup::"
 
-          # Start Docker service if it is not running
-          try {
-            (Get-Service -Name com.docker.service -ErrorAction Stop).Start()
-            Write-Host "Docker service started."
-          } catch {
-            Write-Host "Docker service start: $($_.Exception.Message)"
-          }
+          # Locate any Docker-related Windows services and restart them so the
+          # new daemon.json is picked up. Service names differ across runners
+          # (docker, Docker Desktop, com.docker.service, etc.).
+          $dockerServices = Get-Service | Where-Object { $_.Name -match 'docker' -or $_.DisplayName -match 'docker' }
+          Write-Host "Docker-related services found:"
+          $dockerServices | ForEach-Object { Write-Host "  - $($_.Name) ($($_.DisplayName)) : $($_.Status)" }
 
-          # Move Docker data-root to D:\docker
           $daemonJson = 'C:\ProgramData\Docker\config\daemon.json'
           $dockerRoot = 'D:\docker'
           New-Item -ItemType Directory -Path $dockerRoot -Force | Out-Null
@@ -59,20 +60,36 @@ jobs:
           }
           $config | Add-Member -NotePropertyName 'data-root' -NotePropertyValue $dockerRoot -Force
           $config | ConvertTo-Json -Depth 10 | Set-Content $daemonJson -Encoding UTF8
-          Write-Host "Docker data-root set to $dockerRoot"
+          Write-Host "Docker data-root set to $dockerRoot in $daemonJson"
 
-          # Restart Docker service to pick up new config
+          foreach ($svc in $dockerServices) {
+            try {
+              if ($svc.Status -eq 'Running') {
+                Write-Host "Stopping $($svc.Name)..."
+                $svc.Stop()
+                Start-Sleep -Seconds 5
+              }
+              Write-Host "Starting $($svc.Name)..."
+              $svc.Start()
+              Write-Host "  $($svc.Name) -> $($svc.Status)"
+            } catch {
+              Write-Host "  Could not restart $($svc.Name): $($_.Exception.Message)"
+            }
+          }
+
+          # Give the daemon a moment, then verify the effective data-root
+          Start-Sleep -Seconds 8
           try {
-            (Get-Service -Name com.docker.service -ErrorAction Stop).Stop()
-            Start-Sleep -Seconds 3
-            (Get-Service -Name com.docker.service -ErrorAction Stop).Start()
-            Write-Host "Docker service restarted."
+            $info = docker info --format '{{.DockerRootDir}}' 2>$null
+            Write-Host "Docker effective root dir: $info"
           } catch {
-            Write-Host "Docker service restart: $($_.Exception.Message)"
+            Write-Host "docker info not available yet: $($_.Exception.Message)"
           }
 
           Write-Host "::group::Disk space after"
-          Get-PSDrive -PSProvider FileSystem | Select-Object Name, @{n='Used(GB)';e={[math]::Round($_.Used/1GB,1)}}, @{n='Free(GB)';e={[math]::Round($_.Free/1GB,1)}} | Format-Table -AutoSize
+          Get-PSDrive -PSProvider FileSystem |
+            Select-Object Name, @{n='Used(GB)';e={[math]::Round($_.Used/1GB,1)}}, @{n='Free(GB)';e={[math]::Round($_.Free/1GB,1)}} |
+            Format-Table -AutoSize
           Write-Host "::endgroup::"
 
       - name: Build with Unity (game-ci/unity-builder@v4)
