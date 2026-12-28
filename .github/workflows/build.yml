@@ -39,6 +39,7 @@ jobs:
           targetPlatform: StandaloneWindows64
           buildMethod: -executeMethod LestingCraft.Editor.PipelineBootstrap.BuildWindows
           versioning: None
+          containerRegistryImageVersion: 4
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
