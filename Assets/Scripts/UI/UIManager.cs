@@ -71,7 +71,7 @@ namespace LestingCraft
             if (_font == null)
             {
                 // Fallback: build a font asset from the built-in Arial typeface.
-                var font = new Font("Arial", 90, FontStyle.Regular, FontUsage.Dynamic);
+                var font = new Font("Arial", 90, FontStyle.Normal);
                 _font = TMP_FontAsset.CreateFontAsset(font);
                 _font.atlasPopulationMode = AtlasPopulationMode.Dynamic;
                 if (_font == null)

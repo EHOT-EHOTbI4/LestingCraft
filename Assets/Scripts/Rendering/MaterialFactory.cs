@@ -50,7 +50,8 @@ namespace LestingCraft
                 var def = BlockDatabase.Defs[i];
                 emissive[i] = def.emissive * def.tint.grayscale;
             }
-            m.SetFloats(Shader.PropertyToID("_BlockEmissive"), emissive, BlockTextureFactory.SliceCount);
+            for (int i = 0; i < emissive.Length; i++)
+                m.SetFloat(Shader.PropertyToID("_BlockEmissive[" + i + "]"), emissive[i]);
         }
     }
 }

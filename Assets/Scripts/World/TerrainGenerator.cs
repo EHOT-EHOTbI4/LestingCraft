@@ -15,6 +15,8 @@ namespace LestingCraft
         public byte subsurface;
         public byte water;
         public int biome;
+        public byte treeType;
+        public float treeDensity;
     }
 
     // Pure, Burst-friendly terrain field. No managed state.
@@ -60,7 +62,9 @@ namespace LestingCraft
                 surface = b.surfaceBlock,
                 subsurface = b.subsurfaceBlock,
                 water = b.waterBlock,
-                biome = best
+                biome = best,
+                treeType = b.treeType,
+                treeDensity = b.treeDensity
             };
         }
     }
@@ -123,7 +127,7 @@ namespace LestingCraft
             if (c.treeType != 0 && h > Constants.SeaLevel + 1 &&
                 lx >= 3 && lx <= W - 4 && lz >= 3 && lz <= D - 4)
             {
-                uint r = MathUtil.Hash3(wx, wz, seed + 777);
+                uint r = MathUtil.Hash3(wx, wz, 0, seed + 777);
                 float fr = (float)(r >> 1) / 2147483647f;
                 if (fr < c.treeDensity)
                     PlaceTree(voxels, W2, D2, H2, lx, lz, h, (TreeType)c.treeType, r, (BiomeId)c.biome);

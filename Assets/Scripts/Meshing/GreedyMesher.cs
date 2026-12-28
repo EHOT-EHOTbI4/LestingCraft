@@ -40,9 +40,14 @@ namespace LestingCraft
 
             int3 dims = new int3(W, H, D);
 
-            byte V(int x, int y, int z) => voxels[(x + 1) + W2 * ((z + 1) + D2 * (y + 1))];
-            bool IsLiquid(byte id) => id != 0 && (blockFlags[id] & 2) != 0;
-            bool IsLeaf(byte id) => id != 0 && (blockFlags[id] & 4) != 0;
+            // Capture into locals so local functions can access them (structs
+            // don't allow instance-member access inside local functions).
+            var voxelsLocal = voxels;
+            var blockFlagsLocal = blockFlags;
+
+            byte V(int x, int y, int z) => voxelsLocal[(x + 1) + W2 * ((z + 1) + D2 * (y + 1))];
+            bool IsLiquid(byte id) => id != 0 && (blockFlagsLocal[id] & 2) != 0;
+            bool IsLeaf(byte id) => id != 0 && (blockFlagsLocal[id] & 4) != 0;
 
             bool FaceVisible(byte a, byte b)
             {

@@ -68,8 +68,8 @@ namespace LestingCraft
                 ToggleMode();
 
             // mouse look (works in both modes; disabled while menu is open)
-            float dx = Input.mouseDelta.x * MouseSensitivity;
-            float dy = Input.mouseDelta.y * MouseSensitivity;
+            float dx = Input.GetAxis("Mouse X") * MouseSensitivity;
+            float dy = Input.GetAxis("Mouse Y") * MouseSensitivity;
             _yaw += dx;
             _pitch -= dy;
             _pitch = Mathf.Clamp(_pitch, -1.5f, 1.5f);
@@ -133,7 +133,7 @@ namespace LestingCraft
         // ---------- Fly mode ----------
         void HandleFly()
         {
-            float wheel = Input.mouseScrollDelta.y;
+            float wheel = Input.GetAxis("Mouse ScrollWheel");
             if (wheel != 0f)
                 _flySpeed = Mathf.Clamp(_flySpeed * (1f + wheel * 0.15f), FlySpeedMin, FlySpeedMax);
 

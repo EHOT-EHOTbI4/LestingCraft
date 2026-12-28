@@ -120,8 +120,8 @@ namespace LestingCraft
 
         public void OnWorldMeshed(Chunk chunk)
         {
-            if (!_worldReady && Chunks.IsLoaded(Chunks.WorldXToChunk(Player.transform.position.x),
-                                               Chunks.WorldZToChunk(Player.transform.position.z)))
+            if (!_worldReady && Chunks.IsLoaded(ChunkManager.WorldXToChunk(Player.transform.position.x),
+                                               ChunkManager.WorldZToChunk(Player.transform.position.z)))
             {
                 _worldReady = true;
             }

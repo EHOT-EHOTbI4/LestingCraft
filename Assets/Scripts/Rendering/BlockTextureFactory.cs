@@ -23,12 +23,10 @@ namespace LestingCraft
 
             albedo.wrapMode = TextureWrapMode.Repeat;
             albedo.filterMode = FilterMode.Bilinear;
-            albedo.enableMipMaps = false;
-            albedo.anisotropicFiltering = AnisotropicFiltering.Enable;
+            
             normalArr.wrapMode = TextureWrapMode.Repeat;
             normalArr.filterMode = FilterMode.Bilinear;
-            normalArr.enableMipMaps = false;
-            normalArr.anisotropicFiltering = AnisotropicFiltering.Enable;
+            
 
             for (int id = 0; id < BlockDatabase.Count; id++)
                 FillSlice(albedo, normalArr, id, (BlockType)id);
