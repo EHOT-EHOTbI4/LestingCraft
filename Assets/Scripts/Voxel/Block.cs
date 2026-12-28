@@ -1,0 +1,139 @@
+using UnityEngine;
+
+namespace LestingCraft
+{
+    public enum BlockType : byte
+    {
+        Air = 0,
+        Grass = 1,
+        Dirt = 2,
+        Stone = 3,
+        Sand = 4,
+        Snow = 5,
+        Ice = 6,
+        Water = 7,
+        OakWood = 8,
+        OakLeaves = 9,
+        PineWood = 10,
+        PineLeaves = 11,
+        BirchWood = 12,
+        BirchLeaves = 13,
+        AcaciaWood = 14,
+        AcaciaLeaves = 15,
+        JungleWood = 16,
+        JungleLeaves = 17,
+        Sandstone = 18,
+        Terracotta = 19,
+        Clay = 20,
+        Basalt = 21,
+        Obsidian = 22,
+        Lava = 23,
+        Mycelium = 24,
+        Glowshroom = 25,
+        CoralSand = 26,
+        Gravel = 27,
+        Cobblestone = 28,
+        Bedrock = 29,
+        Podzol = 30,
+        PackedIce = 31,
+        Permafrost = 32,
+        Ash = 33,
+        Bamboo = 34,
+        MossyStone = 35,
+        AutumnLeaves = 36
+    }
+
+    public enum MeshCategory : byte { Opaque = 0, Leaf = 1, Liquid = 2 }
+
+    [System.Serializable]
+    public struct BlockDef
+    {
+        public byte id;
+        public string name;
+        public bool solid;     // participates in player collision
+        public bool opaque;    // blocks light / hides neighbour faces
+        public bool liquid;
+        public bool leaf;      // alpha-cutout, wind sway
+        public float roughness;
+        public float ao;       // baked-ish AO multiplier from texture
+        public float emissive; // 0..1
+        public Color tint;
+    }
+
+    public static class BlockDatabase
+    {
+        public const int Count = 37;
+        public static readonly BlockDef[] Defs = Build();
+
+        static BlockDef[] Build()
+        {
+            var d = new BlockDef[Count];
+            void Set(byte id, string n, bool solid, bool opaque, bool liquid, bool leaf, float r, float ao, float em, Color t)
+            {
+                d[id] = new BlockDef { id = id, name = n, solid = solid, opaque = opaque,
+                    liquid = liquid, leaf = leaf, roughness = r, ao = ao, emissive = em, tint = t };
+            }
+            Color white = Color.white;
+            Set(0, "Air", false, false, false, false, 1f, 1f, 0f, white);
+            Set(1, "Grass", true, true, false, false, 0.9f, 0.85f, 0f, new Color(0.30f,0.62f,0.24f));
+            Set(2, "Dirt", true, true, false, false, 0.95f, 0.9f, 0f, new Color(0.42f,0.30f,0.20f));
+            Set(3, "Stone", true, true, false, false, 0.8f, 0.8f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(4, "Sand", true, true, false, false, 0.95f, 0.95f, 0f, new Color(0.83f,0.74f,0.50f));
+            Set(5, "Snow", true, true, false, false, 0.6f, 0.9f, 0f, new Color(0.92f,0.94f,0.97f));
+            Set(6, "Ice", true, true, false, false, 0.1f, 0.85f, 0f, new Color(0.75f,0.88f,0.95f));
+            Set(7, "Water", false, false, true, false, 0.05f, 1f, 0f, new Color(0.10f,0.34f,0.55f));
+            Set(8, "OakWood", true, true, false, false, 0.75f, 0.85f, 0f, new Color(0.45f,0.32f,0.18f));
+            Set(9, "OakLeaves", true, false, false, true, 0.8f, 0.8f, 0f, new Color(0.20f,0.45f,0.16f));
+            Set(10, "PineWood", true, true, false, false, 0.75f, 0.85f, 0f, new Color(0.40f,0.28f,0.16f));
+            Set(11, "PineLeaves", true, false, false, true, 0.85f, 0.8f, 0f, new Color(0.10f,0.35f,0.16f));
+            Set(12, "BirchWood", true, true, false, false, 0.7f, 0.85f, 0f, new Color(0.78f,0.74f,0.66f));
+            Set(13, "BirchLeaves", true, false, false, true, 0.8f, 0.8f, 0f, new Color(0.45f,0.62f,0.25f));
+            Set(14, "AcaciaWood", true, true, false, false, 0.75f, 0.85f, 0f, new Color(0.55f,0.40f,0.22f));
+            Set(15, "AcaciaLeaves", true, false, false, true, 0.8f, 0.8f, 0f, new Color(0.55f,0.62f,0.20f));
+            Set(16, "JungleWood", true, true, false, false, 0.7f, 0.85f, 0f, new Color(0.48f,0.34f,0.18f));
+            Set(17, "JungleLeaves", true, false, false, true, 0.85f, 0.8f, 0f, new Color(0.12f,0.40f,0.14f));
+            Set(18, "Sandstone", true, true, false, false, 0.9f, 0.9f, 0f, new Color(0.80f,0.70f,0.46f));
+            Set(19, "Terracotta", true, true, false, false, 0.92f, 0.9f, 0f, new Color(0.72f,0.36f,0.22f));
+            Set(20, "Clay", true, true, false, false, 0.9f, 0.9f, 0f, new Color(0.78f,0.55f,0.42f));
+            Set(21, "Basalt", true, true, false, false, 0.7f, 0.75f, 0f, new Color(0.22f,0.22f,0.24f));
+            Set(22, "Obsidian", true, true, false, false, 0.25f, 0.7f, 0f, new Color(0.10f,0.06f,0.16f));
+            Set(23, "Lava", false, false, true, false, 0.3f, 1f, 1f, new Color(1.0f,0.40f,0.05f));
+            Set(24, "Mycelium", true, true, false, false, 0.9f, 0.85f, 0f, new Color(0.45f,0.40f,0.55f));
+            Set(25, "Glowshroom", true, false, false, true, 0.6f, 0.8f, 1f, new Color(0.30f,0.85f,0.95f));
+            Set(26, "CoralSand", true, true, false, false, 0.9f, 0.95f, 0f, new Color(0.93f,0.90f,0.80f));
+            Set(27, "Gravel", true, true, false, false, 0.9f, 0.9f, 0f, new Color(0.50f,0.50f,0.52f));
+            Set(28, "Cobblestone", true, true, false, false, 0.85f, 0.85f, 0f, new Color(0.42f,0.42f,0.44f));
+            Set(29, "Bedrock", true, true, false, false, 0.95f, 0.8f, 0f, new Color(0.20f,0.20f,0.20f));
+            Set(30, "Podzol", true, true, false, false, 0.92f, 0.88f, 0f, new Color(0.52f,0.34f,0.20f));
+            Set(31, "PackedIce", true, true, false, false, 0.08f, 0.85f, 0f, new Color(0.80f,0.92f,0.98f));
+            Set(32, "Permafrost", true, true, false, false, 0.9f, 0.85f, 0f, new Color(0.55f,0.52f,0.50f));
+            Set(33, "Ash", true, true, false, false, 0.95f, 0.9f, 0f, new Color(0.32f,0.32f,0.34f));
+            Set(34, "Bamboo", true, true, false, false, 0.7f, 0.85f, 0f, new Color(0.45f,0.62f,0.30f));
+            Set(35, "MossyStone", true, true, false, false, 0.85f, 0.8f, 0f, new Color(0.35f,0.40f,0.30f));
+            Set(36, "AutumnLeaves", true, false, false, true, 0.8f, 0.8f, 0f, new Color(0.78f,0.42f,0.12f));
+            return d;
+        }
+
+        public static BlockDef Get(byte id) => Defs[id];
+        public static bool IsSolid(byte id) => Defs[id].solid;
+        public static bool IsOpaque(byte id) => Defs[id].opaque;
+        public static bool IsLiquid(byte id) => Defs[id].liquid;
+        public static bool IsLeaf(byte id) => Defs[id].leaf;
+        public static bool IsAir(byte id) => id == 0;
+
+        public static MeshCategory Category(byte id)
+        {
+            if (Defs[id].liquid) return MeshCategory.Liquid;
+            if (Defs[id].leaf) return MeshCategory.Leaf;
+            return MeshCategory.Opaque;
+        }
+
+        // face of block a towards neighbour b should be drawn?
+        public static bool FaceVisible(byte a, byte b)
+        {
+            if (a == 0) return false;
+            if (Defs[a].liquid) return b == 0;
+            return b == 0 || Defs[b].liquid;
+        }
+    }
+}

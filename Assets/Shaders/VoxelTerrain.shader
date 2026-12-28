@@ -1,0 +1,109 @@
+Shader "LestingCraft/VoxelTerrain"
+{
+    Properties
+    {
+        _AlbedoArray ("Albedo Array", 2DArray) = "" {}
+        _NormalArray ("Normal Array", 2DArray) = "" {}
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
+        LOD 100
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode"="UniversalForward" }
+            Cull Back
+            ZWrite On
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fog
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
+            TEXTURE2D_ARRAY(_AlbedoArray);
+            SAMPLER(sampler_AlbedoArray);
+            TEXTURE2D_ARRAY(_NormalArray);
+            SAMPLER(sampler_NormalArray);
+            float _BlockEmissive[64];
+
+            struct Attributes
+            {
+                float3 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float2 uv         : TEXCOORD0;
+                float2 uv2        : TEXCOORD1;
+            };
+
+            struct Varyings
+            {
+                float4 positionHCS : SV_POSITION;
+                float3 normalWS    : TEXCOORD0;
+                float3 positionWS  : TEXCOORD1;
+                float2 uv          : TEXCOORD2;
+                float  slice       : TEXCOORD3;
+                float  fogFactor   : TEXCOORD4;
+                float4 shadowCoord : TEXCOORD5;
+            };
+
+            Varyings vert(Attributes IN)
+            {
+                Varyings OUT;
+                float3 posWS = TransformObjectToWorld(IN.positionOS);
+                OUT.positionWS = posWS;
+                OUT.positionHCS = TransformWorldToHClip(posWS);
+                OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
+                OUT.uv = IN.uv;
+                OUT.slice = IN.uv2.x;
+                OUT.shadowCoord = TransformWorldToShadowCoord(posWS);
+                OUT.fogFactor = ComputeFogFactor(OUT.positionHCS.z);
+                return OUT;
+            }
+
+            half4 frag(Varyings IN) : SV_Target
+            {
+                uint slice = (uint)(IN.slice + 0.5);
+                float2 uvr = frac(IN.uv);
+                float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
+                float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
+                float3 albedo = alb.rgb;
+                float roughness = alb.a;
+                float ao = nrm.a;
+                float3 N = normalize(IN.normalWS);
+
+                Light mainLight = GetMainLight(IN.shadowCoord);
+                half NdotL = saturate(dot(N, mainLight.direction));
+                half3 diffuse = albedo * mainLight.color * mainLight.shadowAttenuation * mainLight.distanceAttenuation * NdotL;
+
+                half3 ambient = albedo * (0.35 + 0.15 * saturate(N.y));
+                float3 viewDir = normalize(GetWorldSpaceViewDir(IN.positionWS));
+                float3 hVec = normalize(mainLight.direction + viewDir);
+                float spec = pow(saturate(dot(N, hVec)), lerp(8.0, 64.0, 1.0 - roughness)) * (1.0 - roughness);
+                half3 specular = mainLight.color * spec * mainLight.shadowAttenuation;
+
+                float emis = _BlockEmissive[slice];
+                half3 color = diffuse + ambient + specular + albedo * emis * 2.0;
+                color *= ao;
+
+                #ifdef _ADDITIONAL_LIGHTS
+                uint lightCount = GetAdditionalLightsCount();
+                for (uint l = 0; l < lightCount; ++l)
+                {
+                    Light al = GetAdditionalLight(l, IN.positionWS);
+                    half nl = saturate(dot(N, al.direction));
+                    color += albedo * al.color * al.shadowAttenuation * al.distanceAttenuation * nl;
+                }
+                #endif
+
+                color = MixFog(color, IN.fogFactor);
+                return half4(color, 1.0);
+            }
+            ENDHLSL
+        }
+    }
+}

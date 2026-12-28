@@ -1,0 +1,27 @@
+# Unity
+*.unity binary
+*.prefab binary
+*.asset binary
+*.mat binary
+*.anim binary
+*.controller binary
+*.overrideController binary
+*.playable binary
+*.timeline binary
+*.scene binary
+*.shadergraph binary
+*.spb binary
+*.spriteAtlas binary
+
+# Text
+*.cs text
+*.shader text
+*.hlsl text
+*.json text
+*.txt text
+*.md text
+*.yml text
+*.yaml text
+
+# Meta files should use LF
+*.meta text

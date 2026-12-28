@@ -1,0 +1,169 @@
+using Unity.Collections;
+using Unity.Mathematics;
+using Unity.Burst;
+using static Unity.Mathematics.math;
+using LestingCraft;
+
+namespace LestingCraft
+{
+    // Output sink for one mesh category. Filled by the greedy mesher.
+    public struct MeshBuffers
+    {
+        public NativeList<float3> positions;
+        public NativeList<float3> normals;
+        public NativeList<float2> uvs;
+        public NativeList<float2> uvs2; // x = texture-array slice (block id)
+        public NativeList<int> indices;
+    }
+
+    [BurstCompile]
+    public struct GreedyMeshJob : IJob
+    {
+        [ReadOnly] public NativeArray<byte> voxels;   // haloed (W+2)x(H+2)x(D+2)
+        [ReadOnly] public NativeArray<byte> blockFlags; // bit0 opaque, bit1 liquid, bit2 leaf
+        public int chunkX;
+        public int chunkZ;
+
+        public MeshBuffers opaque;
+        public MeshBuffers leaf;
+        public MeshBuffers liquid;
+
+        public void Execute()
+        {
+            int W = Constants.ChunkWidth;
+            int H = Constants.ChunkHeight;
+            int D = Constants.ChunkDepth;
+            int W2 = W + 2;
+            int D2 = D + 2;
+            int H2 = H + 2;
+
+            int3 dims = new int3(W, H, D);
+
+            byte V(int x, int y, int z) => voxels[(x + 1) + W2 * ((z + 1) + D2 * (y + 1))];
+            bool IsLiquid(byte id) => id != 0 && (blockFlags[id] & 2) != 0;
+            bool IsLeaf(byte id) => id != 0 && (blockFlags[id] & 4) != 0;
+
+            bool FaceVisible(byte a, byte b)
+            {
+                if (a == 0) return false;
+                if (IsLiquid(a)) return b == 0;
+                return b == 0 || IsLiquid(b);
+            }
+
+            // mask size = max product of two dims = W*H or H*D = 4096
+            NativeArray<byte> mask = new NativeArray<byte>(W * H, Allocator.TempJob);
+
+            for (int d = 0; d < 3; d++)
+            {
+                int u = (d + 1) % 3;
+                int v = (d + 2) % 3;
+                int du = dims[u];
+                int dv = dims[v];
+
+                for (int xd = -1; xd < dims[d]; xd++)
+                {
+                    int n = 0;
+                    for (int jv = 0; jv < dv; jv++)
+                        for (int ju = 0; ju < du; ju++)
+                        {
+                            int3 p = int3(0);
+                            p[d] = xd; p[u] = ju; p[v] = jv;
+                            byte a = V(p.x, p.y, p.z);
+                            int3 q = int3(0); q[d] = 1;
+                            byte b = V(p.x + q.x, p.y + q.y, p.z + q.z);
+
+                            byte mc = 0;
+                            if (a != b)
+                            {
+                                if (FaceVisible(a, b) && a != 0) mc = a;
+                                else if (FaceVisible(b, a) && b != 0) mc = (byte)(-(sbyte)b);
+                            }
+                            mask[n++] = mc;
+                        }
+
+                    n = 0;
+                    for (int j = 0; j < dv; j++)
+                    {
+                        int i = 0;
+                        while (i < du)
+                        {
+                            byte c = mask[j * du + i];
+                            if (c != 0)
+                            {
+                                int w = 1;
+                                while (i + w < du && mask[j * du + i + w] == c) w++;
+                                int hh = 1;
+                                bool ok = true;
+                                while (j + hh < dv && ok)
+                                {
+                                    for (int k = 0; k < w; k++)
+                                    {
+                                        if (mask[(j + hh) * du + i + k] != c) { ok = false; break; }
+                                    }
+                                    if (ok) hh++;
+                                }
+
+                                int plane = xd + 1;
+                                int3 baseP = int3(0); baseP[d] = plane; baseP[u] = i; baseP[v] = j;
+                                int3 duV = int3(0); duV[u] = w;
+                                int3 dvV = int3(0); dvV[v] = hh;
+                                int3 nrm = int3(0); nrm[d] = c > 0 ? 1 : -1;
+                                byte id = (byte)abs((int)c);
+                                bool flip = c < 0;
+
+                                MeshBuffers mb = IsLiquid(id) ? liquid : (IsLeaf(id) ? leaf : opaque);
+                                AppendQuad(ref mb,
+                                    baseP, baseP + duV, baseP + dvV, baseP + duV + dvV,
+                                    nrm, id, w, hh, flip);
+                                if (IsLiquid(id)) liquid = mb; else if (IsLeaf(id)) leaf = mb; else opaque = mb;
+
+                                for (int l = 0; l < hh; l++)
+                                    for (int k = 0; k < w; k++)
+                                        mask[(j + l) * du + i + k] = 0;
+                                i += w;
+                            }
+                            else i++;
+                        }
+                    }
+                }
+            }
+
+            mask.Dispose();
+        }
+
+        static void AppendQuad(ref MeshBuffers mb, float3 p0, float3 p1, float3 p2, float3 p3,
+            float3 nrm, byte id, int w, int hh, bool flip)
+        {
+            int v0 = mb.positions.Length;
+            mb.positions.Add(p0); mb.positions.Add(p1); mb.positions.Add(p2); mb.positions.Add(p3);
+            mb.normals.Add(nrm); mb.normals.Add(nrm); mb.normals.Add(nrm); mb.normals.Add(nrm);
+
+            float2 uv0 = float2(0, 0);
+            float2 uv1 = float2(w, 0);
+            float2 uv2 = float2(0, hh);
+            float2 uv3 = float2(w, hh);
+            if (flip)
+            {
+                mb.uvs.Add(uv0); mb.uvs.Add(uv2); mb.uvs.Add(uv1); mb.uvs.Add(uv3);
+            }
+            else
+            {
+                mb.uvs.Add(uv0); mb.uvs.Add(uv1); mb.uvs.Add(uv2); mb.uvs.Add(uv3);
+            }
+            float2 slice = float2(id, 0);
+            mb.uvs2.Add(slice); mb.uvs2.Add(slice); mb.uvs2.Add(slice); mb.uvs2.Add(slice);
+
+            if (flip)
+            {
+                // reversed winding so the normal points against the swept axis
+                mb.indices.Add(v0); mb.indices.Add(v0 + 2); mb.indices.Add(v0 + 1);
+                mb.indices.Add(v0); mb.indices.Add(v0 + 3); mb.indices.Add(v0 + 2);
+            }
+            else
+            {
+                mb.indices.Add(v0); mb.indices.Add(v0 + 1); mb.indices.Add(v0 + 2);
+                mb.indices.Add(v0); mb.indices.Add(v0 + 2); mb.indices.Add(v0 + 3);
+            }
+        }
+    }
+}

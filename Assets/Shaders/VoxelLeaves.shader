@@ -1,0 +1,97 @@
+Shader "LestingCraft/VoxelLeaves"
+{
+    Properties
+    {
+        _AlbedoArray ("Albedo Array", 2DArray) = "" {}
+        _NormalArray ("Normal Array", 2DArray) = "" {}
+        _WindStrength ("Wind Strength", Range(0,2)) = 0.35
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="TransparentCutout" "Queue"="AlphaTest" }
+        LOD 100
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode"="UniversalForward" }
+            Cull Off
+            ZWrite On
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fog
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
+            TEXTURE2D_ARRAY(_AlbedoArray);
+            SAMPLER(sampler_AlbedoArray);
+            TEXTURE2D_ARRAY(_NormalArray);
+            SAMPLER(sampler_NormalArray);
+            float _WindStrength;
+
+            struct Attributes
+            {
+                float3 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float2 uv         : TEXCOORD0;
+                float2 uv2        : TEXCOORD1;
+            };
+
+            struct Varyings
+            {
+                float4 positionHCS : SV_POSITION;
+                float3 normalWS    : TEXCOORD0;
+                float3 positionWS  : TEXCOORD1;
+                float2 uv          : TEXCOORD2;
+                float  slice       : TEXCOORD3;
+                float  fogFactor   : TEXCOORD4;
+                float4 shadowCoord : TEXCOORD5;
+            };
+
+            Varyings vert(Attributes IN)
+            {
+                Varyings OUT;
+                float3 posOS = IN.positionOS;
+                float3 posWS = TransformObjectToWorld(posOS);
+                float wind = sin(_Time.y * 1.6 + posWS.x * 0.35 + posWS.z * 0.35);
+                posWS.x += wind * _WindStrength * 0.5;
+                posWS.z += cos(_Time.y * 1.3 + posWS.z * 0.3) * _WindStrength * 0.5;
+                OUT.positionWS = posWS;
+                OUT.positionHCS = TransformWorldToHClip(posWS);
+                OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
+                OUT.uv = IN.uv;
+                OUT.slice = IN.uv2.x;
+                OUT.shadowCoord = TransformWorldToShadowCoord(posWS);
+                OUT.fogFactor = ComputeFogFactor(OUT.positionHCS.z);
+                return OUT;
+            }
+
+            half4 frag(Varyings IN) : SV_Target
+            {
+                uint slice = (uint)(IN.slice + 0.5);
+                float2 uvr = frac(IN.uv);
+                float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
+                float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
+                float alpha = alb.a;            // cutout mask stored in albedo.a for leaves
+                clip(alpha - 0.5);
+
+                float3 albedo = alb.rgb;
+                float ao = nrm.a;
+                float3 N = normalize(IN.normalWS);
+
+                Light mainLight = GetMainLight(IN.shadowCoord);
+                half NdotL = saturate(dot(N, mainLight.direction));
+                half3 diffuse = albedo * mainLight.color * mainLight.shadowAttenuation * NdotL;
+                half3 ambient = albedo * (0.4 + 0.2 * saturate(N.y));
+
+                half3 color = (diffuse + ambient) * ao;
+                color = MixFog(color, IN.fogFactor);
+                return half4(color, 1.0);
+            }
+            ENDHLSL
+        }
+    }
+}
