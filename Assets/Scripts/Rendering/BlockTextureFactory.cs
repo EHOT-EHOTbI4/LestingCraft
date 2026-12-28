@@ -85,7 +85,7 @@ namespace LestingCraft
                     else if (block == BlockType.Ice || block == BlockType.PackedIce)
                     {
                         float crack = n3 * 0.5f;
-                        col = tint * lerp(0.85f, 1.05f, (n2 + 1f) * 0.5f) + crack * 0.06f;
+                        col = tint * lerp(0.85f, 1.05f, (n2 + 1f) * 0.5f) + new Color(crack * 0.06f, crack * 0.06f, crack * 0.06f);
                         col.a = 1f;
                         nrm = AoNormal(ao, n3, 0.08f);
                     }
@@ -99,7 +99,7 @@ namespace LestingCraft
                     else if (block == BlockType.Obsidian)
                     {
                         float sheen = n3 * 0.4f;
-                        col = tint * lerp(0.7f, 1.3f, (n1 + 1f) * 0.5f) + sheen * 0.25f;
+                        col = tint * lerp(0.7f, 1.3f, (n1 + 1f) * 0.5f) + new Color(sheen * 0.25f, sheen * 0.25f, sheen * 0.25f);
                         col.a = 1f;
                         nrm = AoNormal(ao, n3, 0.25f);
                     }

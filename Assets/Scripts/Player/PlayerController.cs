@@ -245,8 +245,8 @@ namespace LestingCraft
             }
             else
             {
-                if (Cursor.lockState != CursorLockMode.Normal)
-                    Cursor.lockState = CursorLockMode.Normal;
+                if (Cursor.lockState != CursorLockMode.None)
+                    Cursor.lockState = CursorLockMode.None;
             }
         }
 

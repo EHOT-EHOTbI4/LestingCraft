@@ -178,7 +178,7 @@ namespace LestingCraft
                     voxels = c.Voxels
                 };
 
-                handles[i] = job.Schedule(job.voxels, c.Voxels.Length, 1, default);
+                handles[i] = job.Schedule(c.Voxels.Length, 1, default);
             }
 
             var completion = JobHandle.CombineJobs(handles);
@@ -260,7 +260,7 @@ namespace LestingCraft
             int vcount = mb.positions.Length;
             if (vcount == 0)
             {
-                mesh.MarkNormalsDirty();
+                mesh.RecalculateNormals();
                 return;
             }
 

@@ -67,7 +67,7 @@ namespace LestingCraft
                     Mathf.Sin(t * 0.7f) * 34f,
                     46f + Mathf.Sin(t * 0.5f) * 8f,
                     Mathf.Cos(t * 0.7f) * 34f);
-                MenuCamera.transform.LookAt(0, 30f, 0);
+                MenuCamera.transform.LookAt(new Vector3(0, 30f, 0));
             }
         }
 

@@ -19,7 +19,7 @@ namespace LestingCraft
 
         // main menu
         TMP_Text _titleText, _subtitleText, _seedLabel, _seedHint;
-        InputField _seedInput;
+        TMP_InputField _seedInput;
         Button _playButton, _quitButton;
 
         // pause menu
@@ -71,7 +71,9 @@ namespace LestingCraft
             if (_font == null)
             {
                 // Fallback: build a font asset from the built-in Arial typeface.
-                var font = new Font("Arial", 90, FontStyle.Normal);
+                var font = new Font("Arial");
+                font.size = 90f;
+                font.style = FontStyle.Normal;
                 _font = TMP_FontAsset.CreateFontAsset(font);
                 _font.atlasPopulationMode = AtlasPopulationMode.Dynamic;
                 if (_font == null)
@@ -128,7 +130,6 @@ namespace LestingCraft
             scaler.referenceResolution = new Vector2(1280, 720);
 
             var root = go.transform as RectTransform;
-            root.anchor = anchor;
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
             root.pivot = pivot;
@@ -145,7 +146,7 @@ namespace LestingCraft
             _mainMenuGroup = new GameObject("Group", typeof(CanvasGroup)).AddComponent<CanvasGroup>();
             _mainMenuGroup.transform.SetParent(_mainMenuCanvas.transform, false);
             var gr = _mainMenuGroup.GetComponent<RectTransform>();
-            gr.anchor = Vector2.zero; gr.anchorMin = Vector2.zero; gr.anchorMax = Vector2.one;
+            gr.anchorMin = Vector2.zero; gr.anchorMax = Vector2.one;
             gr.pivot = Vector2.zero; gr.sizeDelta = Vector2.zero;
 
             // glass panel
@@ -188,14 +189,14 @@ namespace LestingCraft
             _pauseGroup = new GameObject("Group", typeof(CanvasGroup)).AddComponent<CanvasGroup>();
             _pauseGroup.transform.SetParent(_pauseCanvas.transform, false);
             var gr = _pauseGroup.GetComponent<RectTransform>();
-            gr.anchor = Vector2.zero; gr.anchorMin = Vector2.zero; gr.anchorMax = Vector2.one;
+            gr.anchorMin = Vector2.zero; gr.anchorMax = Vector2.one;
             gr.pivot = Vector2.zero; gr.sizeDelta = Vector2.zero;
             _pauseGroup.alpha = 0f;
 
             var blurGo = new GameObject("Blur", typeof(RawImage)).AddComponent<RawImage>();
             blurGo.transform.SetParent(_pauseGroup.transform, false);
             var bgr = blurGo.GetComponent<RectTransform>();
-            bgr.anchor = Vector2.zero; bgr.anchorMin = Vector2.zero; bgr.anchorMax = Vector2.one;
+            bgr.anchorMin = Vector2.zero; bgr.anchorMax = Vector2.one;
             bgr.pivot = Vector2.zero; bgr.sizeDelta = Vector2.zero;
             blurGo.GetComponent<RawImage>().raycastTarget = false;
             _blurBackground = blurGo.GetComponent<RawImage>();
@@ -229,10 +230,10 @@ namespace LestingCraft
             cam.targetTexture = rt;
             cam.Render();
             cam.targetTexture = prev;
-            RenderTexture.ReleaseTemporary(rt);
             _blurTexture = new Texture2D(w, h, TextureFormat.RGBA32, false);
             _blurTexture.filterMode = FilterMode.Bilinear;
-            _blurTexture.CreateFromRenderTexture(rt);
+            Graphics.Blit(rt, _blurTexture);
+            RenderTexture.ReleaseTemporary(rt);
             _blurBackground.texture = _blurTexture;
             _blurBackground.color = new Color(0.5f, 0.55f, 0.65f, 0.85f);
         }
@@ -244,7 +245,7 @@ namespace LestingCraft
             _hudGroup = new GameObject("Group", typeof(CanvasGroup)).AddComponent<CanvasGroup>();
             _hudGroup.transform.SetParent(_hudCanvas.transform, false);
             var gr = _hudGroup.GetComponent<RectTransform>();
-            gr.anchor = Vector2.zero; gr.anchorMin = Vector2.zero; gr.anchorMax = Vector2.one;
+            gr.anchorMin = Vector2.zero; gr.anchorMax = Vector2.one;
             gr.pivot = Vector2.zero; gr.sizeDelta = Vector2.zero;
             _hudGroup.alpha = 0f;
 
@@ -252,10 +253,10 @@ namespace LestingCraft
             var hbGo = new GameObject("Hotbar", typeof(RectTransform), typeof(CanvasGroup));
             var hbRoot = hbGo.transform;
             hbRoot.SetParent(_hudGroup.transform, false);
-            hbGo.GetComponent<CanvasGroup>().raycastTarget = false;
+            hbGo.GetComponent<CanvasGroup>().blocksRaycasts = false;
             hbGo.GetComponent<CanvasGroup>().ignoreParentGroups = true;
             var hbr = hbGo.GetComponent<RectTransform>();
-            hbr.anchor = new Vector2(0.5f, 0); hbr.anchorMin = new Vector2(0.5f, 0);
+            hbr.anchorMin = new Vector2(0.5f, 0);
             hbr.anchorMax = new Vector2(0.5f, 0); hbr.pivot = new Vector2(0.5f, 0.5f);
             hbr.sizeDelta = new Vector2(540, 70);
             _hotbarRoot = hbRoot;
@@ -271,8 +272,8 @@ namespace LestingCraft
                 var slotGo = new GameObject($"Slot{i}", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
                 slotGo.transform.SetParent(hbRoot, false);
                 var r = slotGo.GetComponent<RectTransform>();
-                r.anchor = Vector2.zero; r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one;
-                r.pivot = Vector2.center;
+                r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one;
+                r.pivot = new Vector2(0.5f, 0.5f);
                 r.sizeDelta = new Vector2(slotSize, slotSize);
                 r.anchoredPosition = new Vector2(-total / 2f + slotSize / 2f + i * (slotSize + spacing), -2f);
                 var img = slotGo.GetComponent<Image>();
@@ -282,7 +283,7 @@ namespace LestingCraft
                 img.raycastTarget = false;
                 _slots[i] = slotGo;
 
-                var label = MakeText(slotGo.transform, (i + 1).ToString(), Vector2.center,
+                var label = MakeText(slotGo.transform, (i + 1).ToString(), new Vector2(0.5f, 0.5f),
                     Vector2.zero, 22, Color.white, TextAlignment.Center);
                 _slotLabels[i] = label;
             }
@@ -292,8 +293,8 @@ namespace LestingCraft
             // health & stamina bars (bottom right)
             var bars = new GameObject("Stats").transform;
             bars.SetParent(_hudGroup.transform, false);
-            var br = bars.AddComponent<RectTransform>();
-            br.anchor = new Vector2(1, 0); br.anchorMin = new Vector2(1, 0);
+            var br = bars.gameObject.AddComponent<RectTransform>();
+            br.anchorMin = new Vector2(1, 0);
             br.anchorMax = new Vector2(1, 0); br.pivot = new Vector2(1, 0.5f);
             br.sizeDelta = new Vector2(260, 46);
             br.anchoredPosition = new Vector2(-20, 84);
@@ -313,7 +314,7 @@ namespace LestingCraft
             var go = new GameObject("Bar", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
             var r = go.GetComponent<RectTransform>();
-            r.anchor = anchor; r.anchorMin = anchor; r.anchorMax = anchor;
+            r.anchorMin = anchor; r.anchorMax = anchor;
             r.pivot = new Vector2(0, 0.5f);
             r.sizeDelta = new Vector2(240, 18 * heightFrac + 18);
             var img = go.GetComponent<Image>();
@@ -325,7 +326,7 @@ namespace LestingCraft
             var fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
             fillGo.transform.SetParent(go.transform, false);
             var fr = fillGo.GetComponent<RectTransform>();
-            fr.anchor = new Vector2(0, 0); fr.anchorMin = Vector2.zero; fr.anchorMax = Vector2.zero;
+            fr.anchorMin = Vector2.zero; fr.anchorMax = Vector2.zero;
             fr.pivot = new Vector2(0, 0.5f);
             fr.sizeDelta = new Vector2(226, 14);
             fr.anchoredPosition = new Vector2(7, 2);
@@ -344,8 +345,8 @@ namespace LestingCraft
             var go = new GameObject("Panel", typeof(RectTransform), typeof(Image), typeof(Shadow));
             go.transform.SetParent(parent, false);
             var r = go.GetComponent<RectTransform>();
-            r.anchor = anchor; r.anchorMin = anchor; r.anchorMax = anchor;
-            r.pivot = Vector2.center;
+            r.anchorMin = anchor; r.anchorMax = anchor;
+            r.pivot = new Vector2(0.5f, 0.5f);
             r.sizeDelta = size;
             var img = go.GetComponent<Image>();
             img.sprite = _roundedWhite;
@@ -363,8 +364,8 @@ namespace LestingCraft
             var go = new GameObject("Text", typeof(RectTransform), typeof(TMP_Text));
             go.transform.SetParent(parent, false);
             var r = go.GetComponent<RectTransform>();
-            r.anchor = anchor; r.anchorMin = anchor; r.anchorMax = anchor;
-            r.pivot = Vector2.center;
+            r.anchorMin = anchor; r.anchorMax = anchor;
+            r.pivot = new Vector2(0.5f, 0.5f);
             r.sizeDelta = new Vector2(400, 40);
             r.anchoredPosition = offset;
             var tm = go.GetComponent<TMP_Text>();
@@ -381,13 +382,13 @@ namespace LestingCraft
             return tm;
         }
 
-        InputField MakeInputField(Transform parent, Vector2 anchor, Vector2 size)
+        TMP_InputField MakeInputField(Transform parent, Vector2 anchor, Vector2 size)
         {
             var go = new GameObject("SeedField", typeof(RectTransform), typeof(TMP_InputField), typeof(Image));
             go.transform.SetParent(parent, false);
             var r = go.GetComponent<RectTransform>();
-            r.anchor = anchor; r.anchorMin = anchor; r.anchorMax = anchor;
-            r.pivot = Vector2.center;
+            r.anchorMin = anchor; r.anchorMax = anchor;
+            r.pivot = new Vector2(0.5f, 0.5f);
             r.sizeDelta = size;
             var img = go.GetComponent<Image>();
             img.sprite = _roundedDark;
@@ -411,8 +412,8 @@ namespace LestingCraft
             var go = new GameObject("Button", typeof(RectTransform), typeof(Image), typeof(Button), typeof(TMP_Text));
             go.transform.SetParent(parent, false);
             var r = go.GetComponent<RectTransform>();
-            r.anchor = anchor; r.anchorMin = anchor; r.anchorMax = anchor;
-            r.pivot = Vector2.center;
+            r.anchorMin = anchor; r.anchorMax = anchor;
+            r.pivot = new Vector2(0.5f, 0.5f);
             r.sizeDelta = size;
             var img = go.GetComponent<Image>();
             img.sprite = _roundedWhite;
