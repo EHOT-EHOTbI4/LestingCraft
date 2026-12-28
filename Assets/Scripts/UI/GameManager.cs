@@ -20,8 +20,8 @@ namespace LestingCraft
         public UIManager UI;
         public Camera MenuCamera;
 
-        public enum State { Menu, Playing, Paused }
-        public State State { get; private set; }
+        public enum GameState { Menu, Playing, Paused }
+        public GameState State { get; private set; }
 
         bool _worldReady;
         int _activeSeed;
@@ -39,18 +39,18 @@ namespace LestingCraft
 
         void Start()
         {
-            State = State.Menu;
+            State = GameState.Menu;
             UI.ShowMainMenu();
         }
 
         void Update()
         {
-            if (State == State.Playing)
+            if (State == GameState.Playing)
             {
                 if (Input.GetKeyDown(KeyCode.Escape))
                     Pause();
             }
-            else if (State == State.Paused)
+            else if (State == GameState.Paused)
             {
                 if (Input.GetKeyDown(KeyCode.Escape))
                     Resume();
@@ -60,7 +60,7 @@ namespace LestingCraft
         void LateUpdate()
         {
             // golden-hour fly-through behind the menu
-            if (State == State.Menu && MenuCamera != null && UI != null && UI.MenuVisible)
+            if (State == GameState.Menu && MenuCamera != null && UI != null && UI.MenuVisible)
             {
                 float t = Time.time * 0.02f;
                 MenuCamera.transform.position = new Vector3(
@@ -76,7 +76,7 @@ namespace LestingCraft
         {
             _activeSeed = seed;
             Chunks.Seed = seed;
-            State = State.Playing;
+            State = GameState.Playing;
 
             UI.HideAll();
             Player.Paused = false;
@@ -88,8 +88,8 @@ namespace LestingCraft
 
         public void Pause()
         {
-            if (State != State.Playing) return;
-            State = State.Paused;
+            if (State != GameState.Playing) return;
+            State = GameState.Paused;
             Player.Paused = true;
             Player.ReleaseCursor();
             UI.ShowPauseMenu();
@@ -97,8 +97,8 @@ namespace LestingCraft
 
         public void Resume()
         {
-            if (State != State.Paused) return;
-            State = State.Playing;
+            if (State != GameState.Paused) return;
+            State = GameState.Playing;
             Player.Paused = false;
             Player.ReacquireCursor();
             UI.HidePauseMenu();
@@ -106,7 +106,7 @@ namespace LestingCraft
 
         public void QuitToMenu()
         {
-            State = State.Menu;
+            State = GameState.Menu;
             Player.Paused = true;
             Player.ReleaseCursor();
             UI.ShowMainMenu();

@@ -38,7 +38,7 @@ namespace LestingCraft
         void Update()
         {
             if (Player != null && Player.Paused) return;
-            if (GameManager.Instance != null && GameManager.Instance.State != GameManager.State.Playing) return;
+            if (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing) return;
 
             if (Input.GetKeyDown(KeyCode.Alpha1)) SelectSlot(0);
             if (Input.GetKeyDown(KeyCode.Alpha2)) SelectSlot(1);

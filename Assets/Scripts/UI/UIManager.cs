@@ -499,7 +499,7 @@ namespace LestingCraft
         // ---------- per-frame HUD ----------
         void Update()
         {
-            if (GameManager.Instance != null && GameManager.Instance.State != GameManager.State.Playing)
+            if (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing)
                 return;
 
             UpdateHotbarInput();
