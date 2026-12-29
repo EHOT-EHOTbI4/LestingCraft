@@ -23,15 +23,21 @@ namespace LestingCraft.Editor
         [InitializeOnLoadMethod]
         static void OnOpenProject()
         {
-            // Runs on every editor open (including batch-mode CI startup), before
-            // the build target executes. Creates the URP pipeline asset + Main
-            // scene and registers the scene in Build Settings so a standard
-            // `-buildTarget` build (game-ci default, no -executeMethod) picks it up.
-            // NewScene during InitializeOnLoad logs a non-fatal MayUpdate
-            // assertion but still creates the scene (verified in CI run 52452825036).
             EnsureDirectories();
             EnsurePipelineAsset();
-            EnsureScene();
+            // EditorSceneManager.NewScene is unsafe during early InitializeOnLoad
+            // (editor app not yet ready -> MayUpdate assertion aborts the call,
+            // scene never gets created). Defer scene creation until the editor
+            // has finished initializing and the main loop starts; delayCall
+            // fires before game-ci's -executeMethod BuildProject, so the scene
+            // is registered in Build Settings before the build runs.
+            EditorApplication.delayCall += DeferEnsureScene;
+        }
+
+        static void DeferEnsureScene()
+        {
+            try { EnsureScene(); }
+            catch (System.Exception e) { Debug.LogError("LestingCraft bootstrap (scene): " + e.Message); }
         }
 
         [MenuItem("LestingCraft/Bootstrap Project (Pipeline + Scene)")]
