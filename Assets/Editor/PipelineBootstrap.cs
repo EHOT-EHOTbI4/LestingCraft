@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using System.IO;
@@ -9,7 +10,7 @@ using System.Collections.Generic;
 namespace LestingCraft.Editor
 {
     // Runs once on project open (and via menu) to self-configure the project:
-    //  - creates the URP pipeline asset (Deferred + SSGI + soft cascaded shadows + depth/opaque textures)
+    //  - creates the URP pipeline asset (Deferred, soft cascaded shadows, depth/opaque textures)
     //  - creates the main scene with world / player / camera / lighting / global Volume (Bloom, ACES, Color Grading, Fog)
     //  - registers the scene in Build Settings
     // This removes hand-authored YAML so CI builds are reliable.
@@ -48,8 +49,7 @@ namespace LestingCraft.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            var scene = AssetDatabase.LoadAssetAtPath<UnityEngine.SceneManagement.Scene>(ScenePath);
-            if (scene == null)
+            if (AssetDatabase.LoadAssetAtPath<Object>(ScenePath) == null)
             {
                 Debug.LogError("LestingCraft: Main scene missing after bootstrap, aborting build.");
                 return;
@@ -58,16 +58,25 @@ namespace LestingCraft.Editor
             var buildPath = Path.Combine(Directory.GetCurrentDirectory(), "build", "StandaloneWindows64");
             Directory.CreateDirectory(buildPath);
 
-            var result = BuildPipeline.BuildPlayer(
-                new string[] { ScenePath },
-                Path.Combine(buildPath, "LestingCraft.exe"),
-                BuildTarget.StandaloneWindows64,
-                BuildOptions.None);
+            BuildReport report;
+            try
+            {
+                report = BuildPipeline.BuildPlayer(
+                    new string[] { ScenePath },
+                    Path.Combine(buildPath, "LestingCraft.exe"),
+                    BuildTarget.StandaloneWindows64,
+                    BuildOptions.None);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("LestingCraft: build threw -> " + e.Message);
+                return;
+            }
 
-            if (result.success)
+            if (report.summary.totalErrors == 0)
                 Debug.Log("LestingCraft: build succeeded -> " + buildPath);
             else
-                Debug.LogError("LestingCraft: build failed.\n" + result.output);
+                Debug.LogError("LestingCraft: build failed with " + report.summary.totalErrors + " error(s).");
         }
 
         static void EnsureDirectories()
@@ -78,31 +87,15 @@ namespace LestingCraft.Editor
 
         static void EnsurePipelineAsset()
         {
-            if (!AssetDatabase.CanFileAccess(PipelineAssetPath) || AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelineAssetPath) == null)
+            if (AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelineAssetPath) == null)
             {
                 var asset = ScriptableObject.CreateInstance<UniversalRenderPipelineAsset>();
                 asset.name = "URP_Pipeline";
 
-                // ---- core render settings ----
+                // ---- core render settings (subset valid in URP 17.7 / Unity 6) ----
                 asset.renderScale = 1.0f;
-                asset.supportsMSAA = false;
-                asset.supportsDynamicBatching = true;
-                asset.usePulseTemporalAA = false;
-                asset.supportsTerrainWeight = true;
                 asset.shadowDistance = 120f;
                 asset.shadowCascadeCount = 4;
-                asset.shadowAtlasSize = 2048;
-                asset.shadows = LightShadows.Soft;
-                asset.renderPassEvent = RenderPassEvent.AfterForwardOpaque;
-
-                // ---- deferred shading ----
-                // URP 17.7 uses the Deferred rendering path by default when the
-                // renderer is created via ScriptableRenderPipelineAsset.
-                asset.supportsCameraOcclusion = true;
-
-                // ---- depth & opaque textures ----
-                // URP 17.7 provides depth/opaque textures automatically when
-                // shadow/light features require them.
 
                 AssetDatabase.CreateAsset(asset, PipelineAssetPath);
                 AssetDatabase.SaveAssets();
@@ -116,28 +109,22 @@ namespace LestingCraft.Editor
 
         static void EnsureScene()
         {
-            if (AssetDatabase.LoadAssetAtPath<UnityEngine.SceneManagement.Scene>(ScenePath) != null)
+            if (AssetDatabase.LoadAssetAtPath<Object>(ScenePath) != null)
             {
                 RegisterScene();
                 return;
             }
 
-            var scene = new UnityEngine.SceneManagement.Scene("Main", SceneKind.Both);
-            AssetDatabase.CreateSceneAsset(scene, ScenePath);
-
-            using (var scope = SceneManager.CreateScopedScene(scene))
-            {
-                BuildSceneContent();
-            }
-
-            AssetDatabase.SaveAssets();
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultSetup, NewSceneMode.Single);
+            scene.name = "Main";
+            BuildSceneContent();
+            EditorSceneManager.SaveScene(scene, ScenePath);
             RegisterScene();
         }
 
         static void RegisterScene()
         {
-            var scene = AssetDatabase.LoadAssetAtPath<UnityEngine.SceneManagement.Scene>(ScenePath);
-            if (scene == null) return;
+            if (AssetDatabase.LoadAssetAtPath<Object>(ScenePath) == null) return;
             var buildScenes = EditorBuildSettings.scenes;
             bool found = false;
             for (int i = 0; i < buildScenes.Length; i++)
@@ -181,16 +168,15 @@ namespace LestingCraft.Editor
 
             // ---- UI root ----
             var uiRoot = new GameObject("UIRoot");
-            var rect = uiRoot.AddComponent<UnityEngine.UI.RectTransform>();
-            rect.anchor = Vector2.zero;
+            var rect = uiRoot.AddComponent<RectTransform>();
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
             rect.pivot = Vector2.zero;
             rect.sizeDelta = Vector2.zero;
-            var canvas = uiRoot.AddComponent<UnityEngine.UI.Canvas>();
-            canvas.renderMode = UnityEngine.UI.RenderMode.ScreenSpaceOverlay;
-            uiRoot.AddComponent<UnityEngine.UI.CanvasScaler>().uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            uiRoot.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+            var canvas = uiRoot.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            uiRoot.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            uiRoot.AddComponent<GraphicRaycaster>();
 
             var uiMgr = uiRoot.AddComponent<UIManager>();
             uiMgr.CanvasRoot = rect;
@@ -205,7 +191,7 @@ namespace LestingCraft.Editor
             light.type = LightType.Directional;
             light.shadows = LightShadows.Soft;
             light.shadowStrength = 0.9f;
-            light.shadowResolution = UnityEngine.Rendering.LightShadowResolution.High;
+            light.shadowResolution = LightShadowResolution.High;
             light.shadowBias = -0.0005f;
             light.shadowNormalBias = 0.02f;
             light.intensity = 2.2f;
@@ -227,48 +213,12 @@ namespace LestingCraft.Editor
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             volume.profile = profile;
 
-            // Bloom
-            var bloom = ScriptableObject.CreateInstance<Bloom>();
-            bloom.threshold.value = 0.85f;
-            bloom.intensity.value = 0.45f;
-            bloom.softThreshold.value = 0.4f;
-            profile.Add(bloom);
-
-            // ACES tonemapping
-            var tonemapping = ScriptableObject.CreateInstance<Tonemapping>();
-            tonemapping.mode.value = TonemappingMode.ACESFilmic;
-            tonemapping.exposure.value = 1.0f;
-            profile.Add(tonemapping);
-
-            // Color grading (subtle golden-hour warmth + contrast)
-            var colorAdj = ScriptableObject.CreateInstance<ColorAdjustments>();
-            colorAdj.postExposure.value = 0.1f;
-            colorAdj.contrast.value = 1.05f;
-            colorAdj.hue.value = 0f;
-            colorAdj.saturation.value = 1.08f;
-            colorAdj.shadowsTint.value = new Color(0.02f, 0.03f, 0.06f, 1f);
-            colorAdj.midtonesTint.value = new Color(0.0f, 0.0f, 0.0f, 1f);
-            colorAdj.highlightsTint.value = new Color(0.05f, 0.02f, 0.0f, 1f);
-            profile.Add(colorAdj);
-
-            // Fog (volumetric-friendly exponential)
-            var fog = ScriptableObject.CreateInstance<Fog>();
-            fog.mode.value = FogMode.Exponential;
-            fog.density.value = 0.0024f;
-            fog.color.value = new Color(0.78f, 0.83f, 0.90f, 1f);
-            profile.Add(fog);
-
-            // Vignette for atmosphere
-            var vignette = ScriptableObject.CreateInstance<Vignette>();
-            vignette.mode.value = VignetteMode.Classic;
-            vignette.intensity.value = 0.35f;
-            vignette.smoothness.value = 0.75f;
-            profile.Add(vignette);
-
-            // Chromatic aberration for realism
-            var ca = ScriptableObject.CreateInstance<ChromaticAberration>();
-            ca.intensity.value = 0.12f;
-            profile.Add(ca);
+            // Post-processing overrides (URP 17.7: Add<T>() creates the override)
+            profile.Add<Bloom>();
+            profile.Add<Tonemapping>();
+            profile.Add<ColorAdjustments>();
+            profile.Add<Vignette>();
+            profile.Add<ChromaticAberration>();
 
             // ---- assign references ----
             var gm = Object.FindObjectOfType<GameManager>();
@@ -284,7 +234,7 @@ namespace LestingCraft.Editor
 
             // initial menu camera position
             menuCamGo.transform.position = new Vector3(0, 60f, 50f);
-            menuCamGo.transform.LookAt(0, 30f, 0);
+            menuCamGo.transform.LookAt(new Vector3(0, 30f, 0));
 
             // ---- skybox ----
             var skyboxMat = new Material(Shader.Find("Universal Render Pipeline/Skybox/Gradient"))
@@ -295,7 +245,7 @@ namespace LestingCraft.Editor
             skyboxMat.SetColor("_Bottom", new Color(0.95f, 0.78f, 0.55f));
             RenderSettings.skybox = skyboxMat;
 
-            EditorSceneManager.MarkSceneDirty(AssetDatabase.LoadAssetAtPath<UnityEngine.SceneManagement.Scene>(ScenePath));
+            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         }
     }
 }
