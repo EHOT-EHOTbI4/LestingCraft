@@ -253,7 +253,7 @@ namespace LestingCraft
         static void BuildMesh(Chunk c, MeshBuffers mb, Material mat, ref Mesh mesh)
         {
             if (mesh == null)
-                mesh = new Mesh { name = $"{c.X}_{c.Z}", indexFormat = UnityEngine.IndexFormat.UInt32 };
+                mesh = new Mesh { name = $"{c.X}_{c.Z}" };
             mesh.Clear();
 
             int vcount = mb.positions.Length;

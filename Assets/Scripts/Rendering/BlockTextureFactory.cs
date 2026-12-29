@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Mathematics;
 using static Unity.Mathematics.math;
 using LestingCraft;
 

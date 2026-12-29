@@ -73,8 +73,6 @@ namespace LestingCraft
             {
                 // Fallback: build a font asset from the built-in Arial typeface.
                 var font = new Font("Arial");
-                font.fontSize = 90f;
-                font.fontStyle = FontStyle.Normal;
                 _font = TMP_FontAsset.CreateFontAsset(font);
                 _font.atlasPopulationMode = AtlasPopulationMode.Dynamic;
                 if (_font == null)
@@ -404,7 +402,7 @@ namespace LestingCraft
             input.characterLimit = 12;
             input.textComponent.color = Color.white;
             input.textComponent.fontSize = 22;
-            input.textComponent.alignment = TextAlignment.Center;
+            input.textComponent.alignment = (TextAlignmentOptions)TextAlignment.Center;
             input.textComponent.raycastTarget = false;
             input.textComponent.margin = new Vector4(8, 8, 4, 4);
             return input;
@@ -435,7 +433,7 @@ namespace LestingCraft
             tm.text = label;
             tm.fontSize = 20;
             tm.color = Color.white;
-            tm.alignment = TextAlignment.Center;
+            tm.alignment = (TextAlignmentOptions)TextAlignment.Center;
             tm.raycastTarget = false;
             tm.margin = new Vector4(4, 4, 4, 4);
             _allTexts.Add(tm);
