@@ -207,14 +207,14 @@ namespace LestingCraft
             // (y=120, above terrain) but aim the camera DOWN at the terrain so the
             // world is visible. Pause the player first: its Update() would otherwise
             // override the camera transform with mouse-look + walk physics.
+            float sx = Constants.ChunkWidth * 2f;
+            float sz = Constants.ChunkDepth * 2f;
             if (gm != null && gm.Player != null)
             {
                 gm.Player.Paused = true;
                 var cam = gm.Player.GetComponent<Camera>();
                 if (cam != null)
                 {
-                    float sx = Constants.ChunkWidth * 2f;
-                    float sz = Constants.ChunkDepth * 2f;
                     // camera back + up from spawn, looking down at the terrain ahead
                     Vector3 shotPos = new Vector3(sx, 120f, sz + 26f);
                     gm.Player.transform.position = shotPos;
@@ -230,6 +230,29 @@ namespace LestingCraft
 
             // Ensure the frame we want is fully presented before reading pixels.
             yield return new WaitForEndOfFrame();
+
+            // ---- diagnostics: figure out what the camera is actually seeing ----
+            string diag = "";
+            try
+            {
+                var cam2 = (gm != null && gm.Player != null) ? gm.Player.GetComponent<Camera>() : null;
+                diag += "camPos=" + (cam2 != null ? cam2.transform.position.ToString() : "null") + "; ";
+                diag += "camFwd=" + (cam2 != null ? cam2.transform.forward.ToString() : "null") + "; ";
+                // scan the column at the spawn for the surface (first solid block from top)
+                int surfY = -1; byte surfBlock = 0;
+                for (int y = 200; y >= 0; y--)
+                {
+                    byte b = chunks != null ? chunks.GetBlock((int)sx, y, (int)sz) : (byte)BlockType.Air;
+                    if (b != (byte)BlockType.Air) { surfY = y; surfBlock = b; break; }
+                }
+                diag += "spawnSurfY=" + surfY + " block=" + surfBlock + "; ";
+                diag += "chunkCount=" + (chunks != null ? chunks.ChunkCount : -1) + "; ";
+                diag += "res=" + Screen.width + "x" + Screen.height + "; ";
+            }
+            catch (System.Exception e)
+            {
+                diag += "diagError=" + e.Message + "; ";
+            }
 
             // Capture screenshot to the current working directory (the workflow
             // runs the exe from build/StandaloneWindows64, so the PNG lands there).
@@ -260,12 +283,12 @@ namespace LestingCraft
 
                 byte[] png = PngEncoder.EncodePNG(width, height, tex.GetPixels32());
                 File.WriteAllBytes(path, png);
-                File.WriteAllText(statusPath, "OK " + width + "x" + height + " " + png.Length + " bytes");
+                File.WriteAllText(statusPath, "OK " + width + "x" + height + " " + png.Length + " bytes | " + diag);
                 Debug.Log("LestingCraft: screenshot captured -> " + path + " (" + width + "x" + height + ", " + png.Length + " bytes)");
             }
             catch (System.Exception e)
             {
-                File.WriteAllText(statusPath, "FAIL " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace);
+                File.WriteAllText(statusPath, "FAIL " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace + "\n| " + diag);
                 Debug.LogError("LestingCraft: screenshot failed -> " + e.Message);
             }
 
