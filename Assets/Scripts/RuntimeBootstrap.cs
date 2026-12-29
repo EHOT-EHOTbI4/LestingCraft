@@ -3,7 +3,6 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
-using System;
 using System.Collections;
 using System.IO;
 
@@ -33,21 +32,27 @@ namespace LestingCraft
             // Actions workflow to produce a real in-game screenshot artifact.
             if (HasScreenshotArg())
             {
-                StartCoroutine(ScreenshotRoutine());
+                var runner = new GameObject("ScreenshotRunner");
+                runner.AddComponent<ScreenshotRunner>();
             }
         }
 
         static bool HasScreenshotArg()
         {
-            var args = Environment.GetCommandLineArgs();
+            var args = System.Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--lc-screenshot") return true;
             }
             return false;
         }
+    }
 
-        static IEnumerator ScreenshotRoutine()
+    // MonoBehaviour runner that captures a screenshot for CI.
+    // Needs a MonoBehaviour to use StartCoroutine (static classes can't).
+    public class ScreenshotRunner : MonoBehaviour
+    {
+        IEnumerator ScreenshotRoutine()
         {
             // Wait one frame for scene content to be fully set up.
             yield return null;
@@ -98,6 +103,12 @@ namespace LestingCraft
 
             Application.Quit();
         }
+
+        void Start()
+        {
+            StartCoroutine(ScreenshotRoutine());
+        }
+    }
 
         static void BuildSceneContent()
         {
