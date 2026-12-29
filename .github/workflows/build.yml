@@ -167,6 +167,13 @@ jobs:
           } else {
             Write-Host "::warning::screenshot_status.txt not found (game may not have reached the capture step)"
           }
+          # Dump ChunkManager error file if Awake threw (surfaces root cause).
+          $cmErr = "build\StandaloneWindows64\chunkmanager_error.txt"
+          if (Test-Path $cmErr) {
+            Write-Host "::group::chunkmanager error"
+            Get-Content $cmErr
+            Write-Host "::endgroup::"
+          }
           # Screenshot should be in the exe directory. If it was written to the
           # repo root (CWD fallback), move it into the exe directory.
           $shotInBuild = Test-Path "build\StandaloneWindows64\screenshot.png"

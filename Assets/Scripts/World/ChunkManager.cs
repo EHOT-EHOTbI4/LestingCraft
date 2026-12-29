@@ -39,6 +39,26 @@ namespace LestingCraft
 
         void Awake()
         {
+            try
+            {
+                InitInternal();
+            }
+            catch (System.Exception e)
+            {
+                // Unity disables a component whose Awake throws; write the error
+                // to disk so the CI status file can surface the root cause.
+                try
+                {
+                    System.IO.File.WriteAllText("chunkmanager_error.txt",
+                        e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace);
+                }
+                catch { }
+                throw;
+            }
+        }
+
+        void InitInternal()
+        {
             _blockFlags = new NativeArray<byte>((int)BlockDatabase.Count, Allocator.Persistent);
             for (int i = 0; i < BlockDatabase.Count; i++)
             {
