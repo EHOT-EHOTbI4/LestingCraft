@@ -106,16 +106,21 @@ namespace LestingCraft.Editor
             // only referenced at runtime via Shader.Find, which Unity cannot
             // statically trace and would otherwise discard).
             //
+            // Materials are placed under Assets/Resources/LC/ so they are
+            // (a) included in the build (preventing shader stripping) and
+            // (b) loadable at runtime via Resources.Load (runtime-safe fallback
+            //     when Shader.Find unexpectedly returns null).
+            //
             // We load shaders by asset path (with an explicit import) rather than
             // via Shader.Find: InitializeOnLoadMethod runs before the asset
             // database finishes importing, so Shader.Find returns null at this
             // point and the materials would never be created.
             AssetDatabase.Refresh();
-            CreateMaterialIfMissing("Assets/Settings/Mat_VoxelTerrain.mat",
+            CreateMaterialIfMissing("Assets/Resources/LC/Mat_VoxelTerrain.mat",
                 "Assets/Shaders/VoxelTerrain.shader");
-            CreateMaterialIfMissing("Assets/Settings/Mat_VoxelLeaves.mat",
+            CreateMaterialIfMissing("Assets/Resources/LC/Mat_VoxelLeaves.mat",
                 "Assets/Shaders/VoxelLeaves.shader");
-            CreateMaterialIfMissing("Assets/Settings/Mat_VoxelWater.mat",
+            CreateMaterialIfMissing("Assets/Resources/LC/Mat_VoxelWater.mat",
                 "Assets/Shaders/VoxelWater.shader");
         }
 

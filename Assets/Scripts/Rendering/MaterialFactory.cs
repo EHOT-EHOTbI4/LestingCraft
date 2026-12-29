@@ -8,7 +8,7 @@ namespace LestingCraft
     {
         public static Material CreateOpaque(Texture2DArray albedo, Texture2DArray normal)
         {
-            var m = NewMaterial(Shader.Find("LestingCraft/VoxelTerrain"), "Assets/Settings/Mat_VoxelTerrain.mat", "LC_VoxelTerrain");
+            var m = NewMaterial(Shader.Find("LestingCraft/VoxelTerrain"), "LC/Mat_VoxelTerrain", "LC_VoxelTerrain");
             m.SetTexture(Shader.PropertyToID("_AlbedoArray"), albedo);
             m.SetTexture(Shader.PropertyToID("_NormalArray"), normal);
             SetEmissive(m);
@@ -17,7 +17,7 @@ namespace LestingCraft
 
         public static Material CreateLeaf(Texture2DArray albedo, Texture2DArray normal)
         {
-            var m = NewMaterial(Shader.Find("LestingCraft/VoxelLeaves"), "Assets/Settings/Mat_VoxelLeaves.mat", "LC_VoxelLeaves");
+            var m = NewMaterial(Shader.Find("LestingCraft/VoxelLeaves"), "LC/Mat_VoxelLeaves", "LC_VoxelLeaves");
             m.SetTexture(Shader.PropertyToID("_AlbedoArray"), albedo);
             m.SetTexture(Shader.PropertyToID("_NormalArray"), normal);
             m.SetFloat(Shader.PropertyToID("_WindStrength"), 0.35f);
@@ -26,7 +26,7 @@ namespace LestingCraft
 
         public static Material CreateWater(Color shallow, Color deep, bool isLava)
         {
-            var m = NewMaterial(Shader.Find("LestingCraft/VoxelWater"), "Assets/Settings/Mat_VoxelWater.mat", isLava ? "LC_VoxelLava" : "LC_VoxelWater");
+            var m = NewMaterial(Shader.Find("LestingCraft/VoxelWater"), "LC/Mat_VoxelWater", isLava ? "LC_VoxelLava" : "LC_VoxelWater");
             m.SetColor(Shader.PropertyToID("_ShallowColor"), shallow);
             m.SetColor(Shader.PropertyToID("_DeepColor"), deep);
             m.SetFloat(Shader.PropertyToID("_Lava"), isLava ? 1f : 0f);
@@ -35,13 +35,13 @@ namespace LestingCraft
 
         // Create a Material from the shader. If Shader.Find returns null (shaders
         // were stripped from the IL2CPP build and not preserved via asset
-        // references), fall back to loading the pre-built material asset so the
-        // runtime keeps working regardless of stripping.
-        static Material NewMaterial(Shader shader, string fallbackAssetPath, string name)
+        // references), fall back to loading the pre-built material asset (under
+        // Resources/) so the runtime keeps working regardless of stripping.
+        static Material NewMaterial(Shader shader, string fallbackResourcePath, string name)
         {
             if (shader == null)
             {
-                var mat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(fallbackAssetPath);
+                var mat = Resources.Load<Material>(fallbackResourcePath);
                 if (mat != null)
                 {
                     // Duplicate so each chunk gets its own material instance
@@ -49,7 +49,7 @@ namespace LestingCraft
                     mat.name = name;
                     return mat;
                 }
-                Debug.LogError($"[LestingCraft] Shader not found and no fallback material at '{fallbackAssetPath}'.");
+                Debug.LogError($"[LestingCraft] Shader not found and no fallback material at Resources path '{fallbackResourcePath}'.");
                 return new Material(Shader.Find("Universal Render Pipeline/Lit"));
             }
             return new Material(shader) { name = name };
