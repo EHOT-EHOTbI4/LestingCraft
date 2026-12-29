@@ -300,7 +300,9 @@ namespace LestingCraft
             // zlib header (CMF=0x78, FLG=0x01 -> default compression, no dict)
             ms.WriteByte(0x78);
             ms.WriteByte(0x01);
-            using (var deflate = new DeflateStream(ms, CompressionMode.Compress))
+            // leaveOpen:true so disposing the DeflateStream does not close ms
+            // (we still need to write the Adler32 trailer below).
+            using (var deflate = new DeflateStream(ms, CompressionMode.Compress, leaveOpen: true))
             {
                 deflate.Write(data, 0, data.Length);
             }
