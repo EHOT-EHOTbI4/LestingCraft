@@ -115,6 +115,7 @@ namespace LestingCraft.Editor
             // via Shader.Find: InitializeOnLoadMethod runs before the asset
             // database finishes importing, so Shader.Find returns null at this
             // point and the materials would never be created.
+            Directory.CreateDirectory(Path.GetDirectoryName("Assets/Resources/LC/Mat_VoxelTerrain.mat"));
             AssetDatabase.Refresh();
             CreateMaterialIfMissing("Assets/Resources/LC/Mat_VoxelTerrain.mat",
                 "Assets/Shaders/VoxelTerrain.shader");
