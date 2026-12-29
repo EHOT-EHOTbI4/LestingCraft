@@ -113,11 +113,10 @@ namespace LestingCraft.Editor
                 return;
             }
 
-            Scene scene = AssetDatabase.CreateScene(ScenePath);
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             scene.name = "Main";
-            EditorSceneManager.OpenScene(scene, OpenSceneMode.Single);
             BuildSceneContent();
-            EditorSceneManager.SaveScene(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
             RegisterScene();
         }
 
