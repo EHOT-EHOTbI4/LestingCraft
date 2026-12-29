@@ -5,6 +5,7 @@ using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using System.Collections;
 using System.IO;
+using System.IO.Compression;
 
 namespace LestingCraft
 {
@@ -188,25 +189,26 @@ namespace LestingCraft
             // Extra settle time for rendering to catch up.
             yield return new WaitForSeconds(2f);
 
+            // Ensure the frame we want is fully presented before reading pixels.
+            yield return new WaitForEndOfFrame();
+
             // Capture screenshot to the current working directory (the workflow
             // runs the exe from build/StandaloneWindows64, so the PNG lands there).
-            // Uses Texture2D.ReadPixels + EncodeToPNG (core-module APIs) instead of
-            // ScreenCapture, which lives in the UnityEngine.ScreenCaptureModule
-            // assembly that is not referenced in this project.
+            // Uses Texture2D.ReadPixels + a self-contained PNG encoder (built on
+            // System.IO.Compression) instead of ScreenCapture / ImageConversion,
+            // whose module assemblies are not referenced in this project.
             string path = "screenshot.png";
             try
             {
-                // Ensure the frame we want is fully presented before reading pixels.
-                yield return new WaitForEndOfFrame();
-
                 int width = Screen.width;
                 int height = Screen.height;
                 var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
-                byte[] bytes = tex.EncodeToPNG();
-                File.WriteAllBytes(path, bytes);
-                Debug.Log("LestingCraft: screenshot captured -> " + path + " (" + width + "x" + height + ", " + bytes.Length + " bytes)");
+
+                byte[] png = PngEncoder.EncodePNG(width, height, tex.GetPixels32());
+                File.WriteAllBytes(path, png);
+                Debug.Log("LestingCraft: screenshot captured -> " + path + " (" + width + "x" + height + ", " + png.Length + " bytes)");
             }
             catch (System.Exception e)
             {
@@ -222,6 +224,150 @@ namespace LestingCraft
         void Start()
         {
             StartCoroutine(ScreenshotRoutine());
+        }
+    }
+
+    // Minimal, self-contained PNG encoder.
+    // Avoids UnityEngine.ImageConversionModule / ScreenCaptureModule (not
+    // referenced in this project) by writing a valid PNG directly using
+    // System.IO.Compression.DeflateStream + manual CRC32 / Adler32 / zlib framing.
+    static class PngEncoder
+    {
+        static readonly uint[] CrcTable = BuildCrcTable();
+
+        static uint[] BuildCrcTable()
+        {
+            var table = new uint[256];
+            for (uint n = 0; n < 256; n++)
+            {
+                uint c = n;
+                for (int k = 0; k < 8; k++)
+                {
+                    c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+                }
+                table[n] = c;
+            }
+            return table;
+        }
+
+        static uint Crc32(byte[] data)
+        {
+            uint c = 0xFFFFFFFFu;
+            for (int i = 0; i < data.Length; i++)
+            {
+                c = CrcTable[(c ^ data[i]) & 0xFF] ^ (c >> 8);
+            }
+            return c ^ 0xFFFFFFFFu;
+        }
+
+        static uint Adler32(byte[] data)
+        {
+            uint a = 1, b = 0;
+            foreach (byte bt in data)
+            {
+                a = (a + bt) % 65521;
+                b = (b + a) % 65521;
+            }
+            return (b << 16) | a;
+        }
+
+        static void WriteBE32(Stream s, uint v)
+        {
+            s.WriteByte((byte)(v >> 24));
+            s.WriteByte((byte)(v >> 16));
+            s.WriteByte((byte)(v >> 8));
+            s.WriteByte((byte)v);
+        }
+
+        static byte[] ZlibCompress(byte[] data)
+        {
+            using var ms = new MemoryStream();
+            // zlib header (CMF=0x78, FLG=0x01 -> default compression, no dict)
+            ms.WriteByte(0x78);
+            ms.WriteByte(0x01);
+            using (var deflate = new DeflateStream(ms, CompressionMode.Compress))
+            {
+                deflate.Write(data, 0, data.Length);
+            }
+            uint adler = Adler32(data);
+            ms.WriteByte((byte)(adler >> 24));
+            ms.WriteByte((byte)(adler >> 16));
+            ms.WriteByte((byte)(adler >> 8));
+            ms.WriteByte((byte)adler);
+            return ms.ToArray();
+        }
+
+        static void WriteChunk(Stream s, string type, byte[] data)
+        {
+            byte[] typeBytes = System.Text.Encoding.ASCII.GetBytes(type);
+            WriteBE32(s, (uint)data.Length);
+            s.Write(typeBytes, 0, 4);
+            s.Write(data, 0, data.Length);
+            // CRC over type + data
+            var crcInput = new byte[4 + data.Length];
+            System.Buffer.BlockCopy(typeBytes, 0, crcInput, 0, 4);
+            System.Buffer.BlockCopy(data, 0, crcInput, 4, data.Length);
+            WriteBE32(s, Crc32(crcInput));
+        }
+
+        public static byte[] EncodePNG(int width, int height, Color32[] pixels)
+        {
+            int stride = width * 4;
+            // Build raw scanlines: each row prefixed with filter byte 0 (None).
+            // ReadPixels/GetPixels32 returns rows bottom-up; PNG expects top-down,
+            // so flip the row order.
+            var raw = new byte[(stride + 1) * height];
+            for (int y = 0; y < height; y++)
+            {
+                int srcRow = height - 1 - y;
+                int srcOff = srcRow * stride;
+                int dstOff = y * (stride + 1);
+                raw[dstOff] = 0;
+                // Copy RGBA bytes directly (color type 6 = RGBA, 8-bit).
+                // pixels[] is R,G,B,A interleaved, matching PNG RGBA order.
+                for (int x = 0; x < width; x++)
+                {
+                    int p = srcOff + x * 4;
+                    int d = dstOff + 1 + x * 4;
+                    raw[d] = (byte)pixels[p].r;
+                    raw[d + 1] = (byte)pixels[p].g;
+                    raw[d + 2] = (byte)pixels[p].b;
+                    raw[d + 3] = (byte)pixels[p].a;
+                }
+            }
+
+            byte[] compressed = ZlibCompress(raw);
+
+            using var ms = new MemoryStream();
+            // PNG signature
+            ms.Write(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+
+            // IHDR
+            var ihdr = new byte[13];
+            WriteBE322(ihdr, 0, (uint)width);
+            WriteBE322(ihdr, 4, (uint)height);
+            ihdr[8] = 8;   // bit depth
+            ihdr[9] = 6;   // color type: RGBA
+            ihdr[10] = 0;  // compression
+            ihdr[11] = 0;  // filter
+            ihdr[12] = 0;  // interlace
+            WriteChunk(ms, "IHDR", ihdr);
+
+            // IDAT
+            WriteChunk(ms, "IDAT", compressed);
+
+            // IEND
+            WriteChunk(ms, "IEND", new byte[0]);
+
+            return ms.ToArray();
+        }
+
+        static void WriteBE322(byte[] buf, int offset, uint v)
+        {
+            buf[offset] = (byte)(v >> 24);
+            buf[offset + 1] = (byte)(v >> 16);
+            buf[offset + 2] = (byte)(v >> 8);
+            buf[offset + 3] = (byte)v;
         }
     }
 }
