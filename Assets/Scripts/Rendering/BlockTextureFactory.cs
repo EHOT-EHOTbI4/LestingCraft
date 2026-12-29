@@ -36,6 +36,10 @@ namespace LestingCraft
             for (int id = BlockDatabase.Count; id < SliceCount; id++)
                 FillSlice(albedo, normalArr, id, BlockType.Stone);
 
+            // upload pixel data to the GPU
+            albedo.Apply();
+            normalArr.Apply();
+
             return (albedo, normalArr);
         }
 
@@ -143,8 +147,8 @@ namespace LestingCraft
                 }
             }
 
-            albedo.SetPixelData(colors, 0, id);
-            normalArr.SetPixelData(normals, 0, id);
+            albedo.SetPixels(colors, 0, id);
+            normalArr.SetPixels(normals, 0, id);
         }
 
         static Color AoNormal(float ao, float n3, float rough)
