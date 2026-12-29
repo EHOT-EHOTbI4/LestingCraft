@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using System.IO;
@@ -58,7 +59,7 @@ namespace LestingCraft.Editor
             var buildPath = Path.Combine(Directory.GetCurrentDirectory(), "build", "StandaloneWindows64");
             Directory.CreateDirectory(buildPath);
 
-            BuildReport report;
+            UnityEditor.BuildReport report = null;
             try
             {
                 report = BuildPipeline.BuildPlayer(
@@ -115,7 +116,7 @@ namespace LestingCraft.Editor
                 return;
             }
 
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultSetup, NewSceneMode.Single);
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptySetup, NewSceneMode.Single);
             scene.name = "Main";
             BuildSceneContent();
             EditorSceneManager.SaveScene(scene, ScenePath);
