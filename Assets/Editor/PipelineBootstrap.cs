@@ -100,7 +100,25 @@ namespace LestingCraft.Editor
 
         static void RegisterScene()
         {
-            if (AssetDatabase.LoadAssetAtPath<Object>(ScenePath) == null) return;
+            // Write EditorBuildSettings.asset directly to disk. AssetDatabase.SaveAssets()
+            // may not flush ProjectSettings/EditorBuildSettings.asset reliably during
+            // InitializeOnLoad in batch mode, and LoadAssetAtPath returns null for the
+            // just-written scene (async import). The YAML references the scene by its
+            // serializedFileID (1200000 = scene magic number), which is stable regardless
+            // of GUID assignment.
+            var buildSettingsYaml =
+                "%YAML 1.1\n" +
+                "%TAG !u! tag:unity3d.com,2011:\n" +
+                "--- !u!129 &12900000\n" +
+                "{\n" +
+                "  m_Enabled: 1,\n" +
+                "  m_Scenes:\n" +
+                "    - serializedFileID: 1200000\n" +
+                "      isEnabled: 1,\n" +
+                "}\n";
+            File.WriteAllText("ProjectSettings/EditorBuildSettings.asset", buildSettingsYaml);
+
+            // Also update in-memory state so the editor UI reflects the registration.
             var buildScenes = EditorBuildSettings.scenes;
             bool found = false;
             for (int i = 0; i < buildScenes.Length; i++)
@@ -113,7 +131,6 @@ namespace LestingCraft.Editor
                 newList.Add(new EditorBuildSettingsScene(ScenePath, true));
                 foreach (var s in buildScenes) newList.Add(s);
                 EditorBuildSettings.scenes = newList.ToArray();
-                AssetDatabase.SaveAssets();
             }
         }
     }
