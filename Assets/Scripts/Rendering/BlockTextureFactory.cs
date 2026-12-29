@@ -51,8 +51,8 @@ namespace LestingCraft
             float ao = def.ao;
             Color tint = def.tint;
 
-            var colors = new Color[TexSize * TexSize];
-            var normals = new Color[TexSize * TexSize];
+            var colors = new Color32[TexSize * TexSize];
+            var normals = new Color32[TexSize * TexSize];
             uint seed = (uint)(id * 1009 + 37);
 
             for (int y = 0; y < TexSize; y++)
@@ -142,13 +142,22 @@ namespace LestingCraft
                     col.g = clamp(col.g, 0f, 1f);
                     col.b = clamp(col.b, 0f, 1f);
 
-                    colors[y * TexSize + x] = col;
-                    normals[y * TexSize + x] = nrm;
+                    colors[y * TexSize + x] = ToColor32(col);
+                    normals[y * TexSize + x] = ToColor32(nrm);
                 }
             }
 
-            albedo.SetPixels(colors, id, 0);
-            normalArr.SetPixels(normals, id, 0);
+            albedo.SetPixels32(colors, id, 0);
+            normalArr.SetPixels32(normals, id, 0);
+        }
+
+        static Color32 ToColor32(Color c)
+        {
+            return new Color32(
+                (byte)(Mathf.Clamp01(c.r) * 255f),
+                (byte)(Mathf.Clamp01(c.g) * 255f),
+                (byte)(Mathf.Clamp01(c.b) * 255f),
+                (byte)(Mathf.Clamp01(c.a) * 255f));
         }
 
         static Color AoNormal(float ao, float n3, float rough)
