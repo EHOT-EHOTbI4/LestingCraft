@@ -102,7 +102,7 @@ namespace LestingCraft.Editor
 
             // make sure the project uses it
             var pipeline = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>(PipelineAssetPath);
-            GraphicsSettings.renderPipelineAsset = pipeline;
+            GraphicsSettings.defaultRenderPipeline = pipeline;
         }
 
         static void EnsureScene()
@@ -219,7 +219,7 @@ namespace LestingCraft.Editor
             profile.Add<ChromaticAberration>();
 
             // ---- assign references ----
-            var gm = Object.FindObjectOfType<GameManager>();
+            var gm = Object.FindAnyObjectByType<GameManager>();
             gm.Chunks = chunkMgr;
             gm.Player = player;
             gm.UI = uiMgr;
@@ -234,14 +234,15 @@ namespace LestingCraft.Editor
             menuCamGo.transform.position = new Vector3(0, 60f, 50f);
             menuCamGo.transform.LookAt(new Vector3(0, 30f, 0));
 
-            // ---- skybox ----
-            var skyboxMat = new Material(Shader.Find("Universal Render Pipeline/Skybox/Gradient"))
+            // ---- skybox (guarded: Shader may not be imported yet during InitializeOnLoad) ----
+            var skyboxShader = Shader.Find("Universal Render Pipeline/Skybox/Gradient");
+            if (skyboxShader != null)
             {
-                name = "LC_GradientSkybox"
-            };
-            skyboxMat.SetColor("_Tint", new Color(0.45f, 0.62f, 0.90f));
-            skyboxMat.SetColor("_Bottom", new Color(0.95f, 0.78f, 0.55f));
-            RenderSettings.skybox = skyboxMat;
+                var skyboxMat = new Material(skyboxShader) { name = "LC_GradientSkybox" };
+                skyboxMat.SetColor("_Tint", new Color(0.45f, 0.62f, 0.90f));
+                skyboxMat.SetColor("_Bottom", new Color(0.95f, 0.78f, 0.55f));
+                RenderSettings.skybox = skyboxMat;
+            }
 
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         }
