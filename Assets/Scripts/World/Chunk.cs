@@ -57,6 +57,7 @@ namespace LestingCraft
 
         public void MarkGenerated() => Generated = true;
         public void MarkMeshed() => Meshed = true;
+        public void MarkUnmeshed() => Meshed = false;
 
         public void Dispose()
         {

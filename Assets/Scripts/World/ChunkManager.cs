@@ -181,8 +181,7 @@ namespace LestingCraft
                 handles[i] = job.Schedule(c.Voxels.Length, 1, default);
             }
 
-            var completion = JobHandle.CombineJobs(handles);
-            completion.Complete();
+            foreach (var h in handles) h.Complete();
 
             for (int i = 0; i < batch.Length; i++)
                 batch[i].MarkGenerated();
@@ -254,7 +253,7 @@ namespace LestingCraft
         static void BuildMesh(Chunk c, MeshBuffers mb, Material mat, ref Mesh mesh)
         {
             if (mesh == null)
-                mesh = new Mesh { name = $"{c.X}_{c.Z}", indexFormat = IndexFormat.UInt32 };
+                mesh = new Mesh { name = $"{c.X}_{c.Z}", indexFormat = UnityEngine.IndexFormat.UInt32 };
             mesh.Clear();
 
             int vcount = mb.positions.Length;
@@ -363,7 +362,7 @@ namespace LestingCraft
 
         void RemeshChunk(Chunk c)
         {
-            c.Meshed = false;
+            c.MarkUnmeshed();
             c.DestroyMeshes();
             _pendingMesh.Add(c);
         }

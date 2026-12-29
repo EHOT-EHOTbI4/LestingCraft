@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -72,8 +73,8 @@ namespace LestingCraft
             {
                 // Fallback: build a font asset from the built-in Arial typeface.
                 var font = new Font("Arial");
-                font.size = 90f;
-                font.style = FontStyle.Normal;
+                font.fontSize = 90f;
+                font.fontStyle = FontStyle.Normal;
                 _font = TMP_FontAsset.CreateFontAsset(font);
                 _font.atlasPopulationMode = AtlasPopulationMode.Dynamic;
                 if (_font == null)
@@ -232,7 +233,10 @@ namespace LestingCraft
             cam.targetTexture = prev;
             _blurTexture = new Texture2D(w, h, TextureFormat.RGBA32, false);
             _blurTexture.filterMode = FilterMode.Bilinear;
-            Graphics.Blit(rt, _blurTexture);
+            RenderTexture.active = rt;
+            _blurTexture.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            _blurTexture.Apply();
+            RenderTexture.active = null;
             RenderTexture.ReleaseTemporary(rt);
             _blurBackground.texture = _blurTexture;
             _blurBackground.color = new Color(0.5f, 0.55f, 0.65f, 0.85f);
@@ -354,8 +358,7 @@ namespace LestingCraft
             img.color = new Color(0.92f, 0.94f, 0.98f, 0.16f);
             img.raycastTarget = false;
             go.GetComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.45f);
-            go.GetComponent<Shadow>().distance = 8f;
-            go.GetComponent<Shadow>().useEffect = true;
+            go.GetComponent<Shadow>().effectDistance = new Vector2(8f, 8f);
             return r;
         }
 
@@ -371,13 +374,13 @@ namespace LestingCraft
             var tm = go.GetComponent<TMP_Text>();
             tm.text = text;
             tm.fontSize = size;
-            tm.fontColor = color;
-            tm.alignment = align;
+            tm.color = color;
+            tm.alignment = (TextAlignmentOptions)align;
             tm.raycastTarget = false;
             tm.enableAutoSizing = false;
             _allTexts.Add(tm);
             tm.overflowMode = TextOverflowModes.Ellipsis;
-            tm.margin = new RectOffset(2, 2, 2, 2);
+            tm.margin = new Vector4(2, 2, 2, 2);
             _allTexts.Add(tm);
             return tm;
         }
@@ -399,11 +402,11 @@ namespace LestingCraft
             var input = go.GetComponent<TMP_InputField>();
             input.text = "";
             input.characterLimit = 12;
-            input.textComponent.fontColor = Color.white;
+            input.textComponent.color = Color.white;
             input.textComponent.fontSize = 22;
             input.textComponent.alignment = TextAlignment.Center;
             input.textComponent.raycastTarget = false;
-            input.textComponent.margin = new RectOffset(8, 8, 4, 4);
+            input.textComponent.margin = new Vector4(8, 8, 4, 4);
             return input;
         }
 
@@ -420,7 +423,7 @@ namespace LestingCraft
             img.type = Image.Type.Simple;
             img.color = color;
             var btn = go.GetComponent<Button>();
-            btn.transition = Selectable.Transition.Colors;
+            btn.transition = Selectable.Transition.ColorTint;
             btn.colors = new ColorBlock
             {
                 normalColor = color,
@@ -431,10 +434,10 @@ namespace LestingCraft
             var tm = go.GetComponent<TMP_Text>();
             tm.text = label;
             tm.fontSize = 20;
-            tm.fontColor = Color.white;
+            tm.color = Color.white;
             tm.alignment = TextAlignment.Center;
             tm.raycastTarget = false;
-            tm.margin = new RectOffset(4, 4, 4, 4);
+            tm.margin = new Vector4(4, 4, 4, 4);
             _allTexts.Add(tm);
             return btn;
         }
@@ -484,7 +487,7 @@ namespace LestingCraft
             StartCoroutine(Fade(group, target, time));
         }
 
-        IEnumerator<float> Fade(CanvasGroup group, float target, float time)
+        IEnumerator Fade(CanvasGroup group, float target, float time)
         {
             float start = group.alpha;
             float t = 0f;
@@ -546,7 +549,7 @@ namespace LestingCraft
             }
 
             var pos = Player.transform.position;
-            int cx = Chunks.WorldXToChunk(pos.x), cz = Chunks.WorldZToChunk(pos.z);
+            int cx = ChunkManager.WorldXToChunk(pos.x), cz = ChunkManager.WorldZToChunk(pos.z);
             var chunk = Chunks.GetChunk(cx, cz);
             string biome = "—";
             if (chunk != null)
