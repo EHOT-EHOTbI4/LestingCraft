@@ -228,53 +228,47 @@ namespace LestingCraft.Editor
             volume.profile = profile;
 
             // Bloom
-            profile.Add(ScriptableObject.CreateInstance<Bloom>()
-            {
-                threshold = 0.85f,
-                intensity = 0.45f,
-                softThreshold = 0.4f
-            });
+            var bloom = ScriptableObject.CreateInstance<Bloom>();
+            bloom.threshold.value = 0.85f;
+            bloom.intensity.value = 0.45f;
+            bloom.softThreshold.value = 0.4f;
+            profile.Add(bloom);
 
             // ACES tonemapping
-            profile.Add(ScriptableObject.CreateInstance<Tonemapping>()
-            {
-                mode = TonemappingMode.ACESFilmic,
-                exposure = 1.0f
-            });
+            var tonemapping = ScriptableObject.CreateInstance<Tonemapping>();
+            tonemapping.mode.value = TonemappingMode.ACESFilmic;
+            tonemapping.exposure.value = 1.0f;
+            profile.Add(tonemapping);
 
             // Color grading (subtle golden-hour warmth + contrast)
-            profile.Add(ScriptableObject.CreateInstance<ColorAdjustments>()
-            {
-                postExposure = 0.1f,
-                contrast = 1.05f,
-                hue = 0f,
-                saturation = 1.08f,
-                shadowsTint = new Color(0.02f, 0.03f, 0.06f, 1f),
-                midtonesTint = new Color(0.0f, 0.0f, 0.0f, 1f),
-                highlightsTint = new Color(0.05f, 0.02f, 0.0f, 1f)
-            });
+            var colorAdj = ScriptableObject.CreateInstance<ColorAdjustments>();
+            colorAdj.postExposure.value = 0.1f;
+            colorAdj.contrast.value = 1.05f;
+            colorAdj.hue.value = 0f;
+            colorAdj.saturation.value = 1.08f;
+            colorAdj.shadowsTint.value = new Color(0.02f, 0.03f, 0.06f, 1f);
+            colorAdj.midtonesTint.value = new Color(0.0f, 0.0f, 0.0f, 1f);
+            colorAdj.highlightsTint.value = new Color(0.05f, 0.02f, 0.0f, 1f);
+            profile.Add(colorAdj);
 
             // Fog (volumetric-friendly exponential)
-            profile.Add(ScriptableObject.CreateInstance<Fog>()
-            {
-                mode = FogMode.Exponential,
-                density = 0.0024f,
-                color = new Color(0.78f, 0.83f, 0.90f, 1f)
-            });
+            var fog = ScriptableObject.CreateInstance<Fog>();
+            fog.mode.value = FogMode.Exponential;
+            fog.density.value = 0.0024f;
+            fog.color.value = new Color(0.78f, 0.83f, 0.90f, 1f);
+            profile.Add(fog);
 
             // Vignette for atmosphere
-            profile.Add(ScriptableObject.CreateInstance<Vignette>()
-            {
-                mode = VignetteMode.Classic,
-                intensity = 0.35f,
-                smoothness = 0.75f
-            });
+            var vignette = ScriptableObject.CreateInstance<Vignette>();
+            vignette.mode.value = VignetteMode.Classic;
+            vignette.intensity.value = 0.35f;
+            vignette.smoothness.value = 0.75f;
+            profile.Add(vignette);
 
             // Chromatic aberration for realism
-            profile.Add(ScriptableObject.CreateInstance<ChromaticAberration>()
-            {
-                intensity = 0.12f
-            });
+            var ca = ScriptableObject.CreateInstance<ChromaticAberration>();
+            ca.intensity.value = 0.12f;
+            profile.Add(ca);
 
             // ---- assign references ----
             var gm = Object.FindObjectOfType<GameManager>();
