@@ -43,7 +43,6 @@ namespace LestingCraft
             cam.fieldOfView = 75f;
             cam.nearClipPlane = 0.1f;
             cam.farClipPlane = 600f;
-            cameraGo.AddComponent<AudioListener>();
 
             var player = playerGo.AddComponent<PlayerController>();
 
@@ -90,7 +89,6 @@ namespace LestingCraft
             menuCam.clearFlags = CameraClearFlags.Skybox;
             menuCam.fieldOfView = 70f;
             menuCam.farClipPlane = 600f;
-            menuCamGo.AddComponent<AudioListener>();
 
             // ---- Global Volume with post-processing ----
             var volumeGo = new GameObject("Global Volume");
