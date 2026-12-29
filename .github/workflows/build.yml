@@ -100,7 +100,14 @@ jobs:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         with:
           targetPlatform: StandaloneWindows64
-          buildMethod: -executeMethod LestingCraft.Editor.PipelineBootstrap.BuildWindows
+          # No custom buildMethod: use game-ci's default `-buildTarget` build,
+          # which builds the scenes registered in EditorBuildSettings.scenes.
+          # PipelineBootstrap.OnOpenProject (InitializeOnLoad) runs on editor
+          # open (including batch-mode CI startup) and creates the URP pipeline
+          # asset + Main scene, registering the scene in Build Settings before
+          # the build executes. This avoids the fragile -executeMethod
+          # resolution (Type.GetType fails to find editor-assembly types across
+          # the script-recompilation domain reload).
           versioning: None
           containerRegistryImageVersion: 4
 
