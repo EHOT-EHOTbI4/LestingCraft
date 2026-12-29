@@ -202,21 +202,24 @@ namespace LestingCraft
                 }
             }
 
-            // Reposition to an overview shot: high above the spawn, looking
-            // down at the terrain at an angle so the world is clearly visible.
-            // (The default spawn is y=120 looking horizontally — mostly sky.)
-            // Pause the player first: its Update() would otherwise override the
-            // camera transform with mouse-look + walk physics every frame.
+            // Reposition to an aerial overview shot. The default spawn is y=120
+            // looking horizontally — mostly sky. We keep the safe spawn height
+            // (y=120, above terrain) but aim the camera DOWN at the terrain so the
+            // world is visible. Pause the player first: its Update() would otherwise
+            // override the camera transform with mouse-look + walk physics.
             if (gm != null && gm.Player != null)
             {
                 gm.Player.Paused = true;
                 var cam = gm.Player.GetComponent<Camera>();
                 if (cam != null)
                 {
-                    Vector3 shotPos = new Vector3(Constants.ChunkWidth * 2f, 92f, Constants.ChunkDepth * 2f + 18f);
+                    float sx = Constants.ChunkWidth * 2f;
+                    float sz = Constants.ChunkDepth * 2f;
+                    // camera back + up from spawn, looking down at the terrain ahead
+                    Vector3 shotPos = new Vector3(sx, 120f, sz + 26f);
                     gm.Player.transform.position = shotPos;
                     cam.transform.position = shotPos + new Vector3(0f, 1.62f, 0f);
-                    cam.transform.LookAt(new Vector3(Constants.ChunkWidth * 2f, 42f, Constants.ChunkDepth * 2f - 14f));
+                    cam.transform.LookAt(new Vector3(sx, 52f, sz - 16f));
                 }
             }
 
