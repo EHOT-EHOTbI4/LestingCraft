@@ -45,7 +45,7 @@ namespace LestingCraft
                 if (mat != null)
                 {
                     // Duplicate so each chunk gets its own material instance
-                    mat = Instantiate(mat);
+                    mat = Object.Instantiate(mat);
                     mat.name = name;
                     return mat;
                 }
