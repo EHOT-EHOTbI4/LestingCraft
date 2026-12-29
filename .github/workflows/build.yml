@@ -131,16 +131,31 @@ jobs:
           }
           Write-Host "Launching $exe --lc-screenshot"
           # Run in the build output directory so screenshot.png lands next to the
-          # exe (in build/StandaloneWindows64). Without -WorkingDirectory the exe
-          # inherits the step's CWD (repo root) and writes screenshot.png there.
+          # exe (in build/StandaloneWindows64). Redirect the exe's stdout/stderr
+          # to files so we can see Unity's Debug.Log output (capture success or
+          # failure) in the Actions log.
           $exeDir = Split-Path $exe
-          $proc = Start-Process -FilePath $exe -ArgumentList "--lc-screenshot" -PassThru -NoNewWindow -WorkingDirectory $exeDir
+          $stdout = Join-Path $exeDir "screenshot_stdout.txt"
+          $stderr = Join-Path $exeDir "screenshot_stderr.txt"
+          Remove-Item -Path $stdout,$stderr -Force -ErrorAction SilentlyContinue
+          $proc = Start-Process -FilePath $exe -ArgumentList "--lc-screenshot" -PassThru -NoNewWindow -WorkingDirectory $exeDir -RedirectStandardOutput $stdout -RedirectStandardError $stderr
           $exited = $proc.WaitForExit(120000)
           if (-not $exited) {
             Write-Host "::warning::Game did not exit within 120s, killing process"
             Stop-Process -Id $proc.Id -Force
           } else {
             Write-Host "Game exited with code $($proc.ExitCode)"
+          }
+          # Dump the exe's captured output so we can diagnose capture issues.
+          if (Test-Path $stdout) {
+            Write-Host "::group::exe stdout"
+            Get-Content $stdout
+            Write-Host "::endgroup::"
+          }
+          if (Test-Path $stderr) {
+            Write-Host "::group::exe stderr"
+            Get-Content $stderr
+            Write-Host "::endgroup::"
           }
           # Screenshot should be in the exe directory. If it was written to the
           # repo root (CWD fallback), move it into the exe directory.
