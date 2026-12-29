@@ -117,3 +117,37 @@ jobs:
           name: LestingCraft-Windows
           path: build/StandaloneWindows64
           if-no-files-found: warn
+
+      - name: Capture in-game screenshot
+        shell: pwsh
+        run: |
+          # Launch the built exe with --lc-screenshot. The game auto-starts a
+          # world, waits for chunks to generate, captures screenshot.png, then
+          # quits. The runner has a desktop, so the window renders normally.
+          $exe = "build\StandaloneWindows64\StandaloneWindows64.exe"
+          if (-not (Test-Path $exe)) {
+            Write-Host "::error::Executable not found at $exe"
+            exit 1
+          }
+          Write-Host "Launching $exe --lc-screenshot"
+          # Run and wait up to 120s (game auto-quits after capture).
+          $proc = Start-Process -FilePath $exe -ArgumentList "--lc-screenshot" -PassThru -NoNewWindow
+          $exited = $proc.WaitForExit(120000)
+          if (-not $exited) {
+            Write-Host "::warning::Game did not exit within 120s, killing process"
+            Stop-Process -Id $proc.Id -Force
+          } else {
+            Write-Host "Game exited with code $($proc.ExitCode)"
+          }
+          if (Test-Path "build\StandaloneWindows64\screenshot.png") {
+            Write-Host "::notice::screenshot.png captured"
+          } else {
+            Write-Host "::warning::screenshot.png not found"
+          }
+
+      - name: Upload screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: LestingCraft-Screenshot
+          path: build/StandaloneWindows64/screenshot.png
+          if-no-files-found: warn
