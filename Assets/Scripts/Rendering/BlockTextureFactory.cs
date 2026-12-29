@@ -147,8 +147,8 @@ namespace LestingCraft
                 }
             }
 
-            albedo.SetPixels(colors, 0, id);
-            normalArr.SetPixels(normals, 0, id);
+            albedo.SetPixels(colors, id, 0);
+            normalArr.SetPixels(normals, id, 0);
         }
 
         static Color AoNormal(float ao, float n3, float rough)
