@@ -171,23 +171,59 @@ namespace LestingCraft
                 gm.StartGame(gm.DefaultSeed);
             }
 
-            // Wait for the world to generate. Poll ChunkCount as a proxy for
-            // "world has generated something".
+            // Wait for the world around the spawn to be fully meshed (meshes
+            // built + render objects created), not just generated. ChunkCount>0
+            // is too weak — generation and meshing are separate steps.
+            int centerCX = ChunkManager.WorldXToChunk(Constants.ChunkWidth * 2f);
+            int centerCZ = ChunkManager.WorldZToChunk(Constants.ChunkDepth * 2f);
             float wait = 0f;
-            const float timeout = 30f;
+            const float timeout = 40f;
             while (wait < timeout)
             {
                 yield return new WaitForSeconds(0.5f);
                 wait += 0.5f;
-                if (chunks != null && chunks.ChunkCount > 0)
+                if (chunks == null) continue;
+                bool centerMeshed = chunks.IsLoaded(centerCX, centerCZ) &&
+                                     chunks.GetChunk(centerCX, centerCZ) != null &&
+                                     chunks.GetChunk(centerCX, centerCZ).Meshed;
+                // require the center chunk plus a ring of neighbours meshed so the
+                // overview shot has terrain in view, not just one patch.
+                bool ringMeshed = true;
+                for (int dx = -1; dx <= 1 && ringMeshed; dx++)
+                    for (int dz = -1; dz <= 1 && ringMeshed; dz++)
+                    {
+                        var c = chunks.GetChunk(centerCX + dx, centerCZ + dz);
+                        if (c == null || !c.Meshed) ringMeshed = false;
+                    }
+                if (centerMeshed && ringMeshed)
                 {
-                    // Give a little extra time for meshing + rendering.
-                    if (wait > 4f) break;
+                    // a little extra time for rendering to settle
+                    if (wait > 5f) break;
                 }
             }
 
-            // Extra settle time for rendering to catch up.
-            yield return new WaitForSeconds(2f);
+            // Reposition to an overview shot: high above the spawn, looking
+            // down at the terrain at an angle so the world is clearly visible.
+            // (The default spawn is y=120 looking horizontally — mostly sky.)
+            // Pause the player first: its Update() would otherwise override the
+            // camera transform with mouse-look + walk physics every frame.
+            if (gm != null && gm.Player != null)
+            {
+                gm.Player.Paused = true;
+                var cam = gm.Player.GetComponent<Camera>();
+                if (cam != null)
+                {
+                    Vector3 shotPos = new Vector3(Constants.ChunkWidth * 2f, 92f, Constants.ChunkDepth * 2f + 18f);
+                    gm.Player.transform.position = shotPos;
+                    cam.transform.position = shotPos + new Vector3(0f, 1.62f, 0f);
+                    cam.transform.LookAt(new Vector3(Constants.ChunkWidth * 2f, 42f, Constants.ChunkDepth * 2f - 14f));
+                }
+            }
+
+            // Extra settle time for rendering to catch up to the new camera.
+            yield return new WaitForSeconds(2.5f);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
 
             // Ensure the frame we want is fully presented before reading pixels.
             yield return new WaitForEndOfFrame();
