@@ -130,8 +130,11 @@ jobs:
             exit 1
           }
           Write-Host "Launching $exe --lc-screenshot"
-          # Run and wait up to 120s (game auto-quits after capture).
-          $proc = Start-Process -FilePath $exe -ArgumentList "--lc-screenshot" -PassThru -NoNewWindow
+          # Run in the build output directory so screenshot.png lands next to the
+          # exe (in build/StandaloneWindows64). Without -WorkingDirectory the exe
+          # inherits the step's CWD (repo root) and writes screenshot.png there.
+          $exeDir = Split-Path $exe
+          $proc = Start-Process -FilePath $exe -ArgumentList "--lc-screenshot" -PassThru -NoNewWindow -WorkingDirectory $exeDir
           $exited = $proc.WaitForExit(120000)
           if (-not $exited) {
             Write-Host "::warning::Game did not exit within 120s, killing process"
@@ -139,7 +142,15 @@ jobs:
           } else {
             Write-Host "Game exited with code $($proc.ExitCode)"
           }
-          if (Test-Path "build\StandaloneWindows64\screenshot.png") {
+          # Screenshot should be in the exe directory. If it was written to the
+          # repo root (CWD fallback), move it into the exe directory.
+          $shotInBuild = Test-Path "build\StandaloneWindows64\screenshot.png"
+          if (-not $shotInBuild -and (Test-Path "screenshot.png")) {
+            Write-Host "::notice::screenshot.png found in repo root, moving to build dir"
+            Move-Item -Path "screenshot.png" -Destination "build\StandaloneWindows64\screenshot.png" -Force
+            $shotInBuild = Test-Path "build\StandaloneWindows64\screenshot.png"
+          }
+          if ($shotInBuild) {
             Write-Host "::notice::screenshot.png captured"
           } else {
             Write-Host "::warning::screenshot.png not found"
