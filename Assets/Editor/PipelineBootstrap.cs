@@ -25,7 +25,16 @@ namespace LestingCraft.Editor
         {
             EnsureDirectories();
             EnsurePipelineAsset();
-            EnsureScene();
+            // EditorSceneManager.NewScene is unsafe during early InitializeOnLoad
+            // (editor app not yet ready -> MayUpdate assertion). Defer scene
+            // creation until the editor has finished initializing.
+            EditorApplication.delayCall += DeferEnsureScene;
+        }
+
+        static void DeferEnsureScene()
+        {
+            try { EnsureScene(); }
+            catch (System.Exception e) { Debug.LogError("LestingCraft bootstrap (scene): " + e.Message); }
         }
 
         [MenuItem("LestingCraft/Bootstrap Project (Pipeline + Scene)")]
