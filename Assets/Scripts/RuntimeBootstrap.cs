@@ -197,9 +197,20 @@ namespace LestingCraft
             // Uses Texture2D.ReadPixels + a self-contained PNG encoder (built on
             // System.IO.Compression) instead of ScreenCapture / ImageConversion,
             // whose module assemblies are not referenced in this project.
+            // A status file is written so the CI workflow can surface any
+            // capture error (Debug.Log doesn't reach stdout in a standalone build).
             string path = "screenshot.png";
+            string statusPath = "screenshot_status.txt";
             try
             {
+                // Ensure a valid screen resolution before reading pixels. On a
+                // CI runner the window may report 0x0 if it failed to initialize.
+                if (Screen.width <= 0 || Screen.height <= 0)
+                {
+                    Screen.SetResolution(1280, 720, true);
+                    yield return new WaitForEndOfFrame();
+                }
+
                 int width = Screen.width;
                 int height = Screen.height;
                 var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
@@ -208,10 +219,12 @@ namespace LestingCraft
 
                 byte[] png = PngEncoder.EncodePNG(width, height, tex.GetPixels32());
                 File.WriteAllBytes(path, png);
+                File.WriteAllText(statusPath, "OK " + width + "x" + height + " " + png.Length + " bytes");
                 Debug.Log("LestingCraft: screenshot captured -> " + path + " (" + width + "x" + height + ", " + png.Length + " bytes)");
             }
             catch (System.Exception e)
             {
+                File.WriteAllText(statusPath, "FAIL " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace);
                 Debug.LogError("LestingCraft: screenshot failed -> " + e.Message);
             }
 

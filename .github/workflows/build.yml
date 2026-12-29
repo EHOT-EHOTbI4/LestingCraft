@@ -157,6 +157,16 @@ jobs:
             Get-Content $stderr
             Write-Host "::endgroup::"
           }
+          # Dump the screenshot status file (written by the game) so we can see
+          # whether capture succeeded or why it failed.
+          $statusFile = "build\StandaloneWindows64\screenshot_status.txt"
+          if (Test-Path $statusFile) {
+            Write-Host "::group::screenshot status"
+            Get-Content $statusFile
+            Write-Host "::endgroup::"
+          } else {
+            Write-Host "::warning::screenshot_status.txt not found (game may not have reached the capture step)"
+          }
           # Screenshot should be in the exe directory. If it was written to the
           # repo root (CWD fallback), move it into the exe directory.
           $shotInBuild = Test-Path "build\StandaloneWindows64\screenshot.png"
