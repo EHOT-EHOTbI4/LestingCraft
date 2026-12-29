@@ -27,7 +27,9 @@ namespace LestingCraft.Editor
             "%YAML 1.1\n" +
             "%TAG !u! tag:unity3d.com,2011:\n" +
             "--- !u!120 &1200000\n" +
-            "scene: 1200000\n";
+            "{\n" +
+            "  scene: 1200000,\n" +
+            "}\n";
 
         [InitializeOnLoadMethod]
         static void OnOpenProject()
