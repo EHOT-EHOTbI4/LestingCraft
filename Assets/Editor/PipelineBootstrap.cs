@@ -41,6 +41,7 @@ namespace LestingCraft.Editor
             EnsureDirectories();
             EnsurePipelineAsset();
             EnsureScene();
+            EnsureShaderMaterials();
         }
 
         [MenuItem("LestingCraft/Bootstrap Project (Pipeline + Scene)")]
@@ -96,6 +97,33 @@ namespace LestingCraft.Editor
             }
 
             RegisterScene();
+        }
+
+        static void EnsureShaderMaterials()
+        {
+            // Create Material assets referencing the three voxel shaders so Unity
+            // does not strip them from the build via shader stripping (they are
+            // only referenced at runtime via Shader.Find, which Unity cannot
+            // statically trace and would otherwise discard).
+            CreateMaterialIfMissing("Assets/Settings/Mat_VoxelTerrain.mat", "LestingCraft/VoxelTerrain");
+            CreateMaterialIfMissing("Assets/Settings/Mat_VoxelLeaves.mat", "LestingCraft/VoxelLeaves");
+            CreateMaterialIfMissing("Assets/Settings/Mat_VoxelWater.mat", "LestingCraft/VoxelWater");
+        }
+
+        static void CreateMaterialIfMissing(string path, string shaderName)
+        {
+            if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
+            var shader = Shader.Find(shaderName);
+            if (shader == null)
+            {
+                Debug.LogWarning($"[LestingCraft] Shader '{shaderName}' not found — material {path} not created.");
+                return;
+            }
+            var mat = new Material(shader);
+            mat.name = Path.GetFileNameWithoutExtension(path);
+            AssetDatabase.CreateAsset(mat, path);
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
         }
 
         static void RegisterScene()
