@@ -174,6 +174,13 @@ jobs:
             Get-Content $cmErr
             Write-Host "::endgroup::"
           }
+          # Dump texture error file if SetPixels32 failed (surfaces texture state).
+          $texErr = "build\StandaloneWindows64\texture_error.txt"
+          if (Test-Path $texErr) {
+            Write-Host "::group::texture error"
+            Get-Content $texErr
+            Write-Host "::endgroup::"
+          }
           # Screenshot should be in the exe directory. If it was written to the
           # repo root (CWD fallback), move it into the exe directory.
           $shotInBuild = Test-Path "build\StandaloneWindows64\screenshot.png"

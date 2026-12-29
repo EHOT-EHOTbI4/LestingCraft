@@ -147,8 +147,20 @@ namespace LestingCraft
                 }
             }
 
-            albedo.SetPixels32(colors, id, 0);
-            normalArr.SetPixels32(normals, id, 0);
+            try
+            {
+                albedo.SetPixels32(colors, id, 0);
+                normalArr.SetPixels32(normals, id, 0);
+            }
+            catch (System.Exception e)
+            {
+                var info = "id=" + id + " colorsLen=" + colors.Length +
+                           " tex=" + albedo.width + "x" + albedo.height + "x" + albedo.depth +
+                           " mip=" + albedo.mipmapCount + " readable=" + albedo.isReadable +
+                           " fmt=" + albedo.format + " | " + e.GetType().Name + ": " + e.Message;
+                System.IO.File.AppendAllText("texture_error.txt", info + "\n");
+                throw;
+            }
         }
 
         static Color32 ToColor32(Color c)
