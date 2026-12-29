@@ -105,23 +105,33 @@ namespace LestingCraft.Editor
             // does not strip them from the build via shader stripping (they are
             // only referenced at runtime via Shader.Find, which Unity cannot
             // statically trace and would otherwise discard).
-            CreateMaterialIfMissing("Assets/Settings/Mat_VoxelTerrain.mat", "LestingCraft/VoxelTerrain");
-            CreateMaterialIfMissing("Assets/Settings/Mat_VoxelLeaves.mat", "LestingCraft/VoxelLeaves");
-            CreateMaterialIfMissing("Assets/Settings/Mat_VoxelWater.mat", "LestingCraft/VoxelWater");
+            //
+            // We load shaders by asset path (with an explicit import) rather than
+            // via Shader.Find: InitializeOnLoadMethod runs before the asset
+            // database finishes importing, so Shader.Find returns null at this
+            // point and the materials would never be created.
+            AssetDatabase.Refresh();
+            CreateMaterialIfMissing("Assets/Settings/Mat_VoxelTerrain.mat",
+                "Assets/Shaders/VoxelTerrain.shader");
+            CreateMaterialIfMissing("Assets/Settings/Mat_VoxelLeaves.mat",
+                "Assets/Shaders/VoxelLeaves.shader");
+            CreateMaterialIfMissing("Assets/Settings/Mat_VoxelWater.mat",
+                "Assets/Shaders/VoxelWater.shader");
         }
 
-        static void CreateMaterialIfMissing(string path, string shaderName)
+        static void CreateMaterialIfMissing(string matPath, string shaderPath)
         {
-            if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
-            var shader = Shader.Find(shaderName);
+            if (AssetDatabase.LoadAssetAtPath<Material>(matPath) != null) return;
+            AssetDatabase.ImportAsset(shaderPath, ImportAssetOptions.ForceUpdate);
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(shaderPath);
             if (shader == null)
             {
-                Debug.LogWarning($"[LestingCraft] Shader '{shaderName}' not found — material {path} not created.");
+                Debug.LogWarning($"[LestingCraft] Shader at '{shaderPath}' not found — material {matPath} not created.");
                 return;
             }
             var mat = new Material(shader);
-            mat.name = Path.GetFileNameWithoutExtension(path);
-            AssetDatabase.CreateAsset(mat, path);
+            mat.name = Path.GetFileNameWithoutExtension(matPath);
+            AssetDatabase.CreateAsset(mat, matPath);
             EditorUtility.SetDirty(mat);
             AssetDatabase.SaveAssets();
         }
