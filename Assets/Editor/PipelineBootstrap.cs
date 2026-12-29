@@ -59,25 +59,22 @@ namespace LestingCraft.Editor
             var buildPath = Path.Combine(Directory.GetCurrentDirectory(), "build", "StandaloneWindows64");
             Directory.CreateDirectory(buildPath);
 
-            UnityEditor.BuildReport report = null;
             try
             {
-                report = BuildPipeline.BuildPlayer(
+                var report = BuildPipeline.BuildPlayer(
                     new string[] { ScenePath },
                     Path.Combine(buildPath, "LestingCraft.exe"),
                     BuildTarget.StandaloneWindows64,
                     BuildOptions.None);
+                if (report.summary.totalErrors == 0)
+                    Debug.Log("LestingCraft: build succeeded -> " + buildPath);
+                else
+                    Debug.LogError("LestingCraft: build failed with " + report.summary.totalErrors + " error(s).");
             }
             catch (System.Exception e)
             {
                 Debug.LogError("LestingCraft: build threw -> " + e.Message);
-                return;
             }
-
-            if (report.summary.totalErrors == 0)
-                Debug.Log("LestingCraft: build succeeded -> " + buildPath);
-            else
-                Debug.LogError("LestingCraft: build failed with " + report.summary.totalErrors + " error(s).");
         }
 
         static void EnsureDirectories()
@@ -116,10 +113,11 @@ namespace LestingCraft.Editor
                 return;
             }
 
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptySetup, NewSceneMode.Single);
+            Scene scene = AssetDatabase.CreateScene(ScenePath);
             scene.name = "Main";
+            EditorSceneManager.OpenScene(scene, OpenSceneMode.Single);
             BuildSceneContent();
-            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorSceneManager.SaveScene(scene);
             RegisterScene();
         }
 
