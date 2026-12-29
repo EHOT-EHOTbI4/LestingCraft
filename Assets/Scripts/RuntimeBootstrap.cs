@@ -327,22 +327,24 @@ namespace LestingCraft
 
         public static byte[] EncodePNG(int width, int height, Color32[] pixels)
         {
-            int stride = width * 4;
+            // pixels is a Color32[] with one element per pixel (GetPixels32()).
+            // Byte stride for the raw scanline buffer is width*4 (RGBA per pixel).
+            int byteStride = width * 4;
             // Build raw scanlines: each row prefixed with filter byte 0 (None).
             // ReadPixels/GetPixels32 returns rows bottom-up; PNG expects top-down,
             // so flip the row order.
-            var raw = new byte[(stride + 1) * height];
+            var raw = new byte[(byteStride + 1) * height];
             for (int y = 0; y < height; y++)
             {
                 int srcRow = height - 1 - y;
-                int srcOff = srcRow * stride;
-                int dstOff = y * (stride + 1);
+                int srcOff = srcRow * width;          // Color32 index into pixels[]
+                int dstOff = y * (byteStride + 1);
                 raw[dstOff] = 0;
                 // Copy RGBA bytes directly (color type 6 = RGBA, 8-bit).
-                // pixels[] is R,G,B,A interleaved, matching PNG RGBA order.
+                // pixels[] is one Color32 per pixel (R,G,B,A), matching PNG order.
                 for (int x = 0; x < width; x++)
                 {
-                    int p = srcOff + x * 4;
+                    int p = srcOff + x;
                     int d = dstOff + 1 + x * 4;
                     raw[d] = (byte)pixels[p].r;
                     raw[d + 1] = (byte)pixels[p].g;
