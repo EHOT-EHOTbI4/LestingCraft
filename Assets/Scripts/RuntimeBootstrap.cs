@@ -201,16 +201,18 @@ namespace LestingCraft
             // capture error (Debug.Log doesn't reach stdout in a standalone build).
             string path = "screenshot.png";
             string statusPath = "screenshot_status.txt";
+
+            // Ensure a valid screen resolution before reading pixels. On a
+            // CI runner the window may report 0x0 if it failed to initialize.
+            // (yield outside the try block below, per CS1626.)
+            if (Screen.width <= 0 || Screen.height <= 0)
+            {
+                Screen.SetResolution(1280, 720, true);
+                yield return new WaitForEndOfFrame();
+            }
+
             try
             {
-                // Ensure a valid screen resolution before reading pixels. On a
-                // CI runner the window may report 0x0 if it failed to initialize.
-                if (Screen.width <= 0 || Screen.height <= 0)
-                {
-                    Screen.SetResolution(1280, 720, true);
-                    yield return new WaitForEndOfFrame();
-                }
-
                 int width = Screen.width;
                 int height = Screen.height;
                 var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
