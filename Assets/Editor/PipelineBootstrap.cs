@@ -18,7 +18,7 @@ namespace LestingCraft.Editor
         const string PipelineAssetPath = "Assets/Settings/URP_Pipeline.asset";
         const string ScenePath = "Assets/Scenes/Main.unity";
 
-        [InitializeOnLoad]
+        [InitializeOnLoadMethod]
         static void OnOpenProject()
         {
             EnsureDirectories();
