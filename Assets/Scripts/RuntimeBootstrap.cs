@@ -190,19 +190,30 @@ namespace LestingCraft
 
             // Capture screenshot to the current working directory (the workflow
             // runs the exe from build/StandaloneWindows64, so the PNG lands there).
+            // Uses Texture2D.ReadPixels + EncodeToPNG (core-module APIs) instead of
+            // ScreenCapture, which lives in the UnityEngine.ScreenCaptureModule
+            // assembly that is not referenced in this project.
             string path = "screenshot.png";
             try
             {
-                ScreenCapture.CaptureScreenshot(path);
-                Debug.Log("LestingCraft: screenshot captured -> " + path);
+                // Ensure the frame we want is fully presented before reading pixels.
+                yield return new WaitForEndOfFrame();
+
+                int width = Screen.width;
+                int height = Screen.height;
+                var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                byte[] bytes = tex.EncodeToPNG();
+                File.WriteAllBytes(path, bytes);
+                Debug.Log("LestingCraft: screenshot captured -> " + path + " (" + width + "x" + height + ", " + bytes.Length + " bytes)");
             }
             catch (System.Exception e)
             {
                 Debug.LogError("LestingCraft: screenshot failed -> " + e.Message);
             }
 
-            // Give Unity a frame to flush the file before quitting.
-            yield return new WaitForEndOfFrame();
+            // Give Unity a frame before quitting.
             yield return new WaitForEndOfFrame();
 
             Application.Quit();
