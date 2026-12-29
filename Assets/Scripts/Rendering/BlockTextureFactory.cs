@@ -45,7 +45,7 @@ namespace LestingCraft
 
         static void FillSlice(Texture2DArray albedo, Texture2DArray normalArr, int id, BlockType block)
         {
-            var def = BlockDatabase.Get((byte)id);
+            var def = BlockDatabase.Get((byte)block);
             bool leaf = def.leaf;
             float rough = def.roughness;
             float ao = def.ao;
@@ -147,20 +147,8 @@ namespace LestingCraft
                 }
             }
 
-            try
-            {
-                albedo.SetPixels32(colors, id, 0);
-                normalArr.SetPixels32(normals, id, 0);
-            }
-            catch (System.Exception e)
-            {
-                var info = "id=" + id + " colorsLen=" + colors.Length +
-                           " tex=" + albedo.width + "x" + albedo.height + "x" + albedo.depth +
-                           " mip=" + albedo.mipmapCount + " readable=" + albedo.isReadable +
-                           " fmt=" + albedo.format + " | " + e.GetType().Name + ": " + e.Message;
-                System.IO.File.AppendAllText("texture_error.txt", info + "\n");
-                throw;
-            }
+            albedo.SetPixels32(colors, id, 0);
+            normalArr.SetPixels32(normals, id, 0);
         }
 
         static Color32 ToColor32(Color c)
