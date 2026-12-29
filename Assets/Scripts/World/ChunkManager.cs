@@ -83,6 +83,7 @@ namespace LestingCraft
 
         void Update()
         {
+            UpdateFrameCount++;
             _timer -= Time.unscaledDeltaTime;
             if (_timer > 0) return;
             _timer = UpdateInterval;
@@ -388,5 +389,8 @@ namespace LestingCraft
 
         public int ChunkCount => _chunks.Count;
         public bool IsLoaded(int cx, int cz) => _chunks.TryGetValue(Key(cx, cz), out var c) && c.Generated;
+
+        // diagnostic: how many times Update has run this session
+        public int UpdateFrameCount;
     }
 }

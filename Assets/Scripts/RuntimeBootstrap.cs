@@ -247,6 +247,9 @@ namespace LestingCraft
                 }
                 diag += "spawnSurfY=" + surfY + " block=" + surfBlock + "; ";
                 diag += "chunkCount=" + (chunks != null ? chunks.ChunkCount : -1) + "; ";
+                diag += "updateFrames=" + (chunks != null ? chunks.UpdateFrameCount : -1) + "; ";
+                diag += "chunkGoActive=" + (chunks != null ? chunks.gameObject.activeSelf : false) + "; ";
+                diag += "playerPos=" + (gm != null && gm.Player != null ? gm.Player.transform.position.ToString() : "null") + "; ";
                 diag += "res=" + Screen.width + "x" + Screen.height + "; ";
             }
             catch (System.Exception e)
