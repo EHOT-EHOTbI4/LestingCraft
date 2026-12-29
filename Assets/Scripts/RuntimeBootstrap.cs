@@ -46,69 +46,6 @@ namespace LestingCraft
             }
             return false;
         }
-    }
-
-    // MonoBehaviour runner that captures a screenshot for CI.
-    // Needs a MonoBehaviour to use StartCoroutine (static classes can't).
-    public class ScreenshotRunner : MonoBehaviour
-    {
-        IEnumerator ScreenshotRoutine()
-        {
-            // Wait one frame for scene content to be fully set up.
-            yield return null;
-
-            var gm = Object.FindAnyObjectByType<GameManager>();
-            var chunks = gm != null ? gm.Chunks : null;
-
-            // Auto-start the game (skip menu).
-            if (gm != null)
-            {
-                gm.StartGame(gm.DefaultSeed);
-            }
-
-            // Wait for the world to generate. Poll ChunkCount as a proxy for
-            // "world has generated something".
-            float wait = 0f;
-            const float timeout = 30f;
-            while (wait < timeout)
-            {
-                yield return new WaitForSeconds(0.5f);
-                wait += 0.5f;
-                if (chunks != null && chunks.ChunkCount > 0)
-                {
-                    // Give a little extra time for meshing + rendering.
-                    if (wait > 4f) break;
-                }
-            }
-
-            // Extra settle time for rendering to catch up.
-            yield return new WaitForSeconds(2f);
-
-            // Capture screenshot to the current working directory (the workflow
-            // runs the exe from build/StandaloneWindows64, so the PNG lands there).
-            string path = "screenshot.png";
-            try
-            {
-                ScreenCapture.CaptureScreenshot(path);
-                Debug.Log("LestingCraft: screenshot captured -> " + path);
-            }
-            catch (System.Exception e)
-            {
-                Debug.LogError("LestingCraft: screenshot failed -> " + e.Message);
-            }
-
-            // Give Unity a frame to flush the file before quitting.
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-
-            Application.Quit();
-        }
-
-        void Start()
-        {
-            StartCoroutine(ScreenshotRoutine());
-        }
-    }
 
         static void BuildSceneContent()
         {
@@ -212,6 +149,68 @@ namespace LestingCraft
                 skyboxMat.SetColor("_Bottom", new Color(0.95f, 0.78f, 0.55f));
                 RenderSettings.skybox = skyboxMat;
             }
+        }
+    }
+
+    // MonoBehaviour runner that captures a screenshot for CI.
+    // Needs a MonoBehaviour to use StartCoroutine (static classes can't).
+    public class ScreenshotRunner : MonoBehaviour
+    {
+        IEnumerator ScreenshotRoutine()
+        {
+            // Wait one frame for scene content to be fully set up.
+            yield return null;
+
+            var gm = Object.FindAnyObjectByType<GameManager>();
+            var chunks = gm != null ? gm.Chunks : null;
+
+            // Auto-start the game (skip menu).
+            if (gm != null)
+            {
+                gm.StartGame(gm.DefaultSeed);
+            }
+
+            // Wait for the world to generate. Poll ChunkCount as a proxy for
+            // "world has generated something".
+            float wait = 0f;
+            const float timeout = 30f;
+            while (wait < timeout)
+            {
+                yield return new WaitForSeconds(0.5f);
+                wait += 0.5f;
+                if (chunks != null && chunks.ChunkCount > 0)
+                {
+                    // Give a little extra time for meshing + rendering.
+                    if (wait > 4f) break;
+                }
+            }
+
+            // Extra settle time for rendering to catch up.
+            yield return new WaitForSeconds(2f);
+
+            // Capture screenshot to the current working directory (the workflow
+            // runs the exe from build/StandaloneWindows64, so the PNG lands there).
+            string path = "screenshot.png";
+            try
+            {
+                ScreenCapture.CaptureScreenshot(path);
+                Debug.Log("LestingCraft: screenshot captured -> " + path);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("LestingCraft: screenshot failed -> " + e.Message);
+            }
+
+            // Give Unity a frame to flush the file before quitting.
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+
+            Application.Quit();
+        }
+
+        void Start()
+        {
+            StartCoroutine(ScreenshotRoutine());
         }
     }
 }
