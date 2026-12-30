@@ -61,10 +61,15 @@ namespace LestingCraft.Editor
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelineAssetPath);
             if (pipeline == null)
             {
-                // Create() initializes the renderer-data list. Loading the
-                // builtin renderer below also loads URP post-process resources.
+                // Create() initializes an in-memory renderer. The builtin
+                // loader additionally creates and assigns a persistent
+                // renderer asset (and initializes URP post-process resources),
+                // so the saved pipeline does not lose its renderer on reload.
                 pipeline = UniversalRenderPipelineAsset.Create();
                 pipeline.name = "LC_URP_Pipeline";
+                var builtinRenderer = pipeline.LoadBuiltinRendererData(RendererType.UniversalRenderer) as UniversalRendererData;
+                if (builtinRenderer == null)
+                    throw new InvalidOperationException("URP could not create its builtin renderer asset.");
                 AssetDatabase.CreateAsset(pipeline, PipelineAssetPath);
             }
 
@@ -75,14 +80,16 @@ namespace LestingCraft.Editor
             UniversalRendererData rendererData = null;
             if (pipeline.rendererDataList.Length > 0)
                 rendererData = pipeline.rendererDataList[0] as UniversalRendererData;
-            if (rendererData == null)
+            if (rendererData == null || !EditorUtility.IsPersistent(rendererData))
             {
-                rendererData = pipeline.LoadBuiltinRendererData(RendererType.UniversalRenderer)
-                    as UniversalRendererData;
-            }
-            if (rendererData == null)
-            {
-                rendererData = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererAssetPath);
+                // Do not overwrite an existing user renderer asset. On a clean
+                // CI checkout there is none, so the builtin loader is safe and
+                // also repairs older in-memory-only bootstrap output.
+                if (!File.Exists(RendererAssetPath))
+                    rendererData = pipeline.LoadBuiltinRendererData(RendererType.UniversalRenderer)
+                        as UniversalRendererData;
+                else
+                    rendererData = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererAssetPath);
             }
             if (rendererData == null)
             {

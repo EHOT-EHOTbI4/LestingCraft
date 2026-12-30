@@ -80,9 +80,9 @@ namespace LestingCraft
             // Keep the UI inactive until all references have been assigned.
             // UIManager builds its hierarchy in Awake, so activating it too
             // early would leave CanvasRoot null.
-            var uiRoot = new GameObject("UIRoot");
+            var uiRoot = new GameObject("UIRoot", typeof(RectTransform));
             uiRoot.SetActive(false);
-            var rect = uiRoot.AddComponent<RectTransform>();
+            var rect = uiRoot.GetComponent<RectTransform>();
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
             rect.pivot = Vector2.zero;

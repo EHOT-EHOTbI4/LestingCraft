@@ -48,8 +48,6 @@ namespace LestingCraft
             byte V(int x, int y, int z) => voxelsLocal[(x + 1) + W2 * ((z + 1) + D2 * (y + 1))];
             bool IsLiquid(byte id) => id != 0 && (blockFlagsLocal[id] & 2) != 0;
             bool IsLeaf(byte id) => id != 0 && (blockFlagsLocal[id] & 4) != 0;
-            bool IsOpaque(byte id) => id != 0 && (blockFlagsLocal[id] & 1) != 0;
-
             bool FaceVisible(byte a, byte b)
             {
                 if (a == 0) return false;
@@ -61,8 +59,10 @@ namespace LestingCraft
                 return b == 0 || IsLiquid(b) || IsLeaf(b);
             }
 
-            // mask size = max product of two dims = W*H or H*D = 4096
-            NativeArray<byte> mask = new NativeArray<byte>(W * H, Allocator.TempJob);
+            // Signed mask: positive IDs face along +axis, negative IDs face
+            // along -axis. A byte cannot represent the negative face IDs and
+            // also makes c < 0/c > 0 tests invalid.
+            NativeArray<int> mask = new NativeArray<int>(W * H, Allocator.TempJob);
 
             for (int d = 0; d < 3; d++)
             {
@@ -83,11 +83,11 @@ namespace LestingCraft
                             int3 q = int3(0); q[d] = 1;
                             byte b = V(p.x + q.x, p.y + q.y, p.z + q.z);
 
-                            byte mc = 0;
+                            int mc = 0;
                             if (a != b)
                             {
                                 if (FaceVisible(a, b) && a != 0) mc = a;
-                                else if (FaceVisible(b, a) && b != 0) mc = (byte)(-(sbyte)b);
+                                else if (FaceVisible(b, a) && b != 0) mc = -(int)b;
                             }
                             mask[n++] = mc;
                         }
@@ -98,7 +98,7 @@ namespace LestingCraft
                         int i = 0;
                         while (i < du)
                         {
-                            byte c = mask[j * du + i];
+                            int c = mask[j * du + i];
                             if (c != 0)
                             {
                                 int w = 1;
@@ -119,8 +119,11 @@ namespace LestingCraft
                                 int3 duV = int3(0); duV[u] = w;
                                 int3 dvV = int3(0); dvV[v] = hh;
                                 int3 nrm = int3(0); nrm[d] = c > 0 ? 1 : -1;
-                                byte id = (byte)abs((int)c);
-                                bool flip = c < 0;
+                                byte id = (byte)abs(c);
+                                // Unity front faces are clockwise. The base
+                                // vertex order has a +axis cross product, so
+                                // reverse it for a +axis-facing face.
+                                bool flip = c > 0;
 
                                 MeshBuffers mb = IsLiquid(id) ? liquid : (IsLeaf(id) ? leaf : opaque);
                                 AppendQuad(ref mb,
@@ -149,18 +152,12 @@ namespace LestingCraft
             mb.positions.Add(p0); mb.positions.Add(p1); mb.positions.Add(p2); mb.positions.Add(p3);
             mb.normals.Add(nrm); mb.normals.Add(nrm); mb.normals.Add(nrm); mb.normals.Add(nrm);
 
-            float2 uv0 = float2(0, 0);
-            float2 uv1 = float2(w, 0);
-            float2 uv2 = float2(0, hh);
-            float2 uv3 = float2(w, hh);
-            if (flip)
-            {
-                mb.uvs.Add(uv0); mb.uvs.Add(uv2); mb.uvs.Add(uv1); mb.uvs.Add(uv3);
-            }
-            else
-            {
-                mb.uvs.Add(uv0); mb.uvs.Add(uv1); mb.uvs.Add(uv2); mb.uvs.Add(uv3);
-            }
+            // Keep UVs attached to the same world-space corners when only
+            // the triangle winding is reversed; otherwise block textures flip.
+            mb.uvs.Add(float2(0, 0));
+            mb.uvs.Add(float2(w, 0));
+            mb.uvs.Add(float2(0, hh));
+            mb.uvs.Add(float2(w, hh));
             float2 slice = float2(id, 0);
             mb.uvs2.Add(slice); mb.uvs2.Add(slice); mb.uvs2.Add(slice); mb.uvs2.Add(slice);
 

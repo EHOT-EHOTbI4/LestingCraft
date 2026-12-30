@@ -29,6 +29,49 @@ jobs:
           restore-keys: |
             Library-
 
+      - name: Prepare Docker data root
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $daemonJson = 'C:\ProgramData\Docker\config\daemon.json'
+          $dockerRoot = 'D:\docker'
+          New-Item -ItemType Directory -Path (Split-Path $daemonJson), $dockerRoot -Force | Out-Null
+
+          $config = @{}
+          if (Test-Path $daemonJson) {
+            $config = Get-Content $daemonJson -Raw | ConvertFrom-Json
+          }
+          $config | Add-Member -NotePropertyName 'data-root' -NotePropertyValue $dockerRoot -Force
+          $config | ConvertTo-Json -Depth 10 | Set-Content $daemonJson -Encoding UTF8
+
+          $service = Get-Service -Name 'docker' -ErrorAction Stop
+          if ($service.Status -ne 'Running') {
+            $service.Start()
+            $service.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running, [TimeSpan]::FromSeconds(60))
+          }
+          $currentRoot = docker info --format '{{.DockerRootDir}}' 2>$null
+          if ($LASTEXITCODE -eq 0 -and $currentRoot.Trim() -eq $dockerRoot) {
+            Write-Host "Docker already uses $dockerRoot"
+          } else {
+            Write-Host "Moving Docker data root to $dockerRoot"
+            $service.Stop()
+            $service.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped, [TimeSpan]::FromSeconds(30))
+            $service.Start()
+            $service.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running, [TimeSpan]::FromSeconds(60))
+          }
+
+          $deadline = [DateTime]::UtcNow.AddSeconds(60)
+          do {
+            $currentRoot = docker info --format '{{.DockerRootDir}}' 2>$null
+            if ($LASTEXITCODE -eq 0 -and $currentRoot.Trim() -eq $dockerRoot) { break }
+            Start-Sleep -Seconds 2
+          } while ([DateTime]::UtcNow -lt $deadline)
+          if ($LASTEXITCODE -ne 0 -or $currentRoot.Trim() -ne $dockerRoot) {
+            throw "Docker did not report data root $dockerRoot (actual: $currentRoot)"
+          }
+          Get-PSDrive -PSProvider FileSystem | Select-Object Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}
+
       - name: Build with Unity (game-ci/unity-builder@v4)
         uses: game-ci/unity-builder@v4
         env:

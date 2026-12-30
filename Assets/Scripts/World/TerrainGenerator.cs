@@ -183,9 +183,12 @@ namespace LestingCraft
         static void PlaceTree(NativeArray<byte> v, int W2, int D2, int H2, int lx, int lz, int baseY,
             TreeType t, uint rng, BiomeId biome)
         {
-            int ax = lx + 1;
-            int az = lz + 1;
-            int ay = baseY + 1;
+            // SetH accepts real chunk-local coordinates and performs the
+            // halo conversion itself. Terrain's top solid block is baseY-1,
+            // so the trunk starts at baseY (not baseY+1).
+            int ax = lx;
+            int az = lz;
+            int ay = baseY;
 
             byte wood, leaf;
             int trunk;
@@ -204,7 +207,7 @@ namespace LestingCraft
                 default: return;
             }
 
-            for (int y = ay; y < ay + trunk && y < H2 - 2; y++) SetH(v, W2, D2, H2, ax - 1, y, az - 1, wood);
+            for (int y = ay; y < ay + trunk && y < H2 - 2; y++) SetH(v, W2, D2, H2, ax, y, az, wood);
             int topAy = ay + trunk - 1;
 
             if (t == TreeType.Bamboo)
@@ -212,14 +215,14 @@ namespace LestingCraft
                 for (int dy = 0; dy < 3; dy++)
                     for (int dx = -1; dx <= 1; dx++)
                         for (int dz = -1; dz <= 1; dz++)
-                            SetH(v, W2, D2, H2, ax - 1 + dx, topAy - dy, az - 1 + dz, leaf);
+                            SetH(v, W2, D2, H2, ax + dx, topAy - dy, az + dz, leaf);
                 return;
             }
             if (t == TreeType.Palm)
             {
                 for (int dx = -2; dx <= 2; dx++)
                     for (int dz = -2; dz <= 2; dz++)
-                        if (dx * dx + dz * dz <= 4) SetH(v, W2, D2, H2, ax - 1 + dx, topAy, az - 1 + dz, leaf);
+                        if (dx * dx + dz * dz <= 4) SetH(v, W2, D2, H2, ax + dx, topAy, az + dz, leaf);
                 return;
             }
             if (t == TreeType.Conifer || t == TreeType.Sequoia)
@@ -233,7 +236,7 @@ namespace LestingCraft
                     int ly = topAy - i * 2;
                     for (int dx = -r; dx <= r; dx++)
                         for (int dz = -r; dz <= r; dz++)
-                            if (dx * dx + dz * dz <= r * r + 1) SetH(v, W2, D2, H2, ax - 1 + dx, ly, az - 1 + dz, leaf);
+                            if (dx * dx + dz * dz <= r * r + 1) SetH(v, W2, D2, H2, ax + dx, ly, az + dz, leaf);
                 }
                 return;
             }
@@ -245,7 +248,7 @@ namespace LestingCraft
                         if (dx * dx + dy * dy + dz * dz <= rad * rad + 1)
                         {
                             int yy = topAy + dy;
-                            if (yy > topAy - 2) SetH(v, W2, D2, H2, ax - 1 + dx, yy, az - 1 + dz, leaf);
+                            if (yy > topAy - 2) SetH(v, W2, D2, H2, ax + dx, yy, az + dz, leaf);
                         }
         }
     }

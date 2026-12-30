@@ -384,7 +384,10 @@ namespace LestingCraft
             tm.text = text;
             tm.fontSize = size;
             tm.color = color;
-            tm.alignment = (TextAlignmentOptions)align;
+            tm.alignment = align == TextAlignment.Left ? TextAlignmentOptions.Left
+                : align == TextAlignment.Right ? TextAlignmentOptions.Right
+                : align == TextAlignment.Justify ? TextAlignmentOptions.Justified
+                : TextAlignmentOptions.Center;
             tm.raycastTarget = false;
             tm.enableAutoSizing = false;
             tm.overflowMode = TextOverflowModes.Ellipsis;
@@ -426,7 +429,10 @@ namespace LestingCraft
 
         Button MakeButton(Transform parent, string label, Vector2 anchor, Vector2 size, Color color)
         {
-            var go = new GameObject("Button", typeof(RectTransform), typeof(Image), typeof(Button), typeof(TextMeshProUGUI));
+            // Image and TextMeshProUGUI are separate Graphics. Keeping the
+            // label on a child avoids adding two Graphic components to one
+            // GameObject and gives the button a reliable hit target.
+            var go = new GameObject("Button", typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
             var r = (RectTransform)go.transform;
             r.anchorMin = anchor; r.anchorMax = anchor;
@@ -445,7 +451,15 @@ namespace LestingCraft
                 pressedColor = new Color(color.r * 0.7f, color.g * 0.7f, color.b * 0.7f, 1f),
                 disabledColor = new Color(0.4f, 0.4f, 0.4f, 0.5f)
             };
-            var tm = go.GetComponent<TMP_Text>();
+
+            var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            labelGo.transform.SetParent(go.transform, false);
+            var labelRect = (RectTransform)labelGo.transform;
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = Vector2.zero;
+            labelRect.offsetMax = Vector2.zero;
+            var tm = labelGo.GetComponent<TextMeshProUGUI>();
             tm.text = label;
             tm.fontSize = 20;
             tm.color = Color.white;
