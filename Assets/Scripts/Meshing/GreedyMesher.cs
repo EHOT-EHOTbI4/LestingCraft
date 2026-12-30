@@ -55,7 +55,10 @@ namespace LestingCraft
                 // them: leaves are cutout and water is blended. The reverse
                 // direction is culled so a solid face is not drawn twice.
                 if (IsLiquid(a)) return b == 0 || IsLeaf(b);
-                if (IsLeaf(a)) return b == 0 || IsLiquid(b);
+                // Leaves are cutout, so a neighbouring leaf must not hide the
+                // surface behind it. Emit one positive-side face per interface;
+                // the halo ownership filter below prevents cross-chunk copies.
+                if (IsLeaf(a)) return b == 0 || IsLiquid(b) || IsLeaf(b);
                 return b == 0 || IsLiquid(b) || IsLeaf(b);
             }
 
@@ -84,7 +87,10 @@ namespace LestingCraft
                             byte b = V(p.x + q.x, p.y + q.y, p.z + q.z);
 
                             int mc = 0;
-                            if (a != b)
+                            // Same-ID leaves still need an internal cutout
+                            // surface; opaque and liquid pairs keep the usual
+                            // one-face rule above.
+                            if (a != b || (IsLeaf(a) && IsLeaf(b)))
                             {
                                 if (FaceVisible(a, b) && a != 0) mc = a;
                                 else if (FaceVisible(b, a) && b != 0) mc = -(int)b;

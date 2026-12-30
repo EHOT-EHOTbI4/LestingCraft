@@ -69,7 +69,7 @@ Shader "LestingCraft/VoxelLeaves"
                 return OUT;
             }
 
-            half4 frag(Varyings IN) : SV_Target
+            half4 frag(Varyings IN, bool isFront : SV_IsFrontFace) : SV_Target
             {
                 uint slice = (uint)(IN.slice + 0.5);
                 float2 uvr = frac(IN.uv);
@@ -85,6 +85,9 @@ Shader "LestingCraft/VoxelLeaves"
                 float3 albedo = alb.rgb;
                 float ao = nrm.a;
                 float3 N = normalize(IN.normalWS);
+                // Internal cutout faces are single-sided geometry viewed from
+                // either side. Keep their lighting normal facing the viewer.
+                if (!isFront) N = -N;
 
                 if (_DiagnosticMode > 19.5 && _DiagnosticMode < 20.5)
                     return half4(N * 0.5 + 0.5, 1.0);
