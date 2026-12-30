@@ -254,6 +254,7 @@ namespace LestingCraft
 
             // Freeze chunk streaming and time while diagnostic frames are compared.
             if (chunks != null) chunks.enabled = false;
+            if (chunks != null) chunks.WriteRenderAudit();
             float oldTimeScale = Time.timeScale;
             Time.timeScale = 0f;
             if (chunks != null && chunks.LeafMaterial != null) chunks.LeafMaterial.SetFloat("_WindStrength", 0f);

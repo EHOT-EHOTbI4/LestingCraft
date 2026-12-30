@@ -467,6 +467,37 @@ namespace LestingCraft
                     $"{c.X},{c.Z},{category},min={min.x},{min.y},{min.z},max={max.x},{max.y},{max.z}," +
                     $"p0={p0.x},{p0.y},{p0.z},p1={p1.x},{p1.y},{p1.z},p2={p2.x},{p2.y},{p2.z},p3={p3.x},{p3.y},{p3.z}," +
                     $"firstIndices={mb.indices[0]},{mb.indices[1]},{mb.indices[2]},{mb.indices[3]},{mb.indices[4]},{mb.indices[5]}\n");
+                DumpQuadGeometry(c, mb, category);
+            }
+        }
+
+        static float Axis(float3 p, int axis) => axis == 0 ? p.x : axis == 1 ? p.y : p.z;
+
+        // Compact source-quad dump for offline duplicate/coplanar-face checks.
+        // Each record describes one greedy quad in chunk-local coordinates.
+        static void DumpQuadGeometry(Chunk c, MeshBuffers mb, string category)
+        {
+            using (var writer = new System.IO.StreamWriter("mesh_quads.txt", true))
+            {
+                for (int q = 0; q + 3 < mb.positions.Length; q += 4)
+                {
+                    float3 p0 = mb.positions[q];
+                    float3 p1 = mb.positions[q + 1];
+                    float3 p2 = mb.positions[q + 2];
+                    float3 n = mb.normals[q];
+                    int d = Mathf.Abs(n.x) >= Mathf.Abs(n.y) && Mathf.Abs(n.x) >= Mathf.Abs(n.z) ? 0 :
+                        Mathf.Abs(n.y) >= Mathf.Abs(n.z) ? 1 : 2;
+                    int sign = Axis(n, d) >= 0f ? 1 : -1;
+                    int u = (d + 1) % 3;
+                    int v = (d + 2) % 3;
+                    int bx = Mathf.RoundToInt(Axis(p0, 0));
+                    int by = Mathf.RoundToInt(Axis(p0, 1));
+                    int bz = Mathf.RoundToInt(Axis(p0, 2));
+                    int w = Mathf.RoundToInt(Axis(p1, u) - Axis(p0, u));
+                    int h = Mathf.RoundToInt(Axis(p2, v) - Axis(p0, v));
+                    int id = Mathf.RoundToInt(mb.uvs2[q].x);
+                    writer.WriteLine($"Q,{c.X},{c.Z},{category},{id},{d},{sign},{bx},{by},{bz},{u},{v},{w},{h}");
+                }
             }
         }
 
@@ -569,6 +600,34 @@ namespace LestingCraft
 
         public int ChunkCount => _chunks.Count;
         public bool IsLoaded(int cx, int cz) => _chunks.TryGetValue(Key(cx, cz), out var c) && c.Generated;
+
+        // Temporary CI inventory: distinguish active renderers from historical
+        // mesh-validation rows left by chunks that were unloaded earlier.
+        public void WriteRenderAudit()
+        {
+            var renderers = Object.FindObjectsOfType<MeshRenderer>();
+            var lines = new List<string>();
+            int enabledCount = 0;
+            foreach (var renderer in renderers)
+            {
+                if (renderer.enabled) enabledCount++;
+                var filter = renderer.GetComponent<MeshFilter>();
+                var mesh = filter != null ? filter.sharedMesh : null;
+                lines.Add($"{renderer.name},{renderer.gameObject.activeInHierarchy},{renderer.enabled}," +
+                    $"{renderer.transform.position.x},{renderer.transform.position.y},{renderer.transform.position.z}," +
+                    $"{mesh != null ? mesh.vertexCount : -1},{renderer.sharedMaterial != null ? renderer.sharedMaterial.name : "null"}");
+            }
+            var activeChunks = new List<string>();
+            foreach (var kv in _chunks)
+            {
+                var chunk = kv.Value;
+                if (chunk.RenderObject != null && chunk.RenderObject.activeInHierarchy)
+                    activeChunks.Add($"{chunk.X},{chunk.Z}");
+            }
+            System.IO.File.WriteAllText("render_audit.txt",
+                $"renderers={renderers.Length},enabled={enabledCount},chunks={_chunks.Count},activeRenderObjects={activeChunks.Count}\n" +
+                $"activeChunks={string.Join(";", activeChunks)}\n" + string.Join("\n", lines));
+        }
 
         // diagnostic: how many times Update has run this session
         public int UpdateFrameCount;
