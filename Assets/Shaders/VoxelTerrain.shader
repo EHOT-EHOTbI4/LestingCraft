@@ -14,8 +14,7 @@ Shader "LestingCraft/VoxelTerrain"
         {
             Name "ForwardLit"
             Tags { "LightMode"="UniversalForward" }
-            // Temporary diagnostic: render both sides to isolate winding/culling.
-            Cull Off
+            Cull Back
             ZWrite On
             HLSLPROGRAM
             #pragma vertex vert
@@ -84,6 +83,8 @@ Shader "LestingCraft/VoxelTerrain"
                         return half4(albedo * (0.35 + 0.15 * saturate(N.y)) * ao, 1.0);
                     if (_DiagnosticMode < 3.5) return half4(N * 0.5 + 0.5, 1.0);
                 }
+                // Constant-color capture isolates geometry from texture/lighting.
+                if (_DiagnosticMode > 6.5) return half4(1.0, 0.0, 1.0, 1.0);
 
                 // Cascaded shadow coordinates must be evaluated per pixel.
                 // Interpolating them from large greedy-mesh vertices selects
@@ -98,7 +99,7 @@ Shader "LestingCraft/VoxelTerrain"
                         mainLight.shadowAttenuation, 1.0);
                 if (_DiagnosticMode > 4.5 && _DiagnosticMode < 5.5)
                     mainLight.shadowAttenuation = 1.0;
-                if (_DiagnosticMode > 5.5)
+                if (_DiagnosticMode > 5.5 && _DiagnosticMode < 6.5)
                 {
                     half diagnosticNdotL = saturate(dot(N, mainLight.direction));
                     return half4(diagnosticNdotL, diagnosticNdotL, diagnosticNdotL, 1.0);

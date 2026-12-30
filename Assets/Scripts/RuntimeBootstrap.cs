@@ -334,7 +334,7 @@ namespace LestingCraft
             if (chunks == null || chunks.OpaqueMaterial == null || chunks.LeafMaterial == null)
                 yield break;
 
-            for (int mode = 1; mode <= 6; mode++)
+            for (int mode = 1; mode <= 7; mode++)
             {
                 chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", mode);
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", mode);
@@ -350,6 +350,29 @@ namespace LestingCraft
                     File.WriteAllText("diagnostic_error.txt", $"mode {mode}: {e}");
                 }
             }
+
+            // Temporary isolation captures: constant color and normals without
+            // the global post-processing volume. Yields stay outside try/catch.
+            var volume = Object.FindAnyObjectByType<Volume>();
+            for (int extra = 8; extra <= 9; extra++)
+            {
+                if (volume != null) volume.enabled = false;
+                int mode = extra == 8 ? 7 : 3;
+                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", mode);
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", mode);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                try
+                {
+                    CaptureDiagnosticFrame($"diagnostic_{extra}.png");
+                }
+                catch (System.Exception e)
+                {
+                    File.WriteAllText("diagnostic_error.txt", $"mode {extra}: {e}");
+                }
+            }
+            if (volume != null) volume.enabled = true;
 
             chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 0);
             chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0);

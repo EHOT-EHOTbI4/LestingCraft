@@ -130,12 +130,14 @@ namespace LestingCraft
                                 int3 dvV = int3(0); dvV[v] = hh;
                                 int3 nrm = int3(0); nrm[d] = c > 0 ? 1 : -1;
                                 byte id = (byte)abs(c);
-                                // Unity front faces use clockwise winding. In
-                                // Unity's left-handed convention, the base
-                                // (p0, +u, +u+v) order faces opposite to its
-                                // supplied normal. Reverse positive-axis faces;
-                                // negative-axis faces keep the base order.
-                                bool flip = c > 0;
+                                // Unity front faces use clockwise winding. From
+                                // outside a face, the base triangle order must
+                                // sweep clockwise so Vector3.Cross(edge1, edge2)
+                                // points along the supplied outward normal.
+                                // Reverse negative-axis faces; positive-axis
+                                // faces keep the base order. Run-time validation
+                                // checks that cross/normal dots are positive.
+                                bool flip = c < 0;
 
                                 MeshBuffers mb = IsLiquid(id) ? liquid : (IsLeaf(id) ? leaf : opaque);
                                 AppendQuad(ref mb,
