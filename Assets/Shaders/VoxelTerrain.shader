@@ -14,7 +14,8 @@ Shader "LestingCraft/VoxelTerrain"
         {
             Name "ForwardLit"
             Tags { "LightMode"="UniversalForward" }
-            Cull Back
+            // Temporary diagnostic: render both sides to isolate winding/culling.
+            Cull Off
             ZWrite On
             HLSLPROGRAM
             #pragma vertex vert
