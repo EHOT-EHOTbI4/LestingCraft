@@ -108,7 +108,9 @@ namespace LestingCraft
             var lightGo = new GameObject("Sun");
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.shadows = LightShadows.Soft;
+            // A/B diagnostic: disable realtime shadow sampling while the
+            // remaining voxel artifacts are isolated from mesh generation.
+            light.shadows = LightShadows.None;
             light.shadowStrength = 0.9f;
             light.shadowResolution = LightShadowResolution.High;
             // Positive depth bias and a texel-scaled normal bias prevent the
