@@ -111,8 +111,11 @@ namespace LestingCraft
             light.shadows = LightShadows.Soft;
             light.shadowStrength = 0.9f;
             light.shadowResolution = LightShadowResolution.High;
-            light.shadowBias = -0.0005f;
-            light.shadowNormalBias = 0.02f;
+            // Positive depth bias and a texel-scaled normal bias prevent the
+            // voxel surfaces from shadowing themselves. Negative/near-zero
+            // values produce severe acne on large greedy-meshed faces.
+            light.shadowBias = 0.05f;
+            light.shadowNormalBias = 0.5f;
             light.intensity = 2.2f;
             light.color = new Color(1.0f, 0.96f, 0.88f);
             lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);

@@ -539,8 +539,12 @@ namespace LestingCraft
         void LeanFade(CanvasGroup group, float target, float time)
         {
             if (group == null) return;
-            StopCoroutine(Fade(group, target, time));
-            StartCoroutine(Fade(group, target, time));
+            // StopCoroutine needs the original Coroutine handle. Creating a
+            // new IEnumerator here does not reliably cancel the previous fade,
+            // leaving two fades fighting over the same CanvasGroup alpha.
+            if (_fades.TryGetValue(group, out var previous) && previous != null)
+                StopCoroutine(previous);
+            _fades[group] = StartCoroutine(Fade(group, target, time));
         }
 
         IEnumerator Fade(CanvasGroup group, float target, float time)
