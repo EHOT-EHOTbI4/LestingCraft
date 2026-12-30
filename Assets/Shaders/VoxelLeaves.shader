@@ -77,11 +77,16 @@ Shader "LestingCraft/VoxelLeaves"
                 float2 uvr = frac(IN.uv);
                 float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
                 float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
+                float alpha = alb.a;            // cutout mask stored in albedo.a for leaves
+                // Modes 20-23 are temporary A/B captures with the same geometry
+                // and lighting but without alpha clipping. Keep the production
+                // path unchanged for every other mode.
+                bool diagnosticNoClip = _DiagnosticMode > 19.5 && _DiagnosticMode < 23.5;
                 bool internalFace = IN.faceFlag > 0.5;
-                // Leaf alpha is intentionally not used for clipping: these are
-                // solid voxel leaves, so every texel renders opaque material.
-                // Modes 20-23 remain temporary visual diagnostics; mode 23
-                // alone isolates internal faces by clipping the others.
+                // Exterior leaves retain their cutout silhouette. Internal
+                // leaf interfaces are opaque backing, so a cutout pixel shows
+                // leaf material instead of a rear shell or the terrain behind.
+                if (!diagnosticNoClip && !internalFace) clip(alpha - 0.5);
 
                 float3 albedo = alb.rgb;
                 float ao = nrm.a;
