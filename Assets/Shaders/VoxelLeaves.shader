@@ -5,6 +5,7 @@ Shader "LestingCraft/VoxelLeaves"
         _AlbedoArray ("Albedo Array", 2DArray) = "" {}
         _NormalArray ("Normal Array", 2DArray) = "" {}
         _WindStrength ("Wind Strength", Range(0,2)) = 0.35
+        _DiagnosticMode ("Diagnostic Mode", Float) = 0
     }
     SubShader
     {
@@ -31,6 +32,7 @@ Shader "LestingCraft/VoxelLeaves"
             TEXTURE2D_ARRAY(_NormalArray);
             SAMPLER(sampler_NormalArray);
             float _WindStrength;
+            float _DiagnosticMode;
 
             struct Attributes
             {
@@ -80,6 +82,14 @@ Shader "LestingCraft/VoxelLeaves"
                 float ao = nrm.a;
                 float3 N = normalize(IN.normalWS);
 
+                if (_DiagnosticMode > 0.5)
+                {
+                    if (_DiagnosticMode < 1.5) return half4(albedo, 1.0);
+                    if (_DiagnosticMode < 2.5)
+                        return half4(albedo * (0.35 + 0.15 * saturate(N.y)) * ao, 1.0);
+                    if (_DiagnosticMode < 3.5) return half4(N * 0.5 + 0.5, 1.0);
+                }
+
                 // Cascaded shadow coordinates must be evaluated per pixel.
                 // Interpolating them from large greedy-mesh vertices selects
                 // incorrect cascades and produces acne/large dark patches.
@@ -87,6 +97,17 @@ Shader "LestingCraft/VoxelLeaves"
                     ? TransformWorldToShadowCoord(IN.positionWS)
                     : float4(0, 0, 0, 0);
                 Light mainLight = GetMainLight(shadowCoord);
+
+                if (_DiagnosticMode > 3.5 && _DiagnosticMode < 4.5)
+                    return half4(mainLight.shadowAttenuation, mainLight.shadowAttenuation,
+                        mainLight.shadowAttenuation, 1.0);
+                if (_DiagnosticMode > 4.5 && _DiagnosticMode < 5.5)
+                    mainLight.shadowAttenuation = 1.0;
+                if (_DiagnosticMode > 5.5)
+                {
+                    half diagnosticNdotL = saturate(dot(N, mainLight.direction));
+                    return half4(diagnosticNdotL, diagnosticNdotL, diagnosticNdotL, 1.0);
+                }
                 half NdotL = saturate(dot(N, mainLight.direction));
                 half3 diffuse = albedo * mainLight.color * mainLight.shadowAttenuation * NdotL;
                 half3 ambient = albedo * (0.4 + 0.2 * saturate(N.y));

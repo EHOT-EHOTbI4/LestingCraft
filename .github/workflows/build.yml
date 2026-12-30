@@ -146,5 +146,7 @@ jobs:
           path: |
             build/StandaloneWindows64/screenshot.png
             build/StandaloneWindows64/screenshot_status.txt
+            build/StandaloneWindows64/diagnostic_*.png
+            build/StandaloneWindows64/diagnostic_error.txt
           if-no-files-found: error
           retention-days: 7

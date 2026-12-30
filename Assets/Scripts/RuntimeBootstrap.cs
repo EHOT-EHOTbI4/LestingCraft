@@ -252,6 +252,11 @@ namespace LestingCraft
             // Ensure the frame we want is fully presented before reading pixels.
             yield return new WaitForEndOfFrame();
 
+            // Temporary multi-mode diagnostic captures for visual isolation.
+            yield return StartCoroutine(CaptureDiagnostics(chunks));
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+
             // ---- diagnostics: figure out what the camera is actually seeing ----
             string diag = "";
             try
@@ -322,6 +327,43 @@ namespace LestingCraft
             yield return new WaitForEndOfFrame();
 
             Application.Quit(captureSucceeded ? 0 : 1);
+        }
+
+        IEnumerator CaptureDiagnostics(ChunkManager chunks)
+        {
+            if (chunks == null || chunks.OpaqueMaterial == null || chunks.LeafMaterial == null)
+                yield break;
+
+            for (int mode = 1; mode <= 6; mode++)
+            {
+                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", mode);
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", mode);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                try
+                {
+                    CaptureDiagnosticFrame($"diagnostic_{mode}.png");
+                }
+                catch (System.Exception e)
+                {
+                    File.WriteAllText("diagnostic_error.txt", $"mode {mode}: {e}");
+                }
+            }
+
+            chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 0);
+            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0);
+        }
+
+        static void CaptureDiagnosticFrame(string path)
+        {
+            int width = Screen.width;
+            int height = Screen.height;
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            tex.Apply();
+            File.WriteAllBytes(path, PngEncoder.EncodePNG(width, height, tex.GetPixels32()));
+            Object.Destroy(tex);
         }
 
         void Start()
