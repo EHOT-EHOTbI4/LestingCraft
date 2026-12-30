@@ -334,12 +334,12 @@ namespace LestingCraft
             ValidateMeshBuffers(c, mb, mat != null ? mat.name : "null");
             if (mesh == null)
                 mesh = new Mesh { name = $"LC_{c.X}_{c.Z}" };
-            // Use the smallest index format that can address this mesh. The
-            // current chunk meshes fit in UInt16; retain UInt32 for larger
-            // future meshes rather than truncating their indices.
-            int vcount = mb.positions.Length;
-            mesh.indexFormat = vcount > 65536 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            // A single chunk can exceed 65k vertices; UInt16 indices silently
+            // truncate or reject geometry on some platforms.
+            mesh.indexFormat = IndexFormat.UInt32;
             mesh.Clear();
+
+            int vcount = mb.positions.Length;
             if (vcount > 0)
             {
                 var verts = new Vector3[vcount];
