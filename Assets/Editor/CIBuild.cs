@@ -36,7 +36,7 @@ namespace LestingCraft.Editor
                     throw new InvalidOperationException(
                         $"Unity build failed: {report.summary.result}; errors={report.summary.totalErrors}, warnings={report.summary.totalWarnings}");
                 }
-                Debug.Log($"[LestingCraft] Windows build succeeded in {report.summary.totalTime:F1}s");
+                Debug.Log($"[LestingCraft] Windows build succeeded in {report.summary.totalTime.TotalSeconds:F1}s");
             }
             catch (Exception e)
             {

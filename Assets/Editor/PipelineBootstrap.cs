@@ -113,16 +113,38 @@ namespace LestingCraft.Editor
             if (pipeline == null) return;
             GraphicsSettings.defaultRenderPipeline = pipeline;
 
-            // Shader stripping considers every enabled quality level. Assign
-            // the same pipeline to all levels, then restore the active one.
-            int current = QualitySettings.GetQualityLevel();
-            for (int i = 0; i < QualitySettings.names.Length; i++)
+            // Set every quality level's serialized pipeline reference. Changing
+            // only the active level can leave another enabled level on the
+            // built-in pipeline, which strips UniversalPipeline shaders from
+            // the Windows player. This is the same serialized field used by
+            // Unity's Quality Settings inspector; preserve all other settings.
+            UnityEngine.Object qualitySettingsObject = QualitySettings.GetQualitySettings();
+            if (qualitySettingsObject == null)
             {
-                QualitySettings.SetQualityLevel(i, false);
-                QualitySettings.renderPipeline = pipeline;
+                var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset");
+                if (assets.Length > 0) qualitySettingsObject = assets[0];
             }
-            QualitySettings.SetQualityLevel(current, false);
+            if (qualitySettingsObject == null)
+                throw new InvalidOperationException("Could not load QualitySettings for render pipeline assignment.");
+
+            var serializedQuality = new SerializedObject(qualitySettingsObject);
+            var levels = serializedQuality.FindProperty("m_QualitySettings");
+            if (levels == null)
+                throw new InvalidOperationException("QualitySettings.m_QualitySettings was not found.");
+
+            for (int i = 0; i < levels.arraySize; i++)
+            {
+                var level = levels.GetArrayElementAtIndex(i);
+                var pipelineProperty = level.FindPropertyRelative("customRenderPipeline");
+                if (pipelineProperty == null)
+                    throw new InvalidOperationException("Quality level customRenderPipeline was not found at index " + i + ".");
+                pipelineProperty.objectReferenceValue = pipeline;
+            }
+            serializedQuality.ApplyModifiedPropertiesWithoutUndo();
             QualitySettings.renderPipeline = pipeline;
+
+            Debug.Log("[LestingCraft] Configured URP shader tag: " + pipeline.renderPipelineShaderTag +
+                "; quality levels=" + levels.arraySize);
         }
 
         static void IncludeVoxelShaders()
