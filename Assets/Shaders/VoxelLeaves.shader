@@ -48,7 +48,6 @@ Shader "LestingCraft/VoxelLeaves"
                 float2 uv          : TEXCOORD2;
                 float  slice       : TEXCOORD3;
                 float  fogFactor   : TEXCOORD4;
-                float4 shadowCoord : TEXCOORD5;
             };
 
             Varyings vert(Attributes IN)

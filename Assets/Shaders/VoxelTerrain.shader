@@ -60,7 +60,6 @@ Shader "LestingCraft/VoxelTerrain"
                 OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
                 OUT.uv = IN.uv;
                 OUT.slice = IN.uv2.x;
-                OUT.shadowCoord = TransformWorldToShadowCoord(posWS);
                 OUT.fogFactor = ComputeFogFactor(OUT.positionHCS.z);
                 return OUT;
             }
