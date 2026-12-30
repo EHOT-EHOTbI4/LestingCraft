@@ -530,6 +530,28 @@ namespace LestingCraft
             try { CaptureDiagnosticFrame("diagnostic_17.png"); }
             catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf albedo: {e}"); }
 
+            // Same leaf-only camera and renderer state, with clipping bypassed.
+            // These temporary modes distinguish alpha-cutout artifacts from
+            // overlapping geometry or incorrect interpolated normals.
+            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 20);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            try { CaptureDiagnosticFrame("diagnostic_20_leaf_normal_noclip.png"); }
+            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf normal no clip: {e}"); }
+            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 21);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            try { CaptureDiagnosticFrame("diagnostic_21_leaf_constant_noclip.png"); }
+            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf constant no clip: {e}"); }
+            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 22);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            try { CaptureDiagnosticFrame("diagnostic_22_leaf_albedo_noclip.png"); }
+            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf albedo no clip: {e}"); }
+
             for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = states[i];
             chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 0);
             chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0);

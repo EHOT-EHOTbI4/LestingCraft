@@ -76,11 +76,22 @@ Shader "LestingCraft/VoxelLeaves"
                 float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
                 float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
                 float alpha = alb.a;            // cutout mask stored in albedo.a for leaves
-                clip(alpha - 0.5);
+                // Modes 20-22 are temporary A/B captures with the same geometry
+                // and lighting but without alpha clipping. Keep the production
+                // path unchanged for every other mode.
+                bool diagnosticNoClip = _DiagnosticMode > 19.5 && _DiagnosticMode < 22.5;
+                if (!diagnosticNoClip) clip(alpha - 0.5);
 
                 float3 albedo = alb.rgb;
                 float ao = nrm.a;
                 float3 N = normalize(IN.normalWS);
+
+                if (_DiagnosticMode > 19.5 && _DiagnosticMode < 20.5)
+                    return half4(N * 0.5 + 0.5, 1.0);
+                if (_DiagnosticMode > 20.5 && _DiagnosticMode < 21.5)
+                    return half4(1.0, 0.0, 1.0, 1.0);
+                if (_DiagnosticMode > 21.5 && _DiagnosticMode < 22.5)
+                    return half4(albedo, 1.0);
 
                 if (_DiagnosticMode > 0.5)
                 {
