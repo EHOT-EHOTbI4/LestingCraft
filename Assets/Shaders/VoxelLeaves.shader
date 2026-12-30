@@ -78,10 +78,10 @@ Shader "LestingCraft/VoxelLeaves"
                 float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
                 float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
                 float alpha = alb.a;            // cutout mask stored in albedo.a for leaves
-                // Modes 20-22 are temporary A/B captures with the same geometry
+                // Modes 20-23 are temporary A/B captures with the same geometry
                 // and lighting but without alpha clipping. Keep the production
                 // path unchanged for every other mode.
-                bool diagnosticNoClip = _DiagnosticMode > 19.5 && _DiagnosticMode < 22.5;
+                bool diagnosticNoClip = _DiagnosticMode > 19.5 && _DiagnosticMode < 23.5;
                 bool internalFace = IN.faceFlag > 0.5;
                 // Exterior leaves retain their cutout silhouette. Internal
                 // leaf interfaces are opaque backing, so a cutout pixel shows
@@ -95,6 +95,11 @@ Shader "LestingCraft/VoxelLeaves"
                 // either side. Keep their lighting normal facing the viewer.
                 if (!isFront) N = -N;
 
+                if (_DiagnosticMode > 22.5 && _DiagnosticMode < 23.5)
+                {
+                    if (!internalFace) clip(-1);
+                    return half4(1.0, 0.0, 0.0, 1.0);
+                }
                 if (_DiagnosticMode > 19.5 && _DiagnosticMode < 20.5)
                     return half4(N * 0.5 + 0.5, 1.0);
                 if (_DiagnosticMode > 20.5 && _DiagnosticMode < 21.5)

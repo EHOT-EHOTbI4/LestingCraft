@@ -496,7 +496,8 @@ namespace LestingCraft
                     int w = Mathf.RoundToInt(Axis(p1, u) - Axis(p0, u));
                     int h = Mathf.RoundToInt(Axis(p2, v) - Axis(p0, v));
                     int id = Mathf.RoundToInt(mb.uvs2[q].x);
-                    writer.WriteLine($"Q,{c.X},{c.Z},{category},{id},{d},{sign},{bx},{by},{bz},{u},{v},{w},{h}");
+                    int internalFace = Mathf.RoundToInt(mb.uvs2[q].y);
+                    writer.WriteLine($"Q,{c.X},{c.Z},{category},{id},{d},{sign},{bx},{by},{bz},{u},{v},{w},{h},{internalFace}");
                 }
             }
         }

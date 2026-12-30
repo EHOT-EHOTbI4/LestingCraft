@@ -551,6 +551,12 @@ namespace LestingCraft
             yield return new WaitForEndOfFrame();
             try { CaptureDiagnosticFrame("diagnostic_22_leaf_albedo_noclip.png"); }
             catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf albedo no clip: {e}"); }
+            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 23);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            try { CaptureDiagnosticFrame("diagnostic_23_internal_faces.png"); }
+            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf internal faces: {e}"); }
 
             for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = states[i];
             chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 0);
