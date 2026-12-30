@@ -162,16 +162,18 @@ namespace LestingCraft
             float2 slice = float2(id, 0);
             mb.uvs2.Add(slice); mb.uvs2.Add(slice); mb.uvs2.Add(slice); mb.uvs2.Add(slice);
 
+            // p0, p1, p2, p3 are corner storage order, not perimeter order:
+            // p1 is +u, p2 is +v, and p3 is +u+v. Triangulate along p0-p3
+            // so both triangles have the same winding as the supplied normal.
             if (flip)
             {
-                // reversed winding so the normal points against the swept axis
-                mb.indices.Add(v0); mb.indices.Add(v0 + 2); mb.indices.Add(v0 + 1);
-                mb.indices.Add(v0); mb.indices.Add(v0 + 3); mb.indices.Add(v0 + 2);
+                mb.indices.Add(v0); mb.indices.Add(v0 + 3); mb.indices.Add(v0 + 1);
+                mb.indices.Add(v0); mb.indices.Add(v0 + 2); mb.indices.Add(v0 + 3);
             }
             else
             {
-                mb.indices.Add(v0); mb.indices.Add(v0 + 1); mb.indices.Add(v0 + 2);
-                mb.indices.Add(v0); mb.indices.Add(v0 + 2); mb.indices.Add(v0 + 3);
+                mb.indices.Add(v0); mb.indices.Add(v0 + 1); mb.indices.Add(v0 + 3);
+                mb.indices.Add(v0); mb.indices.Add(v0 + 3); mb.indices.Add(v0 + 2);
             }
         }
     }
