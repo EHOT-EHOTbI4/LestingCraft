@@ -88,8 +88,8 @@ Shader "LestingCraft/VoxelLeaves"
                 half3 ambient = albedo * (0.4 + 0.2 * saturate(N.y));
 
                 half3 color = (diffuse + ambient) * ao;
-                color = MixFog(color, IN.fogFactor);
-                return half4(color, 1.0);
+                // Temporary unlit A/B diagnostic for the remaining visual pass.
+                return half4(albedo, 1.0);
             }
             ENDHLSL
         }

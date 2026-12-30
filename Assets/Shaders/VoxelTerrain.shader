@@ -100,8 +100,8 @@ Shader "LestingCraft/VoxelTerrain"
                 }
                 #endif
 
-                color = MixFog(color, IN.fogFactor);
-                return half4(color, 1.0);
+                // Temporary unlit A/B diagnostic for the remaining visual pass.
+                return half4(albedo, 1.0);
             }
             ENDHLSL
         }
