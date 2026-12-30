@@ -375,7 +375,7 @@ namespace LestingCraft
                 for (int i = 0; i < uploadNormalCount; i++)
                     if (uploadedNormals[i] != norms[i]) uploadNormalMismatch++;
                 System.IO.File.AppendAllText("mesh_upload_validation.txt",
-                    $"{c.X},{c.Z},{category},v={vcount},i={tris.Length},uploadV={mesh.vertexCount},uploadI={uploadedTris.Length},triMismatch={uploadTriMismatch},normalMismatch={uploadNormalMismatch}\n");
+                    $"{c.X},{c.Z},{mat != null ? mat.name : "null"},v={vcount},i={tris.Length},uploadV={mesh.vertexCount},uploadI={uploadedTris.Length},triMismatch={uploadTriMismatch},normalMismatch={uploadNormalMismatch}\n");
             }
             mesh.RecalculateBounds();
 
