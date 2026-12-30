@@ -66,6 +66,7 @@ namespace LestingCraft
             // along -axis. A byte cannot represent the negative face IDs and
             // also makes c < 0/c > 0 tests invalid.
             NativeArray<int> mask = new NativeArray<int>(W * H, Allocator.TempJob);
+            NativeArray<byte> maskInternal = new NativeArray<byte>(W * H, Allocator.TempJob);
 
             for (int d = 0; d < 3; d++)
             {
@@ -105,7 +106,9 @@ namespace LestingCraft
                                 int owner = mc > 0 ? xd : xd + 1;
                                 if (owner < 0 || owner >= dims[d]) mc = 0;
                             }
-                            mask[n++] = mc;
+                            mask[n] = mc;
+                            maskInternal[n] = mc != 0 && IsLeaf(a) && IsLeaf(b) ? (byte)1 : (byte)0;
+                            n++;
                         }
 
                     n = 0;
@@ -117,15 +120,18 @@ namespace LestingCraft
                             int c = mask[j * du + i];
                             if (c != 0)
                             {
+                                byte internalFace = maskInternal[j * du + i];
                                 int w = 1;
-                                while (i + w < du && mask[j * du + i + w] == c) w++;
+                                while (i + w < du && mask[j * du + i + w] == c &&
+                                    maskInternal[j * du + i + w] == internalFace) w++;
                                 int hh = 1;
                                 bool ok = true;
                                 while (j + hh < dv && ok)
                                 {
                                     for (int k = 0; k < w; k++)
                                     {
-                                        if (mask[(j + hh) * du + i + k] != c) { ok = false; break; }
+                                        if (mask[(j + hh) * du + i + k] != c ||
+                                            maskInternal[(j + hh) * du + i + k] != internalFace) { ok = false; break; }
                                     }
                                     if (ok) hh++;
                                 }
@@ -148,12 +154,16 @@ namespace LestingCraft
                                 MeshBuffers mb = IsLiquid(id) ? liquid : (IsLeaf(id) ? leaf : opaque);
                                 AppendQuad(ref mb,
                                     baseP, baseP + duV, baseP + dvV, baseP + duV + dvV,
-                                    nrm, id, w, hh, flip);
+                                    nrm, id, w, hh, flip, internalFace != 0);
                                 if (IsLiquid(id)) liquid = mb; else if (IsLeaf(id)) leaf = mb; else opaque = mb;
 
                                 for (int l = 0; l < hh; l++)
                                     for (int k = 0; k < w; k++)
-                                        mask[(j + l) * du + i + k] = 0;
+                                    {
+                                        int index = (j + l) * du + i + k;
+                                        mask[index] = 0;
+                                        maskInternal[index] = 0;
+                                    }
                                 i += w;
                             }
                             else i++;
@@ -163,10 +173,11 @@ namespace LestingCraft
             }
 
             mask.Dispose();
+            maskInternal.Dispose();
         }
 
         static void AppendQuad(ref MeshBuffers mb, float3 p0, float3 p1, float3 p2, float3 p3,
-            float3 nrm, byte id, int w, int hh, bool flip)
+            float3 nrm, byte id, int w, int hh, bool flip, bool internalFace)
         {
             int v0 = mb.positions.Length;
             mb.positions.Add(p0); mb.positions.Add(p1); mb.positions.Add(p2); mb.positions.Add(p3);
@@ -178,7 +189,9 @@ namespace LestingCraft
             mb.uvs.Add(float2(w, 0));
             mb.uvs.Add(float2(0, hh));
             mb.uvs.Add(float2(w, hh));
-            float2 slice = float2(id, 0);
+            // uv2.y marks an internal leaf interface. The leaf shader uses
+            // this as an opaque backing behind exterior alpha-cutout faces.
+            float2 slice = float2(id, internalFace ? 1f : 0f);
             mb.uvs2.Add(slice); mb.uvs2.Add(slice); mb.uvs2.Add(slice); mb.uvs2.Add(slice);
 
             // p0, p1, p2, p3 are corner storage order, not perimeter order:

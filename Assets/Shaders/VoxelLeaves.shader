@@ -50,6 +50,7 @@ Shader "LestingCraft/VoxelLeaves"
                 float2 uv          : TEXCOORD2;
                 float  slice       : TEXCOORD3;
                 float  fogFactor   : TEXCOORD4;
+                float  faceFlag    : TEXCOORD5;
             };
 
             Varyings vert(Attributes IN)
@@ -65,6 +66,7 @@ Shader "LestingCraft/VoxelLeaves"
                 OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
                 OUT.uv = IN.uv;
                 OUT.slice = IN.uv2.x;
+                OUT.faceFlag = IN.uv2.y;
                 OUT.fogFactor = ComputeFogFactor(OUT.positionHCS.z);
                 return OUT;
             }
@@ -80,7 +82,11 @@ Shader "LestingCraft/VoxelLeaves"
                 // and lighting but without alpha clipping. Keep the production
                 // path unchanged for every other mode.
                 bool diagnosticNoClip = _DiagnosticMode > 19.5 && _DiagnosticMode < 22.5;
-                if (!diagnosticNoClip) clip(alpha - 0.5);
+                bool internalFace = IN.faceFlag > 0.5;
+                // Exterior leaves retain their cutout silhouette. Internal
+                // leaf interfaces are opaque backing, so a cutout pixel shows
+                // leaf material instead of a rear shell or the terrain behind.
+                if (!diagnosticNoClip && !internalFace) clip(alpha - 0.5);
 
                 float3 albedo = alb.rgb;
                 float ao = nrm.a;
