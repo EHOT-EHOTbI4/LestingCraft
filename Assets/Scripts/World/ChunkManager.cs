@@ -385,10 +385,14 @@ namespace LestingCraft
                 Math.Min(mb.uvs.Length, mb.uvs2.Length)));
             for (int i = 0; i + 3 < attributeCount; i += 4)
             {
-                if (mb.normals[i] != mb.normals[i + 1] || mb.normals[i] != mb.normals[i + 2] ||
-                    mb.normals[i] != mb.normals[i + 3]) badQuadNormals++;
-                if (mb.uvs2[i] != mb.uvs2[i + 1] || mb.uvs2[i] != mb.uvs2[i + 2] ||
-                    mb.uvs2[i] != mb.uvs2[i + 3]) badQuadSlices++;
+                if (mb.normals[i].x != mb.normals[i + 1].x || mb.normals[i].y != mb.normals[i + 1].y ||
+                    mb.normals[i].z != mb.normals[i + 1].z || mb.normals[i].x != mb.normals[i + 2].x ||
+                    mb.normals[i].y != mb.normals[i + 2].y || mb.normals[i].z != mb.normals[i + 2].z ||
+                    mb.normals[i].x != mb.normals[i + 3].x || mb.normals[i].y != mb.normals[i + 3].y ||
+                    mb.normals[i].z != mb.normals[i + 3].z) badQuadNormals++;
+                if (mb.uvs2[i].x != mb.uvs2[i + 1].x || mb.uvs2[i].y != mb.uvs2[i + 1].y ||
+                    mb.uvs2[i].x != mb.uvs2[i + 2].x || mb.uvs2[i].y != mb.uvs2[i + 2].y ||
+                    mb.uvs2[i].x != mb.uvs2[i + 3].x || mb.uvs2[i].y != mb.uvs2[i + 3].y) badQuadSlices++;
             }
 
             int degenerate = 0, badIndices = 0, crossQuad = 0, dotPositive = 0, dotNegative = 0;
