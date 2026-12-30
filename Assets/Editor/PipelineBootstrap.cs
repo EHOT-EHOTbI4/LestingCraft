@@ -39,14 +39,22 @@ namespace LestingCraft.Editor
         public static void EnsureProject()
         {
             EnsureDirectories();
-            var pipeline = EnsurePipelineAsset();
+            EnsurePipelineAsset();
             EnsureScene();
             EnsureShaderMaterials();
+
+            // Creating/importing assets can reload Unity objects. Do not keep
+            // the pipeline reference from before those imports: reload it
+            // immediately before writing the project settings.
+            var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelineAssetPath);
+            if (pipeline == null)
+                throw new InvalidOperationException("URP pipeline asset was not available after asset import: " + PipelineAssetPath);
+
             ApplyPipeline(pipeline);
             IncludeVoxelShaders();
             RegisterScene();
             AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         }
 
         static void EnsureDirectories()
@@ -104,13 +112,18 @@ namespace LestingCraft.Editor
             rendererData.name = "LC_UniversalRenderer";
             EditorUtility.SetDirty(rendererData);
             EditorUtility.SetDirty(pipeline);
-            AssetDatabase.SaveAssets();
+            // Save once at the end of EnsureProject. Saving here can reload
+            // the asset database and invalidate the pipeline reference used
+            // by the subsequent project-settings bootstrap steps.
             return pipeline;
         }
 
         static void ApplyPipeline(RenderPipelineAsset pipeline)
         {
-            if (pipeline == null) return;
+            if (pipeline == null)
+                throw new InvalidOperationException("Cannot configure a missing render pipeline asset.");
+            Debug.Log("[LestingCraft] Applying URP pipeline: " + pipeline.name +
+                "; shader tag=" + pipeline.renderPipelineShaderTag);
             GraphicsSettings.defaultRenderPipeline = pipeline;
 
             // Set every quality level's serialized pipeline reference. Changing
@@ -141,8 +154,10 @@ namespace LestingCraft.Editor
                 pipelineProperty.objectReferenceValue = pipeline;
             }
             serializedQuality.ApplyModifiedPropertiesWithoutUndo();
-            QualitySettings.renderPipeline = pipeline;
 
+            // The default pipeline and every serialized quality-level reference
+            // are now configured. Avoid changing only the active level here;
+            // doing so can trigger an unnecessary editor refresh during CI.
             Debug.Log("[LestingCraft] Configured URP shader tag: " + pipeline.renderPipelineShaderTag +
                 "; quality levels=" + levels.arraySize);
         }
