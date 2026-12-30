@@ -336,6 +336,9 @@ namespace LestingCraft
             // Give Unity a frame before quitting.
             yield return new WaitForEndOfFrame();
 
+            Time.timeScale = oldTimeScale;
+            if (chunks != null) chunks.enabled = true;
+            if (chunks != null && chunks.LeafMaterial != null) chunks.LeafMaterial.SetFloat("_WindStrength", 0.35f);
             Application.Quit(captureSucceeded ? 0 : 1);
         }
 
@@ -396,15 +399,6 @@ namespace LestingCraft
                 }
             }
 
-            // Compare Unity's standard PNG encoder with the project encoder.
-            chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 3);
-            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 3);
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            try { CaptureDiagnosticFrameStandard("diagnostic_13.png"); }
-            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"standard PNG: {e}"); }
-
             // Isolate opaque and leaf renderers without changing their meshes.
             var renderers = Object.FindObjectsOfType<MeshRenderer>();
             var states = new bool[renderers.Length];
@@ -457,8 +451,6 @@ namespace LestingCraft
                 additional.volumeLayerMask = oldVolumeMask;
             }
             if (volume != null) volume.enabled = true;
-            Time.timeScale = oldTimeScale;
-            if (chunks != null && chunks.LeafMaterial != null) chunks.LeafMaterial.SetFloat("_WindStrength", 0.35f);
         }
 
         static void CaptureDiagnosticFrame(string path)
@@ -469,17 +461,6 @@ namespace LestingCraft
             tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             tex.Apply();
             File.WriteAllBytes(path, PngEncoder.EncodePNG(width, height, tex.GetPixels32()));
-            Object.Destroy(tex);
-        }
-
-        static void CaptureDiagnosticFrameStandard(string path)
-        {
-            int width = Screen.width;
-            int height = Screen.height;
-            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-            tex.Apply();
-            File.WriteAllBytes(path, ImageConversion.EncodeToPNG(tex));
             Object.Destroy(tex);
         }
 
