@@ -66,6 +66,10 @@ You can also re-run the bootstrap from the menu: **LestingCraft → Bootstrap Pr
 
 The build workflow (`.github/workflows/build.yml`) builds **StandaloneWindows64** on every push to `main` using `game-ci/unity-builder@v4`. It caches `Library` to speed up subsequent builds and uploads the build artifact.
 
+On every build the CI also **launches the built exe** in screenshot mode (`--lc-screenshot`) and captures a **real in-game screenshot** — not an AI-generated image, but a frame read directly from the running game via `Texture2D.ReadPixels`. The screenshot is uploaded as the `LestingCraft-Screenshot` artifact.
+
+The screenshot runner (`ScreenshotRunner` in `RuntimeBootstrap.cs`) waits for the world to load (polls chunk meshing with a timeout), then positions the camera, waits for a few frames, and encodes the framebuffer to PNG. Diagnostics are written to `screenshot_status.txt` (chunk count, update frames, surface block, etc.) and `chunkmanager_error.txt` (if `ChunkManager.Awake` threw) — both are dumped to the CI log so failures are visible.
+
 ### Required GitHub secrets
 
 The build needs a Unity license activated in CI. Add these repository secrets:
