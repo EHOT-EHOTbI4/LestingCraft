@@ -120,10 +120,12 @@ namespace LestingCraft
                                 int3 dvV = int3(0); dvV[v] = hh;
                                 int3 nrm = int3(0); nrm[d] = c > 0 ? 1 : -1;
                                 byte id = (byte)abs(c);
-                                // The base order (p0, p1, p2) faces +axis;
-                                // reverse only the negative-axis face so its
-                                // winding and normal point out of the block.
-                                bool flip = c < 0;
+                                // Unity front faces are clockwise. The base
+                                // vertex order has a +axis cross product, so
+                                // reverse it for a +axis-facing face. Keeping
+                                // this convention consistent on all three axes
+                                // prevents seeing through the outside of blocks.
+                                bool flip = c > 0;
 
                                 MeshBuffers mb = IsLiquid(id) ? liquid : (IsLeaf(id) ? leaf : opaque);
                                 AppendQuad(ref mb,
