@@ -24,6 +24,7 @@ namespace LestingCraft
         [ReadOnly] public NativeArray<byte> blockFlags; // bit0 opaque, bit1 liquid, bit2 leaf
         public int chunkX;
         public int chunkZ;
+        public bool enableGreedyMerge = true;
 
         public MeshBuffers opaque;
         public MeshBuffers leaf;
@@ -112,16 +113,20 @@ namespace LestingCraft
                             if (c != 0)
                             {
                                 int w = 1;
-                                while (i + w < du && mask[j * du + i + w] == c) w++;
+                                if (enableGreedyMerge)
+                                    while (i + w < du && mask[j * du + i + w] == c) w++;
                                 int hh = 1;
                                 bool ok = true;
-                                while (j + hh < dv && ok)
+                                if (enableGreedyMerge)
                                 {
-                                    for (int k = 0; k < w; k++)
+                                    while (j + hh < dv && ok)
                                     {
-                                        if (mask[(j + hh) * du + i + k] != c) { ok = false; break; }
+                                        for (int k = 0; k < w; k++)
+                                        {
+                                            if (mask[(j + hh) * du + i + k] != c) { ok = false; break; }
+                                        }
+                                        if (ok) hh++;
                                     }
-                                    if (ok) hh++;
                                 }
 
                                 int plane = xd + 1;
