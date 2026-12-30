@@ -84,7 +84,9 @@ Shader "LestingCraft/VoxelTerrain"
                     if (_DiagnosticMode < 3.5) return half4(N * 0.5 + 0.5, 1.0);
                 }
                 // Constant-color capture isolates geometry from texture/lighting.
-                if (_DiagnosticMode > 6.5) return half4(1.0, 0.0, 1.0, 1.0);
+                if (_DiagnosticMode > 6.5 && _DiagnosticMode < 7.5) return half4(1.0, 0.0, 1.0, 1.0);
+                if (_DiagnosticMode > 9.5 && _DiagnosticMode < 10.5) return half4(ao, ao, ao, 1.0);
+                if (_DiagnosticMode > 10.5 && _DiagnosticMode < 11.5) return half4(-N * 0.5 + 0.5, 1.0);
 
                 // Cascaded shadow coordinates must be evaluated per pixel.
                 // Interpolating them from large greedy-mesh vertices selects
@@ -102,6 +104,11 @@ Shader "LestingCraft/VoxelTerrain"
                 if (_DiagnosticMode > 5.5 && _DiagnosticMode < 6.5)
                 {
                     half diagnosticNdotL = saturate(dot(N, mainLight.direction));
+                    return half4(diagnosticNdotL, diagnosticNdotL, diagnosticNdotL, 1.0);
+                }
+                if (_DiagnosticMode > 11.5 && _DiagnosticMode < 12.5)
+                {
+                    half diagnosticNdotL = saturate(dot(-N, mainLight.direction));
                     return half4(diagnosticNdotL, diagnosticNdotL, diagnosticNdotL, 1.0);
                 }
                 half NdotL = saturate(dot(N, mainLight.direction));

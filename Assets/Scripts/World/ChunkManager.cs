@@ -361,6 +361,21 @@ namespace LestingCraft
                 var tris = new int[mb.indices.Length];
                 for (int i = 0; i < tris.Length; i++) tris[i] = mb.indices[i];
                 mesh.SetTriangles(tris, 0);
+
+                // Temporary CI diagnostic: verify that Unity's uploaded mesh
+                // still contains the exact source indices and normals.
+                var uploadedTris = mesh.GetTriangles(0);
+                var uploadedNormals = mesh.normals;
+                int uploadTriMismatch = uploadedTris.Length != tris.Length ? 1 : 0;
+                int uploadNormalMismatch = uploadedNormals.Length != norms.Length ? 1 : 0;
+                int uploadTriangleCount = Math.Min(uploadedTris.Length, tris.Length);
+                for (int i = 0; i < uploadTriangleCount; i++)
+                    if (uploadedTris[i] != tris[i]) uploadTriMismatch++;
+                int uploadNormalCount = Math.Min(uploadedNormals.Length, norms.Length);
+                for (int i = 0; i < uploadNormalCount; i++)
+                    if (uploadedNormals[i] != norms[i]) uploadNormalMismatch++;
+                System.IO.File.AppendAllText("mesh_upload_validation.txt",
+                    $"{c.X},{c.Z},{category},v={vcount},i={tris.Length},uploadV={mesh.vertexCount},uploadI={uploadedTris.Length},triMismatch={uploadTriMismatch},normalMismatch={uploadNormalMismatch}\n");
             }
             mesh.RecalculateBounds();
 

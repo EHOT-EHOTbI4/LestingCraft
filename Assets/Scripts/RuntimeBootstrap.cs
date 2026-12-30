@@ -252,6 +252,9 @@ namespace LestingCraft
             // Ensure the frame we want is fully presented before reading pixels.
             yield return new WaitForEndOfFrame();
 
+            // Freeze chunk streaming while diagnostic frames are compared.
+            if (chunks != null) chunks.enabled = false;
+
             // Temporary multi-mode diagnostic captures for visual isolation.
             yield return StartCoroutine(CaptureDiagnostics(chunks));
             yield return new WaitForEndOfFrame();
@@ -351,13 +354,26 @@ namespace LestingCraft
                 }
             }
 
-            // Temporary isolation captures: constant color and normals without
-            // the global post-processing volume. Yields stay outside try/catch.
+            // Temporary isolation captures. Streaming is paused by the caller,
+            // so every mode sees the same chunk meshes.
             var volume = Object.FindAnyObjectByType<Volume>();
-            for (int extra = 8; extra <= 9; extra++)
+            if (volume != null) volume.enabled = false;
+            var player = Object.FindAnyObjectByType<PlayerController>();
+            var camera = player != null ? player.ActiveCamera : Camera.main;
+            var additional = camera != null ? camera.GetUniversalAdditionalCameraData() : null;
+            bool oldPostProcessing = additional != null && additional.renderPostProcessing;
+            int oldVolumeMask = additional != null ? additional.volumeLayerMask : 0;
+            if (additional != null)
             {
-                if (volume != null) volume.enabled = false;
-                int mode = extra == 8 ? 7 : 3;
+                additional.renderPostProcessing = false;
+                additional.volumeLayerMask = 0;
+            }
+            var ui = Object.FindAnyObjectByType<UIManager>();
+            var canvas = ui != null ? ui.CanvasRoot : null;
+            if (canvas != null) canvas.gameObject.SetActive(false);
+
+            for (int mode = 10; mode <= 12; mode++)
+            {
                 chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", mode);
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", mode);
                 yield return new WaitForEndOfFrame();
@@ -365,17 +381,75 @@ namespace LestingCraft
                 yield return new WaitForEndOfFrame();
                 try
                 {
-                    CaptureDiagnosticFrame($"diagnostic_{extra}.png");
+                    CaptureDiagnosticFrame($"diagnostic_{mode}.png");
                 }
                 catch (System.Exception e)
                 {
-                    File.WriteAllText("diagnostic_error.txt", $"mode {extra}: {e}");
+                    File.WriteAllText("diagnostic_error.txt", $"mode {mode}: {e}");
                 }
             }
-            if (volume != null) volume.enabled = true;
 
+            // Compare Unity's standard PNG encoder with the project encoder.
+            chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 3);
+            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 3);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            try { CaptureDiagnosticFrameStandard("diagnostic_13.png"); }
+            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"standard PNG: {e}"); }
+
+            // Isolate opaque and leaf renderers without changing their meshes.
+            var renderers = Object.FindObjectsOfType<MeshRenderer>();
+            var states = new bool[renderers.Length];
+            for (int i = 0; i < renderers.Length; i++) states[i] = renderers[i].enabled;
+            chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 3);
+            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 3);
+            for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = states[i] && renderers[i].name == "Opaque";
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            try { CaptureDiagnosticFrame("diagnostic_14.png"); }
+            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"opaque isolation: {e}"); }
+            chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 1);
+            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 1);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            try { CaptureDiagnosticFrame("diagnostic_15.png"); }
+            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"opaque albedo: {e}"); }
+
+            for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = states[i] && renderers[i].name == "Leaves";
+            chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 3);
+            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 3);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            try { CaptureDiagnosticFrame("diagnostic_16.png"); }
+            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf isolation: {e}"); }
+            chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 1);
+            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 1);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            try { CaptureDiagnosticFrame("diagnostic_17.png"); }
+            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf albedo: {e}"); }
+
+            for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = states[i];
             chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 0);
             chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            try { CaptureDiagnosticFrame("diagnostic_18.png"); }
+            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"lit isolation: {e}"); }
+
+            if (canvas != null) canvas.gameObject.SetActive(true);
+            if (additional != null)
+            {
+                additional.renderPostProcessing = oldPostProcessing;
+                additional.volumeLayerMask = oldVolumeMask;
+            }
+            if (volume != null) volume.enabled = true;
         }
 
         static void CaptureDiagnosticFrame(string path)
@@ -386,6 +460,17 @@ namespace LestingCraft
             tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             tex.Apply();
             File.WriteAllBytes(path, PngEncoder.EncodePNG(width, height, tex.GetPixels32()));
+            Object.Destroy(tex);
+        }
+
+        static void CaptureDiagnosticFrameStandard(string path)
+        {
+            int width = Screen.width;
+            int height = Screen.height;
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            tex.Apply();
+            File.WriteAllBytes(path, ImageConversion.EncodeToPNG(tex));
             Object.Destroy(tex);
         }
 
