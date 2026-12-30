@@ -331,6 +331,7 @@ namespace LestingCraft
 
         static void BuildMesh(Chunk c, MeshBuffers mb, Material mat, ref Mesh mesh, MeshRenderer renderer)
         {
+            ValidateMeshBuffers(c, mb, mat != null ? mat.name : "null");
             if (mesh == null)
                 mesh = new Mesh { name = $"LC_{c.X}_{c.Z}" };
             // A single chunk can exceed 65k vertices; UInt16 indices silently
@@ -370,6 +371,55 @@ namespace LestingCraft
                 renderer.sharedMaterial = mat;
                 renderer.enabled = vcount > 0;
             }
+        }
+
+        static void ValidateMeshBuffers(Chunk c, MeshBuffers mb, string category)
+        {
+            int vcount = mb.positions.Length;
+            int zeroNormals = 0;
+            int badQuadNormals = 0;
+            int badQuadSlices = 0;
+            for (int i = 0; i < mb.normals.Length; i++)
+                if (mb.normals[i].x == 0f && mb.normals[i].y == 0f && mb.normals[i].z == 0f) zeroNormals++;
+            int attributeCount = Math.Min(vcount, Math.Min(mb.normals.Length,
+                Math.Min(mb.uvs.Length, mb.uvs2.Length)));
+            for (int i = 0; i + 3 < attributeCount; i += 4)
+            {
+                if (mb.normals[i] != mb.normals[i + 1] || mb.normals[i] != mb.normals[i + 2] ||
+                    mb.normals[i] != mb.normals[i + 3]) badQuadNormals++;
+                if (mb.uvs2[i] != mb.uvs2[i + 1] || mb.uvs2[i] != mb.uvs2[i + 2] ||
+                    mb.uvs2[i] != mb.uvs2[i + 3]) badQuadSlices++;
+            }
+
+            int degenerate = 0, badIndices = 0, crossQuad = 0, dotPositive = 0, dotNegative = 0;
+            for (int i = 0; i + 2 < mb.indices.Length; i += 3)
+            {
+                int a = mb.indices[i], b = mb.indices[i + 1], d = mb.indices[i + 2];
+                if (a < 0 || b < 0 || d < 0 || a >= vcount || b >= vcount || d >= vcount ||
+                    a >= mb.normals.Length || b >= mb.normals.Length || d >= mb.normals.Length)
+                {
+                    badIndices++;
+                    continue;
+                }
+                if (a / 4 != b / 4 || a / 4 != d / 4) crossQuad++;
+                Vector3 pa = new Vector3(mb.positions[a].x, mb.positions[a].y, mb.positions[a].z);
+                Vector3 pb = new Vector3(mb.positions[b].x, mb.positions[b].y, mb.positions[b].z);
+                Vector3 pd = new Vector3(mb.positions[d].x, mb.positions[d].y, mb.positions[d].z);
+                Vector3 cross = Vector3.Cross(pb - pa, pd - pa);
+                if (cross.sqrMagnitude < 0.000001f) degenerate++;
+                Vector3 n = new Vector3(mb.normals[a].x + mb.normals[b].x + mb.normals[d].x,
+                    mb.normals[a].y + mb.normals[b].y + mb.normals[d].y,
+                    mb.normals[a].z + mb.normals[b].z + mb.normals[d].z).normalized;
+                float dot = Vector3.Dot(cross, n);
+                if (dot > 0.000001f) dotPositive++;
+                else if (dot < -0.000001f) dotNegative++;
+            }
+
+            System.IO.File.AppendAllText("mesh_validation.txt",
+                $"{c.X},{c.Z},{category},v={vcount},i={mb.indices.Length}," +
+                $"lens={mb.positions.Length}/{mb.normals.Length}/{mb.uvs.Length}/{mb.uvs2.Length}/{mb.indices.Length}," +
+                $"zeroN={zeroNormals},badQuadN={badQuadNormals},badQuadSlice={badQuadSlices}," +
+                $"degenerate={degenerate},badIndex={badIndices},crossQuad={crossQuad},dot+/-={dotPositive}/{dotNegative}\n");
         }
 
         void EnsureRenderObject(Chunk c)
