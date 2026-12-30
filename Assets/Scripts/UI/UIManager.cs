@@ -46,6 +46,7 @@ namespace LestingCraft
         readonly List<Texture2D> _ownedTextures = new List<Texture2D>();
         TMP_FontAsset _font;
         BlockInteraction _interaction;
+        readonly Dictionary<CanvasGroup, Coroutine> _fades = new Dictionary<CanvasGroup, Coroutine>();
 
         Sprite _roundedWhite, _roundedDark;
         Texture2D _blurTexture;
