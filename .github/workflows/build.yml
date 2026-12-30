@@ -13,7 +13,7 @@ jobs:
   build:
     name: StandaloneWindows64
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@v4
@@ -29,69 +29,6 @@ jobs:
           restore-keys: |
             Library-
 
-      - name: Prepare Docker (move data-root to D:, restart daemon)
-        shell: pwsh
-        run: |
-          # The Unity Windows image is large (~25 GB extracted). On windows-2025
-          # runners the C: drive is small (~27 GB free), while D: has ~150 GB.
-          # Docker stores images on C: by default, so we move its data-root to D:
-          # and restart the Docker daemon so the new config takes effect.
-          $ErrorActionPreference = 'Continue'
-
-          Write-Host "::group::Disk space before"
-          Get-PSDrive -PSProvider FileSystem |
-            Select-Object Name, @{n='Used(GB)';e={[math]::Round($_.Used/1GB,1)}}, @{n='Free(GB)';e={[math]::Round($_.Free/1GB,1)}} |
-            Format-Table -AutoSize
-          Write-Host "::endgroup::"
-
-          # Locate any Docker-related Windows services and restart them so the
-          # new daemon.json is picked up. Service names differ across runners
-          # (docker, Docker Desktop, com.docker.service, etc.).
-          $dockerServices = Get-Service | Where-Object { $_.Name -match 'docker' -or $_.DisplayName -match 'docker' }
-          Write-Host "Docker-related services found:"
-          $dockerServices | ForEach-Object { Write-Host "  - $($_.Name) ($($_.DisplayName)) : $($_.Status)" }
-
-          $daemonJson = 'C:\ProgramData\Docker\config\daemon.json'
-          $dockerRoot = 'D:\docker'
-          New-Item -ItemType Directory -Path $dockerRoot -Force | Out-Null
-          $config = @{}
-          if (Test-Path $daemonJson) {
-            try { $config = Get-Content $daemonJson -Raw | ConvertFrom-Json } catch {}
-          }
-          $config | Add-Member -NotePropertyName 'data-root' -NotePropertyValue $dockerRoot -Force
-          $config | ConvertTo-Json -Depth 10 | Set-Content $daemonJson -Encoding UTF8
-          Write-Host "Docker data-root set to $dockerRoot in $daemonJson"
-
-          foreach ($svc in $dockerServices) {
-            try {
-              if ($svc.Status -eq 'Running') {
-                Write-Host "Stopping $($svc.Name)..."
-                $svc.Stop()
-                Start-Sleep -Seconds 5
-              }
-              Write-Host "Starting $($svc.Name)..."
-              $svc.Start()
-              Write-Host "  $($svc.Name) -> $($svc.Status)"
-            } catch {
-              Write-Host "  Could not restart $($svc.Name): $($_.Exception.Message)"
-            }
-          }
-
-          # Give the daemon a moment, then verify the effective data-root
-          Start-Sleep -Seconds 8
-          try {
-            $info = docker info --format '{{.DockerRootDir}}' 2>$null
-            Write-Host "Docker effective root dir: $info"
-          } catch {
-            Write-Host "docker info not available yet: $($_.Exception.Message)"
-          }
-
-          Write-Host "::group::Disk space after"
-          Get-PSDrive -PSProvider FileSystem |
-            Select-Object Name, @{n='Used(GB)';e={[math]::Round($_.Used/1GB,1)}}, @{n='Free(GB)';e={[math]::Round($_.Free/1GB,1)}} |
-            Format-Table -AutoSize
-          Write-Host "::endgroup::"
-
       - name: Build with Unity (game-ci/unity-builder@v4)
         uses: game-ci/unity-builder@v4
         env:
@@ -100,8 +37,8 @@ jobs:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         with:
           targetPlatform: StandaloneWindows64
-          # Custom entry point creates a valid URP renderer, scene and build
-          # settings after editor initialization, then builds the player.
+          # Creates the URP renderer, a valid scene and build settings after
+          # editor initialization, then builds the Windows player.
           buildMethod: LestingCraft.Editor.CIBuild.BuildWindows
           versioning: None
           containerRegistryImageVersion: 4
@@ -111,93 +48,60 @@ jobs:
         with:
           name: LestingCraft-Windows
           path: build/StandaloneWindows64
-          if-no-files-found: warn
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Capture in-game screenshot
         shell: pwsh
         run: |
-          # Launch the built exe with --lc-screenshot. The game auto-starts a
-          # world, waits for chunks to generate, captures screenshot.png, then
-          # quits. The runner has a desktop, so the window renders normally.
+          $ErrorActionPreference = 'Stop'
           $exe = "build\StandaloneWindows64\StandaloneWindows64.exe"
           if (-not (Test-Path $exe)) {
             Write-Host "::error::Executable not found at $exe"
             exit 1
           }
-          Write-Host "Launching $exe --lc-screenshot"
-          # Run in the build output directory so screenshot.png lands next to the
-          # exe (in build/StandaloneWindows64). Redirect the exe's stdout/stderr
-          # to files so we can see Unity's Debug.Log output (capture success or
-          # failure) in the Actions log.
+
           $exeDir = Split-Path $exe
           $stdout = Join-Path $exeDir "screenshot_stdout.txt"
           $stderr = Join-Path $exeDir "screenshot_stderr.txt"
           Remove-Item -Path $stdout,$stderr -Force -ErrorAction SilentlyContinue
+          Write-Host "Launching $exe --lc-screenshot"
           $proc = Start-Process -FilePath $exe -ArgumentList "--lc-screenshot" -PassThru -NoNewWindow -WorkingDirectory $exeDir -RedirectStandardOutput $stdout -RedirectStandardError $stderr
           $exited = $proc.WaitForExit(120000)
-          if (-not $exited) {
+          $timedOut = -not $exited
+          if ($timedOut) {
             Write-Host "::warning::Game did not exit within 120s, killing process"
             Stop-Process -Id $proc.Id -Force
           } else {
             Write-Host "Game exited with code $($proc.ExitCode)"
           }
-          # Dump the exe's captured output so we can diagnose capture issues.
-          if (Test-Path $stdout) {
-            Write-Host "::group::exe stdout"
-            Get-Content $stdout
-            Write-Host "::endgroup::"
+
+          # Always dump runtime diagnostics before deciding the step result.
+          foreach ($file in @($stdout, $stderr, "build\StandaloneWindows64\screenshot_status.txt", "build\StandaloneWindows64\chunkmanager_error.txt", "build\StandaloneWindows64\texture_error.txt")) {
+            if (Test-Path $file) {
+              Write-Host "::group::$file"
+              Get-Content $file
+              Write-Host "::endgroup::"
+            }
           }
-          if (Test-Path $stderr) {
-            Write-Host "::group::exe stderr"
-            Get-Content $stderr
-            Write-Host "::endgroup::"
-          }
-          # Dump the screenshot status file (written by the game) so we can see
-          # whether capture succeeded or why it failed.
-          $statusFile = "build\StandaloneWindows64\screenshot_status.txt"
-          if (Test-Path $statusFile) {
-            Write-Host "::group::screenshot status"
-            Get-Content $statusFile
-            Write-Host "::endgroup::"
-          } else {
-            Write-Host "::warning::screenshot_status.txt not found (game may not have reached the capture step)"
-          }
-          # Dump ChunkManager error file if Awake threw (surfaces root cause).
-          $cmErr = "build\StandaloneWindows64\chunkmanager_error.txt"
-          if (Test-Path $cmErr) {
-            Write-Host "::group::chunkmanager error"
-            Get-Content $cmErr
-            Write-Host "::endgroup::"
-          }
-          # Dump texture error file if SetPixels32 failed (surfaces texture state).
-          $texErr = "build\StandaloneWindows64\texture_error.txt"
-          if (Test-Path $texErr) {
-            Write-Host "::group::texture error"
-            Get-Content $texErr
-            Write-Host "::endgroup::"
-          }
-          # Screenshot should be in the exe directory. If it was written to the
-          # repo root (CWD fallback), move it into the exe directory.
+
           $shotInBuild = Test-Path "build\StandaloneWindows64\screenshot.png"
           if (-not $shotInBuild -and (Test-Path "screenshot.png")) {
-            Write-Host "::notice::screenshot.png found in repo root, moving to build dir"
             Move-Item -Path "screenshot.png" -Destination "build\StandaloneWindows64\screenshot.png" -Force
             $shotInBuild = Test-Path "build\StandaloneWindows64\screenshot.png"
           }
-          if ($shotInBuild) {
-            Write-Host "::notice::screenshot.png captured"
-          } else {
-            Write-Host "::error::screenshot.png not found; the screenshot step must not pass silently"
-            exit 1
-          }
-          if ($proc.ExitCode -ne 0) {
-            Write-Host "::error::The game exited with code $($proc.ExitCode) during screenshot capture"
-            exit 1
-          }
+
+          if ($timedOut) { Write-Host "::error::Screenshot process timed out"; exit 1 }
+          if ($proc.ExitCode -ne 0) { Write-Host "::error::Game exited with code $($proc.ExitCode)"; exit 1 }
+          if (-not $shotInBuild) { Write-Host "::error::screenshot.png was not produced"; exit 1 }
+          Write-Host "::notice::Real in-game screenshot captured"
 
       - name: Upload screenshot
         uses: actions/upload-artifact@v4
         with:
           name: LestingCraft-Screenshot
-          path: build/StandaloneWindows64/screenshot.png
+          path: |
+            build/StandaloneWindows64/screenshot.png
+            build/StandaloneWindows64/screenshot_status.txt
           if-no-files-found: error
+          retention-days: 7
