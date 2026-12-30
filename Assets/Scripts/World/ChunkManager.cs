@@ -447,6 +447,27 @@ namespace LestingCraft
                 $"zeroN={zeroNormals},badQuadN={badQuadNormals},badQuadSlice={badQuadSlices}," +
                 $"degenerate={degenerate},badIndex={badIndices},crossQuad={crossQuad},dot+/-={dotPositive}/{dotNegative}," +
                 $"slices={string.Join(",", sliceCounts)}\n");
+
+            // Temporary geometry diagnostic: counts alone do not establish that
+            // the uploaded triangles occupy the expected local-space volume.
+            if (vcount > 0)
+            {
+                float3 min = mb.positions[0];
+                float3 max = mb.positions[0];
+                for (int i = 1; i < vcount; i++)
+                {
+                    min = Unity.Mathematics.math.min(min, mb.positions[i]);
+                    max = Unity.Mathematics.math.max(max, mb.positions[i]);
+                }
+                float3 p0 = mb.positions[0];
+                float3 p1 = mb.positions[1];
+                float3 p2 = mb.positions[2];
+                float3 p3 = mb.positions[3];
+                System.IO.File.AppendAllText("mesh_geometry_validation.txt",
+                    $"{c.X},{c.Z},{category},min={min.x},{min.y},{min.z},max={max.x},{max.y},{max.z}," +
+                    $"p0={p0.x},{p0.y},{p0.z},p1={p1.x},{p1.y},{p1.z},p2={p2.x},{p2.y},{p2.z},p3={p3.x},{p3.y},{p3.z}," +
+                    $"firstIndices={mb.indices[0]},{mb.indices[1]},{mb.indices[2]},{mb.indices[3]},{mb.indices[4]},{mb.indices[5]}\n");
+            }
         }
 
         void EnsureRenderObject(Chunk c)

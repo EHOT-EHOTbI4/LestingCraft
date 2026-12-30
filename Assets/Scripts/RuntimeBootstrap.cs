@@ -352,6 +352,43 @@ namespace LestingCraft
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
 
+                // Isolate coverage from lighting, shadows and post-processing.
+                // This is a diagnostic only; the normal captures below retain
+                // the original scene settings.
+                var highVolume = Object.FindAnyObjectByType<Volume>();
+                var highLight = Object.FindAnyObjectByType<Light>();
+                var highAdditional = diagnosticCamera.GetUniversalAdditionalCameraData();
+                var highUI = Object.FindAnyObjectByType<UIManager>();
+                var highCanvas = highUI != null ? highUI.CanvasRoot : null;
+                bool highVolumeEnabled = highVolume != null && highVolume.enabled;
+                bool highPostProcessing = highAdditional.renderPostProcessing;
+                int highVolumeMask = highAdditional.volumeLayerMask;
+                LightShadows highShadows = highLight != null ? highLight.shadows : LightShadows.None;
+                bool highCanvasActive = highCanvas != null && highCanvas.gameObject.activeSelf;
+                if (highVolume != null) highVolume.enabled = false;
+                if (highLight != null) highLight.shadows = LightShadows.None;
+                highAdditional.renderPostProcessing = false;
+                highAdditional.volumeLayerMask = 0;
+                if (highCanvas != null) highCanvas.gameObject.SetActive(false);
+                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 7);
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 7);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                try { CaptureDiagnosticFrame("diagnostic_high_constant.png"); }
+                catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high constant: " + e + "\n"); }
+
+                if (highVolume != null) highVolume.enabled = highVolumeEnabled;
+                if (highLight != null) highLight.shadows = highShadows;
+                highAdditional.renderPostProcessing = highPostProcessing;
+                highAdditional.volumeLayerMask = highVolumeMask;
+                if (highCanvas != null) highCanvas.gameObject.SetActive(highCanvasActive);
+                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 0);
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+
                 var highRenderers = Object.FindObjectsOfType<MeshRenderer>();
                 var highStates = new bool[highRenderers.Length];
                 for (int i = 0; i < highRenderers.Length; i++) highStates[i] = highRenderers[i].enabled;
