@@ -252,8 +252,11 @@ namespace LestingCraft
             // Ensure the frame we want is fully presented before reading pixels.
             yield return new WaitForEndOfFrame();
 
-            // Freeze chunk streaming while diagnostic frames are compared.
+            // Freeze chunk streaming and time while diagnostic frames are compared.
             if (chunks != null) chunks.enabled = false;
+            float oldTimeScale = Time.timeScale;
+            Time.timeScale = 0f;
+            if (chunks != null && chunks.LeafMaterial != null) chunks.LeafMaterial.SetFloat("_WindStrength", 0f);
 
             // Temporary multi-mode diagnostic captures for visual isolation.
             yield return StartCoroutine(CaptureDiagnostics(chunks));
@@ -267,6 +270,10 @@ namespace LestingCraft
                 var cam2 = (gm != null && gm.Player != null) ? gm.Player.ActiveCamera : null;
                 diag += "camPos=" + (cam2 != null ? cam2.transform.position.ToString() : "null") + "; ";
                 diag += "camFwd=" + (cam2 != null ? cam2.transform.forward.ToString() : "null") + "; ";
+                diag += "gameState=" + (gm != null ? gm.State.ToString() : "null") + "; ";
+                diag += "playerCamEnabled=" + (cam2 != null ? cam2.enabled.ToString() : "null") + "; ";
+                diag += "menuCamEnabled=" + (gm != null && gm.MenuCamera != null ? gm.MenuCamera.enabled.ToString() : "null") + "; ";
+                diag += "menuCamActive=" + (gm != null && gm.MenuCamera != null ? gm.MenuCamera.gameObject.activeSelf.ToString() : "null") + "; ";
                 // scan the column at the spawn for the surface (first solid block from top)
                 int surfY = -1; byte surfBlock = 0;
                 for (int y = 200; y >= 0; y--)
@@ -450,6 +457,8 @@ namespace LestingCraft
                 additional.volumeLayerMask = oldVolumeMask;
             }
             if (volume != null) volume.enabled = true;
+            Time.timeScale = oldTimeScale;
+            if (chunks != null && chunks.LeafMaterial != null) chunks.LeafMaterial.SetFloat("_WindStrength", 0.35f);
         }
 
         static void CaptureDiagnosticFrame(string path)
