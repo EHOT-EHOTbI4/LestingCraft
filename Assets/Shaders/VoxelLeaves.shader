@@ -63,7 +63,6 @@ Shader "LestingCraft/VoxelLeaves"
                 OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
                 OUT.uv = IN.uv;
                 OUT.slice = IN.uv2.x;
-                OUT.shadowCoord = TransformWorldToShadowCoord(posWS);
                 OUT.fogFactor = ComputeFogFactor(OUT.positionHCS.z);
                 return OUT;
             }
@@ -81,7 +80,13 @@ Shader "LestingCraft/VoxelLeaves"
                 float ao = nrm.a;
                 float3 N = normalize(IN.normalWS);
 
-                Light mainLight = GetMainLight(IN.shadowCoord);
+                // Cascaded shadow coordinates must be evaluated per pixel.
+                // Interpolating them from large greedy-mesh vertices selects
+                // incorrect cascades and produces acne/large dark patches.
+                float4 shadowCoord = MainLightShadowsAvailable()
+                    ? TransformWorldToShadowCoord(IN.positionWS)
+                    : float4(0, 0, 0, 0);
+                Light mainLight = GetMainLight(shadowCoord);
                 half NdotL = saturate(dot(N, mainLight.direction));
                 half3 diffuse = albedo * mainLight.color * mainLight.shadowAttenuation * NdotL;
                 half3 ambient = albedo * (0.4 + 0.2 * saturate(N.y));

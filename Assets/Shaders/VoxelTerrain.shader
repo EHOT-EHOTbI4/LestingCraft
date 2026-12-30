@@ -48,7 +48,6 @@ Shader "LestingCraft/VoxelTerrain"
                 float2 uv          : TEXCOORD2;
                 float  slice       : TEXCOORD3;
                 float  fogFactor   : TEXCOORD4;
-                float4 shadowCoord : TEXCOORD5;
             };
 
             Varyings vert(Attributes IN)
@@ -75,7 +74,13 @@ Shader "LestingCraft/VoxelTerrain"
                 float ao = nrm.a;
                 float3 N = normalize(IN.normalWS);
 
-                Light mainLight = GetMainLight(IN.shadowCoord);
+                // Cascaded shadow coordinates must be evaluated per pixel.
+                // Interpolating them from large greedy-mesh vertices selects
+                // incorrect cascades and produces acne/large dark patches.
+                float4 shadowCoord = MainLightShadowsAvailable()
+                    ? TransformWorldToShadowCoord(IN.positionWS)
+                    : float4(0, 0, 0, 0);
+                Light mainLight = GetMainLight(shadowCoord);
                 half NdotL = saturate(dot(N, mainLight.direction));
                 half3 diffuse = albedo * mainLight.color * mainLight.shadowAttenuation * mainLight.distanceAttenuation * NdotL;
 
