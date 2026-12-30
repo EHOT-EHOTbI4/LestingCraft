@@ -137,9 +137,45 @@ namespace LestingCraft.Editor
             foreach (var path in paths)
             {
                 var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
-                if (shader != null) shaders.Add(shader);
+                if (shader == null)
+                    throw new InvalidOperationException("Required voxel shader was not imported: " + path);
+                shaders.Add(shader);
             }
-            if (shaders.Count > 0) GraphicsSettings.alwaysIncludedShaders = shaders.ToArray();
+
+            // Unity 6000.7 no longer exposes alwaysIncludedShaders as a C#
+            // property. Edit the serialized project setting instead, retaining
+            // any shaders already configured by the user.
+            var settingsObject = GraphicsSettings.GetGraphicsSettings();
+            if (settingsObject == null)
+            {
+                var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+                if (assets.Length > 0) settingsObject = assets[0];
+            }
+            if (settingsObject == null)
+                throw new InvalidOperationException("Could not load GraphicsSettings for shader inclusion.");
+
+            var serializedSettings = new SerializedObject(settingsObject);
+            var alwaysIncluded = serializedSettings.FindProperty("m_AlwaysIncludedShaders");
+            if (alwaysIncluded == null)
+                throw new InvalidOperationException("GraphicsSettings.m_AlwaysIncludedShaders was not found.");
+
+            foreach (var shader in shaders)
+            {
+                bool found = false;
+                for (int i = 0; i < alwaysIncluded.arraySize; i++)
+                {
+                    if (alwaysIncluded.GetArrayElementAtIndex(i).objectReferenceValue == shader)
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+                if (found) continue;
+                int index = alwaysIncluded.arraySize;
+                alwaysIncluded.arraySize = index + 1;
+                alwaysIncluded.GetArrayElementAtIndex(index).objectReferenceValue = shader;
+            }
+            serializedSettings.ApplyModifiedProperties();
         }
 
         static void EnsureScene()
