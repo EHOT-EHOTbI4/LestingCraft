@@ -274,7 +274,6 @@ namespace LestingCraft
                         blockFlags = _blockFlags,
                         chunkX = c.X,
                         chunkZ = c.Z,
-                        enableGreedyMerge = false,
                         opaque = mbO,
                         leaf = mbL,
                         liquid = mbW
