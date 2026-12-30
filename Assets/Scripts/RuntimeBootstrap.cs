@@ -342,12 +342,44 @@ namespace LestingCraft
             // the camera above the local canopy to test foreground foliage
             // occlusion. This is a separate view, not an A/B against the shot.
             var diagnosticCamera = gm != null && gm.Player != null ? gm.Player.ActiveCamera : null;
-            if (diagnosticCamera != null)
+            if (diagnosticCamera != null && chunks != null && chunks.OpaqueMaterial != null && chunks.LeafMaterial != null)
             {
                 Vector3 savedPosition = diagnosticCamera.transform.position;
                 Quaternion savedRotation = diagnosticCamera.transform.rotation;
                 diagnosticCamera.transform.position = new Vector3(sx, 220f, sz + 26f);
                 diagnosticCamera.transform.LookAt(new Vector3(sx, 52f, sz - 16f));
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+
+                var highRenderers = Object.FindObjectsOfType<MeshRenderer>();
+                var highStates = new bool[highRenderers.Length];
+                for (int i = 0; i < highRenderers.Length; i++) highStates[i] = highRenderers[i].enabled;
+                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 3);
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 3);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                try { CaptureDiagnosticFrame("diagnostic_high_combined_normal.png"); }
+                catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high combined normal: " + e + "\n"); }
+
+                for (int i = 0; i < highRenderers.Length; i++) highRenderers[i].enabled = highStates[i] && highRenderers[i].name == "Opaque";
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                try { CaptureDiagnosticFrame("diagnostic_high_opaque_normal.png"); }
+                catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high opaque normal: " + e + "\n"); }
+
+                for (int i = 0; i < highRenderers.Length; i++) highRenderers[i].enabled = highStates[i] && highRenderers[i].name == "Leaves";
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                try { CaptureDiagnosticFrame("diagnostic_high_leaf_normal.png"); }
+                catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high leaf normal: " + e + "\n"); }
+
+                for (int i = 0; i < highRenderers.Length; i++) highRenderers[i].enabled = highStates[i];
+                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 0);
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0);
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
