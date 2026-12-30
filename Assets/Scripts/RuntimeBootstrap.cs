@@ -3,6 +3,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using UnityEngine.EventSystems;
 using System.Collections;
 using System.IO;
 using System.IO.Compression;
@@ -66,14 +67,21 @@ namespace LestingCraft
             cam.fieldOfView = 75f;
             cam.nearClipPlane = 0.1f;
             cam.farClipPlane = 600f;
+            cam.enabled = false; // GameManager enables exactly one camera by state
 
             var player = playerGo.AddComponent<PlayerController>();
+            player.PlayerCamera = cam;
 
             // block interaction
             var interact = playerGo.AddComponent<BlockInteraction>();
+            interact.PlayerCamera = cam;
 
             // ---- UI root ----
+            // Keep the UI inactive until all references have been assigned.
+            // UIManager builds its hierarchy in Awake, so activating it too
+            // early would leave CanvasRoot null.
             var uiRoot = new GameObject("UIRoot");
+            uiRoot.SetActive(false);
             var rect = uiRoot.AddComponent<RectTransform>();
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
@@ -83,6 +91,10 @@ namespace LestingCraft
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             uiRoot.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             uiRoot.AddComponent<GraphicRaycaster>();
+            if (Object.FindAnyObjectByType<EventSystem>() == null)
+            {
+                var eventSystemGo = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            }
 
             var uiMgr = uiRoot.AddComponent<UIManager>();
             uiMgr.CanvasRoot = rect;
@@ -107,15 +119,16 @@ namespace LestingCraft
 
             // ---- Menu camera (golden-hour fly-through behind main menu) ----
             var menuCamGo = new GameObject("MenuCamera");
-            menuCamGo.SetActive(false);
             var menuCam = menuCamGo.AddComponent<Camera>();
             menuCam.clearFlags = CameraClearFlags.Skybox;
             menuCam.fieldOfView = 70f;
             menuCam.farClipPlane = 600f;
+            menuCam.enabled = false;
 
             // ---- Global Volume with post-processing ----
             var volumeGo = new GameObject("Global Volume");
             var volume = volumeGo.AddComponent<Volume>();
+            volume.isGlobal = true;
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             volume.profile = profile;
 
@@ -136,6 +149,11 @@ namespace LestingCraft
             uiMgr.Player = player;
             interact.Player = player;
             interact.World = chunkMgr;
+            cam.volumeLayerMask = ~0;
+            menuCam.volumeLayerMask = ~0;
+
+            // Activate UI only after CanvasRoot, Chunks and Player are wired.
+            uiRoot.SetActive(true);
 
             // initial menu camera position
             menuCamGo.transform.position = new Vector3(0, 60f, 50f);
@@ -212,7 +230,7 @@ namespace LestingCraft
             if (gm != null && gm.Player != null)
             {
                 gm.Player.Paused = true;
-                var cam = gm.Player.GetComponent<Camera>();
+                var cam = gm.Player.ActiveCamera != null ? gm.Player.ActiveCamera : gm.Player.PlayerCamera;
                 if (cam != null)
                 {
                     // camera back + up from spawn, looking down at the terrain ahead
@@ -235,7 +253,7 @@ namespace LestingCraft
             string diag = "";
             try
             {
-                var cam2 = (gm != null && gm.Player != null) ? gm.Player.GetComponent<Camera>() : null;
+                var cam2 = (gm != null && gm.Player != null) ? gm.Player.ActiveCamera : null;
                 diag += "camPos=" + (cam2 != null ? cam2.transform.position.ToString() : "null") + "; ";
                 diag += "camFwd=" + (cam2 != null ? cam2.transform.forward.ToString() : "null") + "; ";
                 // scan the column at the spawn for the surface (first solid block from top)
@@ -276,6 +294,7 @@ namespace LestingCraft
                 yield return new WaitForEndOfFrame();
             }
 
+            bool captureSucceeded = false;
             try
             {
                 int width = Screen.width;
@@ -287,6 +306,7 @@ namespace LestingCraft
                 byte[] png = PngEncoder.EncodePNG(width, height, tex.GetPixels32());
                 File.WriteAllBytes(path, png);
                 File.WriteAllText(statusPath, "OK " + width + "x" + height + " " + png.Length + " bytes | " + diag);
+                captureSucceeded = true;
                 Debug.Log("LestingCraft: screenshot captured -> " + path + " (" + width + "x" + height + ", " + png.Length + " bytes)");
             }
             catch (System.Exception e)
@@ -298,7 +318,7 @@ namespace LestingCraft
             // Give Unity a frame before quitting.
             yield return new WaitForEndOfFrame();
 
-            Application.Quit();
+            Application.Quit(captureSucceeded ? 0 : 1);
         }
 
         void Start()

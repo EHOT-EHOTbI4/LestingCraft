@@ -1,122 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEditor;
-using System.IO;
+using UnityEditor.SceneManagement;
 
 namespace LestingCraft.Editor
 {
-    // Runs once on project open (and via menu) to self-configure the project:
-    //  - creates the URP pipeline asset (Deferred, soft cascaded shadows)
-    //  - writes a minimal empty Main scene to disk (bypassing EditorSceneManager.NewScene,
-    //    which aborts during InitializeOnLoad with a MayUpdate assertion in batch mode)
-    //  - registers the scene in Build Settings
-    // All actual scene content (World, Player, Camera, UI, lighting, Volume) is created
-    // at runtime by RuntimeBootstrap ([RuntimeInitializeOnLoadMethod]) when the scene loads.
-    // This keeps the editor bootstrap simple and CI-friendly: no NewScene call, no
-    // domain-reload timing issues, no script GUID references in the scene YAML.
+    // Creates the small set of project assets needed by the runtime bootstrap.
+    // In batch mode this is called explicitly by CIBuild after scripts have
+    // compiled; in the interactive editor it runs on load/menu as a convenience.
     public static class PipelineBootstrap
     {
-        const string PipelineAssetPath = "Assets/Settings/URP_Pipeline.asset";
-        const string ScenePath = "Assets/Scenes/Main.unity";
-
-        // Minimal valid Unity scene YAML: just the Scene object with the scene magic number.
-        // Unity recognises this as a valid empty scene and can build it. All GameObjects
-        // are added at runtime by RuntimeBootstrap.
-        const string EmptySceneYaml =
-            "%YAML 1.1\n" +
-            "%TAG !u! tag:unity3d.com,2011:\n" +
-            "--- !u!120 &1200000\n" +
-            "{\n" +
-            "  scene: 1200000,\n" +
-            "}\n";
+        public const string PipelineAssetPath = "Assets/Settings/URP_Pipeline.asset";
+        public const string RendererAssetPath = "Assets/UniversalRenderer.asset";
+        public const string ScenePath = "Assets/Scenes/Main.unity";
 
         [InitializeOnLoadMethod]
         static void OnOpenProject()
         {
-            // Runs on every editor open (including batch-mode CI startup), before
-            // game-ci's -executeMethod BuildProject runs. Creates the URP pipeline
-            // asset + empty Main scene and registers the scene in Build Settings so
-            // the default -buildTarget build picks it up.
-            EnsureDirectories();
-            EnsurePipelineAsset();
-            EnsureScene();
-            EnsureShaderMaterials();
+            // InitializeOnLoad runs before the AssetDatabase is ready in a
+            // batch build. CIBuild calls EnsureProject at the correct time.
+            if (Application.isBatchMode) return;
+            try { EnsureProject(); }
+            catch (Exception e) { Debug.LogError("[LestingCraft] Bootstrap failed: " + e); }
         }
 
         [MenuItem("LestingCraft/Bootstrap Project (Pipeline + Scene)")]
         public static void Bootstrap()
         {
+            EnsureProject();
+            EditorUtility.DisplayDialog("LestingCraft",
+                "Bootstrap complete. URP pipeline, renderer and Main scene are ready.", "OK");
+        }
+
+        public static void EnsureProject()
+        {
             EnsureDirectories();
-            EnsurePipelineAsset();
+            var pipeline = EnsurePipelineAsset();
             EnsureScene();
+            EnsureShaderMaterials();
+            ApplyPipeline(pipeline);
+            IncludeVoxelShaders();
+            RegisterScene();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            EditorUtility.DisplayDialog("LestingCraft",
-                "Bootstrap complete. URP pipeline asset and Main scene are ready.", "OK");
         }
 
         static void EnsureDirectories()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(PipelineAssetPath));
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
+            Directory.CreateDirectory(Path.GetDirectoryName("Assets/Resources/LC/Mat_VoxelTerrain.mat"));
         }
 
-        static void EnsurePipelineAsset()
+        static UniversalRenderPipelineAsset EnsurePipelineAsset()
         {
-            if (AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelineAssetPath) == null)
+            var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelineAssetPath);
+            if (pipeline == null)
             {
-                var asset = ScriptableObject.CreateInstance<UniversalRenderPipelineAsset>();
-                asset.name = "URP_Pipeline";
-
-                // ---- core render settings (subset valid in URP 17.7 / Unity 6) ----
-                asset.renderScale = 1.0f;
-                asset.shadowDistance = 120f;
-                asset.shadowCascadeCount = 4;
-
-                AssetDatabase.CreateAsset(asset, PipelineAssetPath);
-                AssetDatabase.SaveAssets();
-                EditorUtility.SetDirty(asset);
+                // Create() initializes the renderer-data list. Loading the
+                // builtin renderer below also loads URP post-process resources.
+                pipeline = UniversalRenderPipelineAsset.Create();
+                pipeline.name = "LC_URP_Pipeline";
+                AssetDatabase.CreateAsset(pipeline, PipelineAssetPath);
             }
 
-            // make sure the project uses it
-            var pipeline = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>(PipelineAssetPath);
+            pipeline.renderScale = 1.0f;
+            pipeline.shadowDistance = 160f;
+            pipeline.shadowCascadeCount = 4;
+
+            UniversalRendererData rendererData = null;
+            if (pipeline.rendererDataList.Length > 0)
+                rendererData = pipeline.rendererDataList[0] as UniversalRendererData;
+            if (rendererData == null)
+            {
+                rendererData = pipeline.LoadBuiltinRendererData(RendererType.UniversalRenderer)
+                    as UniversalRendererData;
+            }
+            if (rendererData == null)
+            {
+                rendererData = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererAssetPath);
+            }
+            if (rendererData == null)
+            {
+                Debug.LogError("[LestingCraft] Could not create the URP universal renderer asset.");
+                return pipeline;
+            }
+
+            // Forward is intentional: the custom voxel shaders currently have
+            // UniversalForward passes and Forward is supported on Windows and
+            // Android. Deferred can be added later with explicit GBuffer passes.
+            rendererData.renderingMode = RenderingMode.Forward;
+            rendererData.name = "LC_UniversalRenderer";
+            EditorUtility.SetDirty(rendererData);
+            EditorUtility.SetDirty(pipeline);
+            AssetDatabase.SaveAssets();
+            return pipeline;
+        }
+
+        static void ApplyPipeline(RenderPipelineAsset pipeline)
+        {
+            if (pipeline == null) return;
             GraphicsSettings.defaultRenderPipeline = pipeline;
+
+            // Shader stripping considers every enabled quality level. Assign
+            // the same pipeline to all levels, then restore the active one.
+            int current = QualitySettings.GetQualityLevel();
+            for (int i = 0; i < QualitySettings.names.Length; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = pipeline;
+            }
+            QualitySettings.SetQualityLevel(current, false);
+            QualitySettings.renderPipeline = pipeline;
+        }
+
+        static void IncludeVoxelShaders()
+        {
+            var paths = new[]
+            {
+                "Assets/Shaders/VoxelTerrain.shader",
+                "Assets/Shaders/VoxelLeaves.shader",
+                "Assets/Shaders/VoxelWater.shader"
+            };
+            var shaders = new List<Shader>();
+            foreach (var path in paths)
+            {
+                var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
+                if (shader != null) shaders.Add(shader);
+            }
+            if (shaders.Count > 0) GraphicsSettings.alwaysIncludedShaders = shaders.ToArray();
         }
 
         static void EnsureScene()
         {
-            if (AssetDatabase.LoadAssetAtPath<Object>(ScenePath) == null)
+            var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
+            if (sceneAsset == null)
             {
-                // Write a minimal empty scene YAML directly to disk.
-                // This avoids EditorSceneManager.NewScene, which aborts during
-                // InitializeOnLoad with a MayUpdate assertion in batch-mode CI,
-                // leaving no scene for the build to find.
-                File.WriteAllText(ScenePath, EmptySceneYaml);
-                AssetDatabase.Refresh();
+                // Remove the old hand-written placeholder if it exists; it is
+                // not a valid Unity scene and cannot be opened by BuildPlayer.
+                if (File.Exists(ScenePath)) AssetDatabase.DeleteAsset(ScenePath);
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                if (!EditorSceneManager.SaveScene(scene, ScenePath))
+                    throw new InvalidOperationException("Could not save " + ScenePath);
+                AssetDatabase.ImportAsset(ScenePath, ImportAssetOptions.ForceSynchronousImport);
             }
-
             RegisterScene();
         }
 
         static void EnsureShaderMaterials()
         {
-            // Create Material assets referencing the three voxel shaders so Unity
-            // does not strip them from the build via shader stripping (they are
-            // only referenced at runtime via Shader.Find, which Unity cannot
-            // statically trace and would otherwise discard).
-            //
-            // Materials are placed under Assets/Resources/LC/ so they are
-            // (a) included in the build (preventing shader stripping) and
-            // (b) loadable at runtime via Resources.Load (runtime-safe fallback
-            //     when Shader.Find unexpectedly returns null).
-            //
-            // We load shaders by asset path (with an explicit import) rather than
-            // via Shader.Find: InitializeOnLoadMethod runs before the asset
-            // database finishes importing, so Shader.Find returns null at this
-            // point and the materials would never be created.
-            Directory.CreateDirectory(Path.GetDirectoryName("Assets/Resources/LC/Mat_VoxelTerrain.mat"));
-            AssetDatabase.Refresh();
             CreateMaterialIfMissing("Assets/Resources/LC/Mat_VoxelTerrain.mat",
                 "Assets/Shaders/VoxelTerrain.shader");
             CreateMaterialIfMissing("Assets/Resources/LC/Mat_VoxelLeaves.mat",
@@ -128,54 +164,33 @@ namespace LestingCraft.Editor
         static void CreateMaterialIfMissing(string matPath, string shaderPath)
         {
             if (AssetDatabase.LoadAssetAtPath<Material>(matPath) != null) return;
-            AssetDatabase.ImportAsset(shaderPath, ImportAssetOptions.ForceUpdate);
+            AssetDatabase.ImportAsset(shaderPath, ImportAssetOptions.ForceSynchronousImport);
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(shaderPath);
             if (shader == null)
             {
-                Debug.LogWarning($"[LestingCraft] Shader at '{shaderPath}' not found — material {matPath} not created.");
+                Debug.LogWarning($"[LestingCraft] Shader at '{shaderPath}' not found; material was not created.");
                 return;
             }
-            var mat = new Material(shader);
-            mat.name = Path.GetFileNameWithoutExtension(matPath);
+            var mat = new Material(shader) { name = Path.GetFileNameWithoutExtension(matPath) };
             AssetDatabase.CreateAsset(mat, matPath);
             EditorUtility.SetDirty(mat);
-            AssetDatabase.SaveAssets();
         }
 
         static void RegisterScene()
         {
-            // Write EditorBuildSettings.asset directly to disk. AssetDatabase.SaveAssets()
-            // may not flush ProjectSettings/EditorBuildSettings.asset reliably during
-            // InitializeOnLoad in batch mode, and LoadAssetAtPath returns null for the
-            // just-written scene (async import). The YAML references the scene by its
-            // serializedFileID (1200000 = scene magic number), which is stable regardless
-            // of GUID assignment.
-            var buildSettingsYaml =
-                "%YAML 1.1\n" +
-                "%TAG !u! tag:unity3d.com,2011:\n" +
-                "--- !u!129 &12900000\n" +
-                "{\n" +
-                "  m_Enabled: 1,\n" +
-                "  m_Scenes:\n" +
-                "    - serializedFileID: 1200000\n" +
-                "      isEnabled: 1,\n" +
-                "}\n";
-            File.WriteAllText("ProjectSettings/EditorBuildSettings.asset", buildSettingsYaml);
-
-            // Also update in-memory state so the editor UI reflects the registration.
-            var buildScenes = EditorBuildSettings.scenes;
+            var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
             bool found = false;
-            for (int i = 0; i < buildScenes.Length; i++)
+            for (int i = 0; i < scenes.Count; i++)
             {
-                if (buildScenes[i].path == ScenePath) { found = true; break; }
+                if (scenes[i].path == ScenePath)
+                {
+                    scenes[i].enabled = true;
+                    found = true;
+                    break;
+                }
             }
-            if (!found)
-            {
-                var newList = new System.Collections.Generic.List<EditorBuildSettingsScene>();
-                newList.Add(new EditorBuildSettingsScene(ScenePath, true));
-                foreach (var s in buildScenes) newList.Add(s);
-                EditorBuildSettings.scenes = newList.ToArray();
-            }
+            if (!found) scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
         }
     }
 }

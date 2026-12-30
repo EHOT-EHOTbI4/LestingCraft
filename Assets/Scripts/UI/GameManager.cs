@@ -1,10 +1,8 @@
 using UnityEngine;
-using UnityEngine.Rendering.Universal;
 
 namespace LestingCraft
 {
     // Top-level game state machine: MainMenu -> Playing -> Paused.
-    // Creates texture arrays + materials and wires ChunkManager + PlayerController.
     public class GameManager : MonoBehaviour
     {
         public static GameManager Instance { get; private set; }
@@ -24,6 +22,7 @@ namespace LestingCraft
         public GameState State { get; private set; }
 
         bool _worldReady;
+        bool _hasStartedWorld;
         int _activeSeed;
 
         void Awake()
@@ -37,32 +36,38 @@ namespace LestingCraft
             DontDestroyOnLoad(gameObject);
         }
 
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
         void Start()
         {
-            State = GameState.Menu;
-            UI.ShowMainMenu();
+            _activeSeed = DefaultSeed;
+            EnterMenu();
         }
 
         void Update()
         {
             if (State == GameState.Playing)
             {
-                if (Input.GetKeyDown(KeyCode.Escape))
-                    Pause();
+                if (Input.GetKeyDown(KeyCode.Escape)) Pause();
+                CheckWorldReady();
             }
-            else if (State == GameState.Paused)
+            else if (State == GameState.Paused && Input.GetKeyDown(KeyCode.Escape))
             {
-                if (Input.GetKeyDown(KeyCode.Escape))
-                    Resume();
+                Resume();
             }
         }
 
         void LateUpdate()
         {
-            // golden-hour fly-through behind the menu
-            if (State == GameState.Menu && MenuCamera != null && UI != null && UI.MenuVisible)
+            // Golden-hour fly-through behind the main menu. The menu camera is
+            // enabled only in Menu state; the player camera is never competing
+            // with it for Camera.main.
+            if (State == GameState.Menu && MenuCamera != null && MenuCamera.enabled)
             {
-                float t = Time.time * 0.02f;
+                float t = Time.unscaledTime * 0.02f;
                 MenuCamera.transform.position = new Vector3(
                     Mathf.Sin(t * 0.7f) * 34f,
                     46f + Mathf.Sin(t * 0.5f) * 8f,
@@ -71,19 +76,47 @@ namespace LestingCraft
             }
         }
 
-        // Called by UI: start a new world with the given seed
+        void SetCameraMode(bool menu)
+        {
+            if (Player != null && Player.ActiveCamera != null)
+                Player.ActiveCamera.enabled = !menu;
+            if (MenuCamera != null)
+            {
+                MenuCamera.gameObject.SetActive(menu);
+                MenuCamera.enabled = menu;
+            }
+        }
+
+        void EnterMenu()
+        {
+            State = GameState.Menu;
+            if (Player != null)
+            {
+                Player.Paused = true;
+                Player.ReleaseCursor();
+            }
+            SetCameraMode(true);
+            if (UI != null) UI.ShowMainMenu();
+        }
+
+        // Called by UI: start a new world with the given seed.
         public void StartGame(int seed)
         {
+            if (Chunks == null || Player == null) return;
+            bool returningToMenu = State == GameState.Menu && _hasStartedWorld;
+            if (returningToMenu && (seed != _activeSeed || Chunks.ChunkCount > 0))
+                Chunks.ResetWorld();
             _activeSeed = seed;
+            _hasStartedWorld = true;
             Chunks.Seed = seed;
             State = GameState.Playing;
+            _worldReady = false;
 
-            UI.HideAll();
+            SetCameraMode(false);
+            if (UI != null) UI.HideAll();
             Player.Paused = false;
             Player.ReacquireCursor();
             Player.TeleportToSpawn();
-
-            _worldReady = false;
         }
 
         public void Pause()
@@ -92,7 +125,7 @@ namespace LestingCraft
             State = GameState.Paused;
             Player.Paused = true;
             Player.ReleaseCursor();
-            UI.ShowPauseMenu();
+            if (UI != null) UI.ShowPauseMenu();
         }
 
         public void Resume()
@@ -101,31 +134,27 @@ namespace LestingCraft
             State = GameState.Playing;
             Player.Paused = false;
             Player.ReacquireCursor();
-            UI.HidePauseMenu();
+            if (UI != null) UI.HidePauseMenu();
         }
 
-        public void QuitToMenu()
-        {
-            State = GameState.Menu;
-            Player.Paused = true;
-            Player.ReleaseCursor();
-            UI.ShowMainMenu();
-        }
+        public void QuitToMenu() => EnterMenu();
 
         public void RestartWorld()
         {
-            // re-seed and teleport
+            if (Chunks != null) Chunks.ResetWorld();
             StartGame(_activeSeed);
         }
 
-        public void OnWorldMeshed(Chunk chunk)
+        void CheckWorldReady()
         {
-            if (!_worldReady && Chunks.IsLoaded(ChunkManager.WorldXToChunk(Player.transform.position.x),
-                                               ChunkManager.WorldZToChunk(Player.transform.position.z)))
-            {
-                _worldReady = true;
-            }
+            if (_worldReady || Chunks == null || Player == null) return;
+            int cx = ChunkManager.WorldXToChunk(Player.transform.position.x);
+            int cz = ChunkManager.WorldZToChunk(Player.transform.position.z);
+            var chunk = Chunks.GetChunk(cx, cz);
+            if (chunk != null && chunk.Generated && chunk.Meshed) _worldReady = true;
         }
+
+        public void OnWorldMeshed(Chunk chunk) => CheckWorldReady();
 
         public bool WorldReady => _worldReady;
         public int ActiveSeed => _activeSeed;

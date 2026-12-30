@@ -3,13 +3,15 @@ using Unity.Collections;
 using Unity.Jobs;
 using Unity.Burst;
 using Unity.Mathematics;
+using UnityEngine.Rendering;
+using System;
 using System.Collections.Generic;
 
 namespace LestingCraft
 {
-    // Streams chunks around the player: schedules Burst generation + greedy meshing,
-    // builds the three category meshes (opaque / leaf / liquid) per chunk and unloads
-    // chunks that fall outside the view radius.
+    // Streams chunks around the player: schedules Burst generation + greedy
+    // meshing, builds the three category meshes (opaque / leaf / liquid) per
+    // chunk and unloads chunks that fall outside the view radius.
     public class ChunkManager : MonoBehaviour
     {
         [Header("World")]
@@ -30,12 +32,16 @@ namespace LestingCraft
         NativeArray<byte> _blockFlags;
         NativeArray<BiomeData> _biomes;
 
-        Dictionary<long, Chunk> _chunks = new Dictionary<long, Chunk>();
-        List<Chunk> _pendingGenerate = new List<Chunk>();
-        List<Chunk> _pendingMesh = new List<Chunk>();
+        readonly Dictionary<long, Chunk> _chunks = new Dictionary<long, Chunk>();
+        readonly List<Chunk> _pendingGenerate = new List<Chunk>();
+        readonly List<Chunk> _pendingMesh = new List<Chunk>();
+        // Player edits are kept as an overlay so a chunk generated later (or a
+        // neighbour whose halo touches an edited block) does not lose them.
+        readonly Dictionary<Vector3Int, byte> _blockEdits = new Dictionary<Vector3Int, byte>();
         float _timer;
 
-        static long Key(int x, int z) => ((long)x << 32) | (uint)(z + 100000);
+        static long Key(int x, int z) => ((long)x << 32) | (uint)z;
+        static int ColumnCount => (Constants.ChunkWidth + 2) * (Constants.ChunkDepth + 2);
 
         void Awake()
         {
@@ -43,7 +49,7 @@ namespace LestingCraft
             {
                 InitInternal();
             }
-            catch (System.Exception e)
+            catch (Exception e)
             {
                 // Unity disables a component whose Awake throws; write the error
                 // to disk so the CI status file can surface the root cause.
@@ -97,8 +103,22 @@ namespace LestingCraft
         {
             foreach (var kv in _chunks) kv.Value.Dispose();
             _chunks.Clear();
+            _pendingGenerate.Clear();
+            _pendingMesh.Clear();
+            _blockEdits.Clear();
             if (_blockFlags.IsCreated) _blockFlags.Dispose();
             if (_biomes.IsCreated) _biomes.Dispose();
+        }
+
+        // Removes all generated chunks and player edits. Used by Restart World;
+        // it deliberately does not touch materials or the biome database.
+        public void ResetWorld()
+        {
+            foreach (var kv in _chunks) kv.Value.Dispose();
+            _chunks.Clear();
+            _pendingGenerate.Clear();
+            _pendingMesh.Clear();
+            _blockEdits.Clear();
         }
 
         void Update()
@@ -114,7 +134,8 @@ namespace LestingCraft
 
         void EnqueueVisibleChunks()
         {
-            var pos = PlayerTransform != null ? PlayerTransform.position : Vector3.zero;
+            if (PlayerTransform == null) return;
+            var pos = PlayerTransform.position;
             int pcx = WorldXToChunk(pos.x);
             int pcz = WorldZToChunk(pos.z);
 
@@ -122,25 +143,26 @@ namespace LestingCraft
             {
                 for (int dz = -ViewDistance; dz <= ViewDistance; dz++)
                 {
-                    int cx = pcx + dx;
-                    int cz = pcz + dz;
                     if (dx * dx + dz * dz > ViewDistance * ViewDistance) continue;
 
+                    int cx = pcx + dx;
+                    int cz = pcz + dz;
                     long k = Key(cx, cz);
                     if (_chunks.TryGetValue(k, out var chunk))
                     {
-                        if (chunk.Generated && !chunk.Meshed) _pendingMesh.Add(chunk);
+                        if (chunk.Generated && !chunk.Meshed) QueueMesh(chunk);
                         continue;
                     }
 
                     chunk = new Chunk(cx, cz);
                     chunk.Allocate();
+                    chunk.GenerateQueued = true;
                     _chunks[k] = chunk;
                     _pendingGenerate.Add(chunk);
                 }
             }
 
-            // unload
+            // Unload with a small hysteresis band to avoid popping at the edge.
             List<long> toRemove = null;
             foreach (var kv in _chunks)
             {
@@ -157,27 +179,40 @@ namespace LestingCraft
                 {
                     var dead = _chunks[k];
                     _chunks.Remove(k);
-                    _pendingGenerate.RemoveAll(c => c.X == dead.X && c.Z == dead.Z);
-                    _pendingMesh.RemoveAll(c => c.X == dead.X && c.Z == dead.Z);
+                    _pendingGenerate.Remove(dead);
+                    _pendingMesh.Remove(dead);
                     dead.Dispose();
                 }
             }
         }
 
+        void QueueMesh(Chunk chunk)
+        {
+            if (chunk.MeshQueued || chunk.Meshed) return;
+            chunk.MeshQueued = true;
+            _pendingMesh.Add(chunk);
+        }
+
         void ProcessQueues()
         {
-            // one generation job per frame batch (job itself is parallel internally)
-            while (_pendingGenerate.Count > 0)
+            // A small budget keeps the main thread responsive while still
+            // filling the view distance quickly on a new world.
+            const int generateBudget = 4;
+            const int meshBudget = 4;
+
+            int count = Math.Min(generateBudget, _pendingGenerate.Count);
+            if (count > 0)
             {
-                var batch = _pendingGenerate.ToArray();
-                _pendingGenerate.Clear();
+                var batch = _pendingGenerate.GetRange(0, count).ToArray();
+                _pendingGenerate.RemoveRange(0, count);
                 ScheduleGenerate(batch);
             }
 
-            while (_pendingMesh.Count > 0)
+            count = Math.Min(meshBudget, _pendingMesh.Count);
+            if (count > 0)
             {
-                var batch = _pendingMesh.ToArray();
-                _pendingMesh.Clear();
+                var batch = _pendingMesh.GetRange(0, count).ToArray();
+                _pendingMesh.RemoveRange(0, count);
                 ScheduleMesh(batch);
             }
         }
@@ -189,8 +224,7 @@ namespace LestingCraft
             for (int i = 0; i < batch.Length; i++)
             {
                 var c = batch[i];
-
-                var job = new GenerateChunkJob
+                var columns = new GenerateChunkJob
                 {
                     seed = Seed,
                     chunkX = c.X,
@@ -198,14 +232,30 @@ namespace LestingCraft
                     biomes = _biomes,
                     voxels = c.Voxels
                 };
+                var columnHandle = columns.Schedule(ColumnCount, 1, default);
 
-                handles[i] = job.Schedule(c.Voxels.Length, 1, default);
+                // Trees are a dependent pass: parallel column jobs must finish
+                // before any canopy writes to shared voxel storage.
+                var trees = new PlaceTreesJob
+                {
+                    seed = Seed,
+                    chunkX = c.X,
+                    chunkZ = c.Z,
+                    biomes = _biomes,
+                    voxels = c.Voxels
+                };
+                handles[i] = trees.Schedule(columnHandle);
             }
 
             foreach (var h in handles) h.Complete();
 
             for (int i = 0; i < batch.Length; i++)
-                batch[i].MarkGenerated();
+            {
+                var c = batch[i];
+                ApplyEditsToHalo(c);
+                c.MarkGenerated();
+                QueueMesh(c);
+            }
         }
 
         void ScheduleMesh(Chunk[] batch)
@@ -213,133 +263,138 @@ namespace LestingCraft
             for (int i = 0; i < batch.Length; i++)
             {
                 var c = batch[i];
-
-                var mbO = new MeshBuffers
+                var mbO = CreateMeshBuffers(16384, 32768);
+                var mbL = CreateMeshBuffers(8192, 16384);
+                var mbW = CreateMeshBuffers(8192, 16384);
+                try
                 {
-                    positions = new NativeList<float3>(16384, Allocator.TempJob),
-                    normals = new NativeList<float3>(16384, Allocator.TempJob),
-                    uvs = new NativeList<float2>(16384, Allocator.TempJob),
-                    uvs2 = new NativeList<float2>(16384, Allocator.TempJob),
-                    indices = new NativeList<int>(32768, Allocator.TempJob)
-                };
-                var mbL = new MeshBuffers
-                {
-                    positions = new NativeList<float3>(8192, Allocator.TempJob),
-                    normals = new NativeList<float3>(8192, Allocator.TempJob),
-                    uvs = new NativeList<float2>(8192, Allocator.TempJob),
-                    uvs2 = new NativeList<float2>(8192, Allocator.TempJob),
-                    indices = new NativeList<int>(16384, Allocator.TempJob)
-                };
-                var mbW = new MeshBuffers
-                {
-                    positions = new NativeList<float3>(8192, Allocator.TempJob),
-                    normals = new NativeList<float3>(8192, Allocator.TempJob),
-                    uvs = new NativeList<float2>(8192, Allocator.TempJob),
-                    uvs2 = new NativeList<float2>(8192, Allocator.TempJob),
-                    indices = new NativeList<int>(16384, Allocator.TempJob)
-                };
+                    var job = new GreedyMeshJob
+                    {
+                        voxels = c.Voxels,
+                        blockFlags = _blockFlags,
+                        chunkX = c.X,
+                        chunkZ = c.Z,
+                        opaque = mbO,
+                        leaf = mbL,
+                        liquid = mbW
+                    };
+                    job.Schedule().Complete();
 
-                var job = new GreedyMeshJob
+                    EnsureRenderObject(c);
+                    BuildMesh(c, mbO, OpaqueMaterial, ref c.OpaqueMesh, c.OpaqueRenderer);
+                    BuildMesh(c, mbL, LeafMaterial, ref c.LeafMesh, c.LeafRenderer);
+                    BuildMesh(c, mbW, HasLava(c) ? LavaMaterial : WaterMaterial, ref c.WaterMesh, c.WaterRenderer);
+                    c.MarkMeshed();
+                }
+                catch (Exception e)
                 {
-                    voxels = c.Voxels,
-                    blockFlags = _blockFlags,
-                    chunkX = c.X,
-                    chunkZ = c.Z,
-                    opaque = mbO,
-                    leaf = mbL,
-                    liquid = mbW
-                };
-                var handle = job.Schedule();
-                handle.Complete();
-
-                BuildMesh(c, mbO, OpaqueMaterial, ref c.OpaqueMesh);
-                BuildMesh(c, mbL, LeafMaterial, ref c.LeafMesh);
-                BuildMesh(c, mbW, HasLava(c) ? LavaMaterial : WaterMaterial, ref c.WaterMesh);
-
-                c.MarkMeshed();
-                EnsureRenderObject(c);
+                    c.MeshQueued = false;
+                    c.MarkUnmeshed();
+                    Debug.LogError($"[LestingCraft] Failed to mesh chunk {c.X},{c.Z}: {e}");
+                }
+                finally
+                {
+                    DisposeMeshBuffers(mbO);
+                    DisposeMeshBuffers(mbL);
+                    DisposeMeshBuffers(mbW);
+                    c.MeshQueued = false;
+                }
             }
+        }
+
+        static MeshBuffers CreateMeshBuffers(int vertexCapacity, int indexCapacity) => new MeshBuffers
+        {
+            positions = new NativeList<float3>(vertexCapacity, Allocator.TempJob),
+            normals = new NativeList<float3>(vertexCapacity, Allocator.TempJob),
+            uvs = new NativeList<float2>(vertexCapacity, Allocator.TempJob),
+            uvs2 = new NativeList<float2>(vertexCapacity, Allocator.TempJob),
+            indices = new NativeList<int>(indexCapacity, Allocator.TempJob)
+        };
+
+        static void DisposeMeshBuffers(MeshBuffers mb)
+        {
+            if (mb.positions.IsCreated) mb.positions.Dispose();
+            if (mb.normals.IsCreated) mb.normals.Dispose();
+            if (mb.uvs.IsCreated) mb.uvs.Dispose();
+            if (mb.uvs2.IsCreated) mb.uvs2.Dispose();
+            if (mb.indices.IsCreated) mb.indices.Dispose();
         }
 
         static bool HasLava(Chunk c)
         {
-            // quick scan: any lava block in this chunk
-            for (int y = 1; y < Constants.ChunkHeight + 1; y += 4)
-                for (int x = 1; x < Constants.ChunkWidth + 1; x += 4)
-                    for (int z = 1; z < Constants.ChunkDepth + 1; z += 4)
+            for (int y = 0; y < Constants.ChunkHeight; y++)
+                for (int x = 0; x < Constants.ChunkWidth; x++)
+                    for (int z = 0; z < Constants.ChunkDepth; z++)
                         if (c.GetBlock(x, y, z) == (byte)BlockType.Lava) return true;
             return false;
         }
 
-        static void BuildMesh(Chunk c, MeshBuffers mb, Material mat, ref Mesh mesh)
+        static void BuildMesh(Chunk c, MeshBuffers mb, Material mat, ref Mesh mesh, MeshRenderer renderer)
         {
             if (mesh == null)
-                mesh = new Mesh { name = $"{c.X}_{c.Z}" };
+                mesh = new Mesh { name = $"LC_{c.X}_{c.Z}" };
+            // A single chunk can exceed 65k vertices; UInt16 indices silently
+            // truncate or reject geometry on some platforms.
+            mesh.indexFormat = IndexFormat.UInt32;
             mesh.Clear();
 
             int vcount = mb.positions.Length;
-            if (vcount == 0)
+            if (vcount > 0)
             {
-                mesh.RecalculateNormals();
-                return;
-            }
+                var verts = new Vector3[vcount];
+                var norms = new Vector3[vcount];
+                var uv = new Vector2[vcount];
+                var uv2 = new Vector2[vcount];
+                for (int i = 0; i < vcount; i++)
+                {
+                    verts[i] = new Vector3(mb.positions[i].x, mb.positions[i].y, mb.positions[i].z);
+                    norms[i] = new Vector3(mb.normals[i].x, mb.normals[i].y, mb.normals[i].z);
+                    uv[i] = mb.uvs[i];
+                    uv2[i] = mb.uvs2[i];
+                }
+                mesh.SetVertices(verts);
+                mesh.SetNormals(norms);
+                mesh.SetUVs(0, uv);
+                mesh.SetUVs(1, uv2);
 
-            var verts = new Vector3[vcount];
-            var norms = new Vector3[vcount];
-            var uv = new Vector2[vcount];
-            var uv2 = new Vector2[vcount];
-            for (int i = 0; i < vcount; i++)
-            {
-                verts[i] = new Vector3(mb.positions[i].x, mb.positions[i].y, mb.positions[i].z);
-                norms[i] = new Vector3(mb.normals[i].x, mb.normals[i].y, mb.normals[i].z);
-                uv[i] = mb.uvs[i];
-                uv2[i] = mb.uvs2[i];
+                var tris = new int[mb.indices.Length];
+                for (int i = 0; i < tris.Length; i++) tris[i] = mb.indices[i];
+                mesh.SetTriangles(tris, 0);
             }
-            mesh.SetVertices(verts);
-            mesh.SetNormals(norms);
-            mesh.SetUVs(0, uv);
-            mesh.SetUVs(1, uv2);
-
-            var tris = new int[mb.indices.Length];
-            for (int i = 0; i < tris.Length; i++) tris[i] = mb.indices[i];
-            mesh.SetTriangles(tris, 0);
             mesh.RecalculateBounds();
 
-            mb.positions.Dispose();
-            mb.normals.Dispose();
-            mb.uvs.Dispose();
-            mb.uvs2.Dispose();
-            mb.indices.Dispose();
+            if (renderer != null)
+            {
+                var filter = renderer.GetComponent<MeshFilter>();
+                if (filter != null) filter.sharedMesh = mesh;
+                renderer.sharedMaterial = mat;
+                renderer.enabled = vcount > 0;
+            }
         }
 
         void EnsureRenderObject(Chunk c)
         {
             if (c.RenderObject != null) return;
-            var go = new GameObject($"Chunk_{c.X}_{c.Z}", typeof(MeshFilter), typeof(MeshRenderer));
+            var go = new GameObject($"Chunk_{c.X}_{c.Z}");
             c.RenderObject = go;
             go.transform.SetParent(transform, false);
-            go.transform.position = new Vector3(c.X * Constants.ChunkWidth, 0, c.Z * Constants.ChunkDepth);
-            SetMesh(go, c.OpaqueMesh, OpaqueMaterial);
-            AddMesh(go, c.LeafMesh, LeafMaterial);
-            AddMesh(go, c.WaterMesh, WaterMaterial);
+            go.transform.localPosition = new Vector3(c.X * Constants.ChunkWidth, 0, c.Z * Constants.ChunkDepth);
+            // Use three explicit category renderers so empty categories can
+            // appear after editing without rebuilding the whole chunk object.
+            c.OpaqueRenderer = CreatePart(go, "Opaque", true);
+            c.LeafRenderer = CreatePart(go, "Leaves", true);
+            c.WaterRenderer = CreatePart(go, "Liquid", false);
         }
 
-        static void SetMesh(GameObject go, Mesh m, Material mat)
+        static MeshRenderer CreatePart(GameObject parent, string name, bool castShadows)
         {
-            var mf = go.GetComponent<MeshFilter>();
-            mf.mesh = m;
-            var r = go.GetComponent<MeshRenderer>();
-            r.material = mat;
-        }
-
-        // Chunk renders all three category meshes as separate MeshRenderers on child GOs.
-        static void AddMesh(GameObject parent, Mesh m, Material mat)
-        {
-            if (m == null || m.vertexCount == 0) return;
-            var go = new GameObject("_part", typeof(MeshFilter), typeof(MeshRenderer));
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(parent.transform, false);
-            go.GetComponent<MeshFilter>().mesh = m;
-            go.GetComponent<MeshRenderer>().material = mat;
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.shadowCastingMode = castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            renderer.receiveShadows = true;
+            renderer.enabled = false;
+            return renderer;
         }
 
         // World <-> chunk helpers
@@ -352,59 +407,66 @@ namespace LestingCraft
 
         public byte GetBlock(int worldX, int worldY, int worldZ)
         {
+            if (worldY < 0 || worldY >= Constants.ChunkHeight) return (byte)BlockType.Air;
+            var editKey = new Vector3Int(worldX, worldY, worldZ);
+            if (_blockEdits.TryGetValue(editKey, out byte edited)) return edited;
+
             int cx = WorldXToChunk(worldX);
             int cz = WorldZToChunk(worldZ);
             var c = GetChunk(cx, cz);
             if (c == null || !c.Generated) return (byte)BlockType.Air;
             int lx = worldX - cx * Constants.ChunkWidth;
             int lz = worldZ - cz * Constants.ChunkDepth;
-            int ly = worldY;
-            if (lx < 0 || lx >= Constants.ChunkWidth || lz < 0 || lz >= Constants.ChunkDepth ||
-                ly < 0 || ly >= Constants.ChunkHeight) return (byte)BlockType.Air;
-            return c.GetBlock(lx, ly, lz);
+            return c.GetBlock(lx, worldY, lz);
         }
 
         public void SetBlock(int worldX, int worldY, int worldZ, byte block)
         {
-            int cx = WorldXToChunk(worldX);
-            int cz = WorldZToChunk(worldZ);
-            var c = GetChunk(cx, cz);
-            if (c == null || !c.Generated) return;
-            int lx = worldX - cx * Constants.ChunkWidth;
-            int lz = worldZ - cz * Constants.ChunkDepth;
-            if (lx < 0 || lx >= Constants.ChunkWidth || lz < 0 || lz >= Constants.ChunkDepth ||
-                worldY < 0 || worldY >= Constants.ChunkHeight) return;
-            c.SetBlock(lx, worldY, lz, block);
+            if (worldY < 0 || worldY >= Constants.ChunkHeight) return;
+            var editKey = new Vector3Int(worldX, worldY, worldZ);
+            _blockEdits[editKey] = block;
 
-            // rebuild this chunk's meshes (and neighbours touching the edited column)
-            RemeshChunk(c);
-            RemeshNeighboursIfNeeded(c, lx, worldY, lz);
-        }
-
-        void RemeshChunk(Chunk c)
-        {
-            c.MarkUnmeshed();
-            c.DestroyMeshes();
-            _pendingMesh.Add(c);
-        }
-
-        void RemeshNeighboursIfNeeded(Chunk c, int lx, int ly, int lz)
-        {
-            int[] dx = { -1, 1, 0, 0, 0, 0 };
-            int[] dz = { 0, 0, -1, 1, 0, 0 };
-            for (int i = 0; i < 4; i++)
+            // Update every loaded chunk whose real volume or halo contains the
+            // edited voxel. This covers all six face neighbours, including the
+            // diagonal halo cases used by the mesher.
+            foreach (var kv in _chunks)
             {
-                int nx = lx + dx[i];
-                int nz = lz + dz[i];
-                if (nx < 0 || nx >= Constants.ChunkWidth || nz < 0 || nz >= Constants.ChunkDepth)
-                {
-                    int nxc = c.X + dx[i];
-                    int nzc = c.Z + dz[i];
-                    var nb = GetChunk(nxc, nzc);
-                    if (nb != null && nb.Generated && nb.Meshed)
-                        RemeshChunk(nb);
-                }
+                var c = kv.Value;
+                if (!c.Generated) continue;
+                int lx = worldX - c.X * Constants.ChunkWidth;
+                int lz = worldZ - c.Z * Constants.ChunkDepth;
+                if (lx < -1 || lx > Constants.ChunkWidth || lz < -1 || lz > Constants.ChunkDepth) continue;
+                c.SetBlock(lx, worldY, lz, block);
+                c.MarkUnmeshed();
+                QueueMesh(c);
             }
+        }
+
+        void ApplyEditsToHalo(Chunk c)
+        {
+            if (_blockEdits.Count == 0) return;
+            int minX = c.X * Constants.ChunkWidth - 1;
+            int maxX = minX + Constants.ChunkWidth + 1;
+            int minZ = c.Z * Constants.ChunkDepth - 1;
+            int maxZ = minZ + Constants.ChunkDepth + 1;
+            foreach (var edit in _blockEdits)
+            {
+                var p = edit.Key;
+                if (p.x < minX || p.x > maxX || p.z < minZ || p.z > maxZ || p.y < 0 || p.y >= Constants.ChunkHeight) continue;
+                c.SetBlock(p.x - c.X * Constants.ChunkWidth, p.y, p.z - c.Z * Constants.ChunkDepth, edit.Value);
+            }
+        }
+
+        // Returns the first free Y above the highest non-air block, or -1 when
+        // the column is not generated yet.
+        public int GetSurfaceHeight(int worldX, int worldZ)
+        {
+            for (int y = Constants.ChunkHeight - 1; y >= 0; y--)
+            {
+                byte b = GetBlock(worldX, y, worldZ);
+                if (b != (byte)BlockType.Air && !BlockDatabase.Get(b).liquid) return y + 1;
+            }
+            return -1;
         }
 
         public int ChunkCount => _chunks.Count;

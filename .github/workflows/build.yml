@@ -100,14 +100,9 @@ jobs:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         with:
           targetPlatform: StandaloneWindows64
-          # No custom buildMethod: use game-ci's default `-buildTarget` build,
-          # which builds the scenes registered in EditorBuildSettings.scenes.
-          # PipelineBootstrap.OnOpenProject (InitializeOnLoad) runs on editor
-          # open (including batch-mode CI startup) and creates the URP pipeline
-          # asset + Main scene, registering the scene in Build Settings before
-          # the build executes. This avoids the fragile -executeMethod
-          # resolution (Type.GetType fails to find editor-assembly types across
-          # the script-recompilation domain reload).
+          # Custom entry point creates a valid URP renderer, scene and build
+          # settings after editor initialization, then builds the player.
+          buildMethod: LestingCraft.Editor.CIBuild.BuildWindows
           versioning: None
           containerRegistryImageVersion: 4
 
@@ -192,7 +187,12 @@ jobs:
           if ($shotInBuild) {
             Write-Host "::notice::screenshot.png captured"
           } else {
-            Write-Host "::warning::screenshot.png not found"
+            Write-Host "::error::screenshot.png not found; the screenshot step must not pass silently"
+            exit 1
+          }
+          if ($proc.ExitCode -ne 0) {
+            Write-Host "::error::The game exited with code $($proc.ExitCode) during screenshot capture"
+            exit 1
           }
 
       - name: Upload screenshot
@@ -200,4 +200,4 @@ jobs:
         with:
           name: LestingCraft-Screenshot
           path: build/StandaloneWindows64/screenshot.png
-          if-no-files-found: warn
+          if-no-files-found: error

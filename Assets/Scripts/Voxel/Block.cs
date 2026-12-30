@@ -132,8 +132,9 @@ namespace LestingCraft
         public static bool FaceVisible(byte a, byte b)
         {
             if (a == 0) return false;
-            if (Defs[a].liquid) return b == 0;
-            return b == 0 || Defs[b].liquid;
+            if (Defs[a].liquid) return b == 0 || Defs[b].leaf;
+            if (Defs[a].leaf) return b == 0 || Defs[b].liquid;
+            return b == 0 || Defs[b].liquid || Defs[b].leaf;
         }
     }
 }

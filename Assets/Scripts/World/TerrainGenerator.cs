@@ -69,15 +69,16 @@ namespace LestingCraft
         }
     }
 
+    // Generates the terrain columns, including the one-block halo. This job is
+    // parallel over columns, never over individual voxel writes. Trees are a
+    // separate pass because a canopy can write to several columns.
     [BurstCompile]
     public struct GenerateChunkJob : IJobParallelFor
     {
         public int seed;
         public int chunkX;
         public int chunkZ;
-        public NativeArray<BiomeData> biomes;
-
-        // Haloed voxel storage: (W+2) x (H+2) x (D+2). Real chunk occupies [1..W] etc.
+        [ReadOnly] public NativeArray<BiomeData> biomes;
         [WriteOnly] public NativeArray<byte> voxels;
 
         public void Execute(int index)
@@ -87,8 +88,8 @@ namespace LestingCraft
             int D = Constants.ChunkDepth;
             int W2 = W + 2;
             int D2 = D + 2;
-            int H2 = H + 2;
 
+            // The scheduled length is W2 * D2 (not the voxel-array length).
             int lx = (index % W2) - 1;
             int lz = (index / W2) - 1;
             int wx = chunkX * W + lx;
@@ -102,14 +103,12 @@ namespace LestingCraft
             if (h >= Constants.SeaLevel - 2 && h <= Constants.SeaLevel + 1)
                 top = (c.biome == (int)BiomeId.TropicalBeach) ? (byte)BlockType.CoralSand : (byte)BlockType.Sand;
 
-            // Halo layers
-            voxels[HaloIndex(lx, -1, lz, W2, D2)] = (byte)BlockType.Bedrock;
-            voxels[HaloIndex(lx, H, lz, W2, D2)] = (byte)BlockType.Air;
-
-            for (int y = 0; y < H; y++)
+            // Include both halo layers. Keeping the loop in one job makes the
+            // column deterministic and avoids out-of-range flattened indices.
+            for (int y = -1; y <= H; y++)
             {
                 byte block = (byte)BlockType.Air;
-                if (y == 0) block = (byte)BlockType.Bedrock;
+                if (y == -1 || y == 0) block = (byte)BlockType.Bedrock;
                 else if (y < h)
                 {
                     if (y >= h - 1) block = top;
@@ -122,25 +121,63 @@ namespace LestingCraft
                 }
                 voxels[HaloIndex(lx, y, lz, W2, D2)] = block;
             }
+        }
 
-            // Trees (interior columns, with margin so canopies stay in-chunk)
-            if (c.treeType != 0 && h > Constants.SeaLevel + 1 &&
-                lx >= 3 && lx <= W - 4 && lz >= 3 && lz <= D - 4)
+        internal static int HaloIndex(int x, int y, int z, int W2, int D2) =>
+            (x + 1) + W2 * ((z + 1) + D2 * (y + 1));
+    }
+
+    // A single tree pass per chunk. It considers nearby origins as well as the
+    // chunk interior so canopies crossing a chunk boundary are identical in
+    // both chunks. SetH clips writes to the halo instead of dropping them.
+    [BurstCompile]
+    public struct PlaceTreesJob : IJob
+    {
+        public const int TreeMargin = 6;
+
+        public int seed;
+        public int chunkX;
+        public int chunkZ;
+        [ReadOnly] public NativeArray<BiomeData> biomes;
+        public NativeArray<byte> voxels;
+
+        public void Execute()
+        {
+            int W = Constants.ChunkWidth;
+            int H = Constants.ChunkHeight;
+            int D = Constants.ChunkDepth;
+            int W2 = W + 2;
+            int D2 = D + 2;
+            int H2 = H + 2;
+
+            TerrainField field = new TerrainField { seed = seed, biomes = biomes };
+            for (int lx = -TreeMargin; lx < W + TreeMargin; lx++)
             {
-                uint r = MathUtil.Hash3(wx, wz, 0, seed + 777);
-                float fr = (float)(r >> 1) / 2147483647f;
-                if (fr < c.treeDensity)
-                    PlaceTree(voxels, W2, D2, H2, lx, lz, h, (TreeType)c.treeType, r, (BiomeId)c.biome);
+                for (int lz = -TreeMargin; lz < D + TreeMargin; lz++)
+                {
+                    int wx = chunkX * W + lx;
+                    int wz = chunkZ * D + lz;
+                    ColumnInfo c = field.GetHeight(wx, wz);
+                    if (c.treeType == 0 || c.height <= Constants.SeaLevel + 1) continue;
+
+                    uint r = MathUtil.Hash3(wx, wz, 0, seed + 777);
+                    float fr = (float)(r >> 1) / 2147483647f;
+                    if (fr >= c.treeDensity) continue;
+
+                    PlaceTree(voxels, W2, D2, H2, lx, lz, c.height,
+                        (TreeType)c.treeType, r, (BiomeId)c.biome);
+                }
             }
         }
 
-        static int HaloIndex(int x, int y, int z, int W2, int D2) =>
-            (x + 1) + W2 * ((z + 1) + D2 * (y + 1));
-
         static void SetH(NativeArray<byte> v, int W2, int D2, int H2, int x, int y, int z, byte b)
         {
-            if (x < 1 || y < 1 || z < 1 || x >= W2 - 1 || y >= H2 - 1 || z >= D2 - 1) return;
-            v[x + W2 * (z + D2 * y)] = b;
+            // x/z may be in the halo; y is always a real world layer.
+            if (x < -1 || x > W2 - 2 || z < -1 || z > D2 - 2 || y < 0 || y >= H2 - 2) return;
+            int xi = x + 1;
+            int yi = y + 1;
+            int zi = z + 1;
+            v[xi + W2 * (zi + D2 * yi)] = b;
         }
 
         static void PlaceTree(NativeArray<byte> v, int W2, int D2, int H2, int lx, int lz, int baseY,
@@ -167,7 +204,7 @@ namespace LestingCraft
                 default: return;
             }
 
-            for (int y = ay; y < ay + trunk && y < H2 - 1; y++) SetH(v, W2, D2, H2, ax, y, az, wood);
+            for (int y = ay; y < ay + trunk && y < H2 - 2; y++) SetH(v, W2, D2, H2, ax - 1, y, az - 1, wood);
             int topAy = ay + trunk - 1;
 
             if (t == TreeType.Bamboo)
@@ -175,26 +212,28 @@ namespace LestingCraft
                 for (int dy = 0; dy < 3; dy++)
                     for (int dx = -1; dx <= 1; dx++)
                         for (int dz = -1; dz <= 1; dz++)
-                            SetH(v, W2, D2, H2, ax + dx, topAy - dy, az + dz, leaf);
+                            SetH(v, W2, D2, H2, ax - 1 + dx, topAy - dy, az - 1 + dz, leaf);
                 return;
             }
             if (t == TreeType.Palm)
             {
                 for (int dx = -2; dx <= 2; dx++)
                     for (int dz = -2; dz <= 2; dz++)
-                        if (dx * dx + dz * dz <= 4) SetH(v, W2, D2, H2, ax + dx, topAy, az + dz, leaf);
+                        if (dx * dx + dz * dz <= 4) SetH(v, W2, D2, H2, ax - 1 + dx, topAy, az - 1 + dz, leaf);
                 return;
             }
             if (t == TreeType.Conifer || t == TreeType.Sequoia)
             {
-                int layers = (t == TreeType.Sequoia) ? 12 : 5;
+                int layers = (t == TreeType.Sequoia) ? 10 : 5;
                 for (int i = 0; i < layers; i++)
                 {
+                    // Cap the radius so TreeMargin remains a complete bound.
                     int r = layers - i;
+                    if (r > 5) r = 5;
                     int ly = topAy - i * 2;
                     for (int dx = -r; dx <= r; dx++)
                         for (int dz = -r; dz <= r; dz++)
-                            if (dx * dx + dz * dz <= r * r + 1) SetH(v, W2, D2, H2, ax + dx, ly, az + dz, leaf);
+                            if (dx * dx + dz * dz <= r * r + 1) SetH(v, W2, D2, H2, ax - 1 + dx, ly, az - 1 + dz, leaf);
                 }
                 return;
             }
@@ -206,7 +245,7 @@ namespace LestingCraft
                         if (dx * dx + dy * dy + dz * dz <= rad * rad + 1)
                         {
                             int yy = topAy + dy;
-                            if (yy > topAy - 2) SetH(v, W2, D2, H2, ax + dx, yy, az + dz, leaf);
+                            if (yy > topAy - 2) SetH(v, W2, D2, H2, ax - 1 + dx, yy, az - 1 + dz, leaf);
                         }
         }
     }

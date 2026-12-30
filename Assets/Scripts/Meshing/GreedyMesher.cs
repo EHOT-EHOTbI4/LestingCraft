@@ -48,12 +48,17 @@ namespace LestingCraft
             byte V(int x, int y, int z) => voxelsLocal[(x + 1) + W2 * ((z + 1) + D2 * (y + 1))];
             bool IsLiquid(byte id) => id != 0 && (blockFlagsLocal[id] & 2) != 0;
             bool IsLeaf(byte id) => id != 0 && (blockFlagsLocal[id] & 4) != 0;
+            bool IsOpaque(byte id) => id != 0 && (blockFlagsLocal[id] & 1) != 0;
 
             bool FaceVisible(byte a, byte b)
             {
                 if (a == 0) return false;
-                if (IsLiquid(a)) return b == 0;
-                return b == 0 || IsLiquid(b);
+                // Transparent neighbours must not hide the surface behind
+                // them: leaves are cutout and water is blended. The reverse
+                // direction is culled so a solid face is not drawn twice.
+                if (IsLiquid(a)) return b == 0 || IsLeaf(b);
+                if (IsLeaf(a)) return b == 0 || IsLiquid(b);
+                return b == 0 || IsLiquid(b) || IsLeaf(b);
             }
 
             // mask size = max product of two dims = W*H or H*D = 4096

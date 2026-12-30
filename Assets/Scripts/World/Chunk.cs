@@ -1,7 +1,5 @@
 using UnityEngine;
 using Unity.Collections;
-using Unity.Jobs;
-using LestingCraft;
 
 namespace LestingCraft
 {
@@ -14,6 +12,11 @@ namespace LestingCraft
         public bool Generated { get; private set; }
         public bool Meshed { get; private set; }
 
+        // Queue flags prevent the streaming loop from enqueueing the same chunk
+        // repeatedly while a job is already in flight.
+        public bool GenerateQueued { get; set; }
+        public bool MeshQueued { get; set; }
+
         public NativeArray<byte> Voxels;
 
         // haloed dims
@@ -25,6 +28,9 @@ namespace LestingCraft
         public Mesh LeafMesh;
         public Mesh WaterMesh;
         public GameObject RenderObject;
+        public MeshRenderer OpaqueRenderer;
+        public MeshRenderer LeafRenderer;
+        public MeshRenderer WaterRenderer;
 
         public Chunk(int x, int z)
         {
@@ -41,9 +47,12 @@ namespace LestingCraft
         public byte GetBlock(int lx, int ly, int lz)
         {
             // lx/ly/lz in local (0..W-1) chunk coords; halo accesses allowed
+            if (!Voxels.IsCreated) return (byte)BlockType.Air;
             int xi = lx + 1;
             int yi = ly + 1;
             int zi = lz + 1;
+            if (xi < 0 || xi >= HaloWidth || yi < 0 || yi >= HaloHeight || zi < 0 || zi >= HaloDepth)
+                return (byte)BlockType.Air;
             return Voxels[xi + HaloWidth * (zi + HaloDepth * yi)];
         }
 
@@ -52,11 +61,23 @@ namespace LestingCraft
             int xi = lx + 1;
             int yi = ly + 1;
             int zi = lz + 1;
+            if (xi < 0 || xi >= HaloWidth || yi < 0 || yi >= HaloHeight || zi < 0 || zi >= HaloDepth)
+                return;
             Voxels[xi + HaloWidth * (zi + HaloDepth * yi)] = block;
         }
 
-        public void MarkGenerated() => Generated = true;
-        public void MarkMeshed() => Meshed = true;
+        public void MarkGenerated()
+        {
+            Generated = true;
+            GenerateQueued = false;
+        }
+
+        public void MarkMeshed()
+        {
+            Meshed = true;
+            MeshQueued = false;
+        }
+
         public void MarkUnmeshed() => Meshed = false;
 
         public void Dispose()
@@ -64,15 +85,27 @@ namespace LestingCraft
             if (Voxels.IsCreated) Voxels.Dispose();
             Voxels = default;
             DestroyMeshes();
+            DestroyRenderObject();
         }
 
+        // Meshes can be rebuilt without destroying the render hierarchy. This
+        // is important when a player places the first leaf or liquid block in
+        // a chunk that previously had no mesh for that category.
         public void DestroyMeshes()
         {
-            if (OpaqueMesh != null) { UnityEngine.Object.Destroy(OpaqueMesh); OpaqueMesh = null; }
-            if (LeafMesh != null) { UnityEngine.Object.Destroy(LeafMesh); LeafMesh = null; }
-            if (WaterMesh != null) { UnityEngine.Object.Destroy(WaterMesh); WaterMesh = null; }
-            if (RenderObject != null) UnityEngine.Object.Destroy(RenderObject);
+            if (OpaqueMesh != null) { Object.Destroy(OpaqueMesh); OpaqueMesh = null; }
+            if (LeafMesh != null) { Object.Destroy(LeafMesh); LeafMesh = null; }
+            if (WaterMesh != null) { Object.Destroy(WaterMesh); WaterMesh = null; }
+            Meshed = false;
+        }
+
+        public void DestroyRenderObject()
+        {
+            if (RenderObject != null) Object.Destroy(RenderObject);
             RenderObject = null;
+            OpaqueRenderer = null;
+            LeafRenderer = null;
+            WaterRenderer = null;
             Meshed = false;
         }
     }
