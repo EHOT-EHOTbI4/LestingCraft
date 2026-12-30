@@ -270,6 +270,11 @@ namespace LestingCraft
                 var cam2 = (gm != null && gm.Player != null) ? gm.Player.ActiveCamera : null;
                 diag += "camPos=" + (cam2 != null ? cam2.transform.position.ToString() : "null") + "; ";
                 diag += "camFwd=" + (cam2 != null ? cam2.transform.forward.ToString() : "null") + "; ";
+                if (cam2 != null && chunks != null)
+                {
+                    Vector3 cp = cam2.transform.position;
+                    diag += "camBlock=" + chunks.GetBlock(Mathf.FloorToInt(cp.x), Mathf.FloorToInt(cp.y), Mathf.FloorToInt(cp.z)) + "; ";
+                }
                 diag += "gameState=" + (gm != null ? gm.State.ToString() : "null") + "; ";
                 diag += "playerCamEnabled=" + (cam2 != null ? cam2.enabled.ToString() : "null") + "; ";
                 diag += "menuCamEnabled=" + (gm != null && gm.MenuCamera != null ? gm.MenuCamera.enabled.ToString() : "null") + "; ";
@@ -331,6 +336,26 @@ namespace LestingCraft
             {
                 File.WriteAllText(statusPath, "FAIL " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace + "\n| " + diag);
                 Debug.LogError("LestingCraft: screenshot failed -> " + e.Message);
+            }
+
+            // Separate high-view diagnostic: keep the world frozen, but move
+            // the camera above the local canopy to test foreground foliage
+            // occlusion. This is a separate view, not an A/B against the shot.
+            var diagnosticCamera = gm != null && gm.Player != null ? gm.Player.ActiveCamera : null;
+            if (diagnosticCamera != null)
+            {
+                Vector3 savedPosition = diagnosticCamera.transform.position;
+                Quaternion savedRotation = diagnosticCamera.transform.rotation;
+                diagnosticCamera.transform.position = new Vector3(sx, 220f, sz + 26f);
+                diagnosticCamera.transform.LookAt(new Vector3(sx, 52f, sz - 16f));
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                try { CaptureDiagnosticFrame("diagnostic_high.png"); }
+                catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high view: " + e + "\n"); }
+                diagnosticCamera.transform.position = savedPosition;
+                diagnosticCamera.transform.rotation = savedRotation;
+                yield return new WaitForEndOfFrame();
             }
 
             // Give Unity a frame before quitting.
