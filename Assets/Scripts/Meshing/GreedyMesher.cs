@@ -89,6 +89,16 @@ namespace LestingCraft
                                 if (FaceVisible(a, b) && a != 0) mc = a;
                                 else if (FaceVisible(b, a) && b != 0) mc = -(int)b;
                             }
+                            // Halo voxels are neighbour data, not owners of
+                            // geometry in this chunk. Without this filter both
+                            // adjacent chunks emit the same boundary face and
+                            // z-fight. Positive faces belong to a at xd;
+                            // negative faces belong to b at xd + 1.
+                            if (mc != 0)
+                            {
+                                int owner = mc > 0 ? xd : xd + 1;
+                                if (owner < 0 || owner >= dims[d]) mc = 0;
+                            }
                             mask[n++] = mc;
                         }
 
