@@ -24,7 +24,7 @@ namespace LestingCraft
         [ReadOnly] public NativeArray<byte> blockFlags; // bit0 opaque, bit1 liquid, bit2 leaf
         public int chunkX;
         public int chunkZ;
-        public bool enableGreedyMerge;
+        public bool enableGreedyMerge = true;
 
         public MeshBuffers opaque;
         public MeshBuffers leaf;
