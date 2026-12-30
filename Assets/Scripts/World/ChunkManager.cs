@@ -435,11 +435,18 @@ namespace LestingCraft
                 else if (dot < -0.000001f) dotNegative++;
             }
 
+            int[] sliceCounts = new int[BlockDatabase.Count];
+            for (int i = 0; i < vcount; i++)
+            {
+                int slice = (int)mb.uvs2[i].x;
+                if (slice >= 0 && slice < sliceCounts.Length) sliceCounts[slice]++;
+            }
             System.IO.File.AppendAllText("mesh_validation.txt",
                 $"{c.X},{c.Z},{category},v={vcount},i={mb.indices.Length}," +
                 $"lens={mb.positions.Length}/{mb.normals.Length}/{mb.uvs.Length}/{mb.uvs2.Length}/{mb.indices.Length}," +
                 $"zeroN={zeroNormals},badQuadN={badQuadNormals},badQuadSlice={badQuadSlices}," +
-                $"degenerate={degenerate},badIndex={badIndices},crossQuad={crossQuad},dot+/-={dotPositive}/{dotNegative}\n");
+                $"degenerate={degenerate},badIndex={badIndices},crossQuad={crossQuad},dot+/-={dotPositive}/{dotNegative}," +
+                $"slices={string.Join(",", sliceCounts)}\n");
         }
 
         void EnsureRenderObject(Chunk c)
