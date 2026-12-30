@@ -386,7 +386,6 @@ namespace LestingCraft
             tm.color = color;
             tm.alignment = align == TextAlignment.Left ? TextAlignmentOptions.Left
                 : align == TextAlignment.Right ? TextAlignmentOptions.Right
-                : align == TextAlignment.Justify ? TextAlignmentOptions.Justified
                 : TextAlignmentOptions.Center;
             tm.raycastTarget = false;
             tm.enableAutoSizing = false;

@@ -149,8 +149,8 @@ namespace LestingCraft
             uiMgr.Player = player;
             interact.Player = player;
             interact.World = chunkMgr;
-            cam.volumeLayerMask = ~0;
-            menuCam.volumeLayerMask = ~0;
+            cam.GetUniversalAdditionalCameraData().volumeLayerMask = ~0;
+            menuCam.GetUniversalAdditionalCameraData().volumeLayerMask = ~0;
 
             // Activate UI only after CanvasRoot, Chunks and Player are wired.
             uiRoot.SetActive(true);
