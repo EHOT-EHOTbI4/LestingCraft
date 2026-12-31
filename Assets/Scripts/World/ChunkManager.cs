@@ -45,7 +45,7 @@ namespace LestingCraft
         // Expensive per-triangle disk diagnostics are opt-in. They were useful
         // for the earlier rendering investigation but should not run in every
         // normal chunk build or CI screenshot.
-        static readonly bool EnableMeshDiagnostics = false;
+        static readonly bool EnableMeshDiagnostics = true;
 
         void Awake()
         {
@@ -455,6 +455,19 @@ namespace LestingCraft
                     mb.uvs2[i].x != mb.uvs2[i + 3].x || mb.uvs2[i].y != mb.uvs2[i + 3].y) badQuadSlices++;
             }
 
+            int badQuadIndices = 0;
+            int quadCount = vcount / 4;
+            for (int q = 0; q < quadCount; q++)
+            {
+                int firstIndex = q * 6;
+                if (firstIndex + 5 >= mb.indices.Length) { badQuadIndices++; continue; }
+                for (int k = 0; k < 6; k++)
+                {
+                    int index = mb.indices[firstIndex + k];
+                    if (index < q * 4 || index >= q * 4 + 4) badQuadIndices++;
+                }
+            }
+
             int degenerate = 0, badIndices = 0, crossQuad = 0, dotPositive = 0, dotNegative = 0;
             for (int i = 0; i + 2 < mb.indices.Length; i += 3)
             {
@@ -489,7 +502,7 @@ namespace LestingCraft
                 $"{c.X},{c.Z},{category},v={vcount},i={mb.indices.Length}," +
                 $"lens={mb.positions.Length}/{mb.normals.Length}/{mb.uvs.Length}/{mb.uvs2.Length}/{mb.indices.Length}," +
                 $"zeroN={zeroNormals},badQuadN={badQuadNormals},badQuadSlice={badQuadSlices}," +
-                $"degenerate={degenerate},badIndex={badIndices},crossQuad={crossQuad},dot+/-={dotPositive}/{dotNegative}," +
+                $"degenerate={degenerate},badIndex={badIndices},crossQuad={crossQuad},badQuadIndices={badQuadIndices},dot+/-={dotPositive}/{dotNegative}," +
                 $"slices={string.Join(",", sliceCounts)}\n");
 
             // Temporary geometry diagnostic: counts alone do not establish that
