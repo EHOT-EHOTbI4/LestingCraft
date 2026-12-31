@@ -538,7 +538,7 @@ namespace LestingCraft
             int opaqueId = chunks.OpaqueMaterial != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(chunks.OpaqueMaterial) : 0;
             int waterId = chunks.WaterMaterial != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(chunks.WaterMaterial) : 0;
             string cameraPosition = cam != null ? cam.transform.position.ToString() : "missing";
-            string line = FormattableString.Invariant(
+            string line = System.FormattableString.Invariant(
                 $"CAPTURE|{path}|mode={mode}|min={minSlice}|max={maxSlice}|wind={wind}|leafId={leafId}|opaqueId={opaqueId}|waterId={waterId}|leafRenderers={leafRenderers}|leafEnabled={leafEnabled}|leafVertices={leafVertices}|cam={cameraPosition}|timeScale={Time.timeScale}") + "\n";
             File.AppendAllText("render_audit.txt", line);
         }
