@@ -253,8 +253,11 @@ namespace LestingCraft
 
             // A slightly larger CI-only streaming radius gives the overview a
             // meaningful landscape while normal gameplay keeps ViewDistance=6.
-            chunks.ViewDistance = 7;
             gm.StartGame(gm.DefaultSeed);
+            // The menu may already have streamed a background world around the
+            // origin. Clear it before moving the CI camera to the scenic coast.
+            chunks.ResetWorld();
+            chunks.ViewDistance = 7;
             Vector3 spawn = chunks.FindSpawnPosition(ViewX, ViewZ);
             float viewX = spawn.x;
             float viewZ = spawn.z;

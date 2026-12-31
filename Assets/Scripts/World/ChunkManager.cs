@@ -45,7 +45,7 @@ namespace LestingCraft
         // Expensive per-triangle disk diagnostics are opt-in. They were useful
         // for the earlier rendering investigation but should not run in every
         // normal chunk build or CI screenshot.
-        const bool EnableMeshDiagnostics = false;
+        static readonly bool EnableMeshDiagnostics = false;
 
         void Awake()
         {
@@ -347,7 +347,7 @@ namespace LestingCraft
             for (int x = -1; x <= Constants.ChunkWidth; x++)
             {
                 int index = (x + 1) + c.HaloWidth * (z + 1);
-                float3 tint = float3(1f);
+                float3 tint = new float3(1f, 1f, 1f);
                 if (c.BiomeIds.IsCreated)
                 {
                     byte biome = c.BiomeIds[index];

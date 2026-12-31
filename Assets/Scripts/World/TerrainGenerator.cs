@@ -273,7 +273,6 @@ namespace LestingCraft
         public void Execute(int index)
         {
             int W = Constants.ChunkWidth;
-            int H = Constants.ChunkHeight;
             int D = Constants.ChunkDepth;
             int W2 = W + 2;
             int D2 = D + 2;

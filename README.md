@@ -7,9 +7,10 @@ A photorealistic voxel sandbox (Minecraft-like) built from scratch on **Unity 6.
 - **Chunked voxel world** — 16 × 256 × 16 chunks with a 1-block halo for seamless neighbouring.
 - **Greedy Meshing** via **Unity Job System / Burst** (`NativeArray`) — three mesh categories (opaque / leaf / liquid) with proper face culling.
 - **Procedural PBR textures** — `Texture2DArray` (Albedo / Normal / Roughness / AO) generated per block at runtime; no binary texture assets in the repo.
-- **Deterministic world generation** from value/fBm noise by **Seed**, driven by Temperature / Humidity / Continentality / Erosion parameters.
-- **20 unique biomes** with smooth Voronoi-style blending: Snowy Taiga, Ice Peaks, Frozen Tundra, Alpine Meadow, Grand Canyon, Temperate Coniferous, Birch Grove, Autumn Forest, Jungle, Bamboo Forest, Hot Desert, Oasis, Savanna, Foggy Swamp, Volcanic Wastes, Mushroom Island, Rocky Coast, Tropical Beach, Deep Ocean, Sequoia Forest.
-- **Rendering** — URP **Deferred** shading, **SSGI**, soft **4-cascade shadows**, depth/opaque textures, volumetric-friendly exponential fog, **Bloom + ACES Filmic tonemapping + Color Grading + Vignette + Chromatic Aberration** post-processing.
+- **Deterministic geographical generation** from value/fBm and ridged noise by **Seed**, with continental oceans, regional coastlines, mountain ridges, valleys, lakes and erosion channels.
+- **22 unique biomes** with large-scale climate territories, including open **Plains** and explicit **Mountain** highlands.
+- **Natural ground cover** — grass tufts, ferns, reeds, flowers and rocks, plus grove clearings and biome-dependent tree density.
+- **Rendering** — URP **Forward** shading, soft **4-cascade shadows**, continuous greedy UVs, trilinear/anisotropic texture filtering, exponential fog, restrained **Bloom + ACES Filmic tonemapping + Color Grading + Vignette + Chromatic Aberration** post-processing.
 - **First-person controller** with `F` toggle between **Walk** (collision, jump, sprint, camera bob) and **Free-Fly** (mouse-wheel speed).
 - **Block interaction** — left click break, right click place, hotbar keys 1–9.
 - **Glassmorphism UI** (Canvas + TextMeshPro) — Main Menu with golden-hour fly-through, Pause Menu (Esc, background blur), in-game HUD (9-slot hotbar, health/stamina bars, F3 debug overlay).
@@ -21,9 +22,9 @@ A photorealistic voxel sandbox (Minecraft-like) built from scratch on **Unity 6.
 Assets/
   Scripts/
     Core/        Constants (chunk/world constants)
-    Voxel/       BlockType + BlockDatabase (37 blocks, metadata)
+    Voxel/       BlockType + BlockDatabase (43 blocks, metadata)
     Noise/       MathUtil (deterministic value noise + fBm, Burst-friendly)
-    Biomes/      BiomeDef (20 biomes with climate coords + tree archetypes)
+    Biomes/      BiomeDef (22 biomes with climate coords + tree archetypes)
     World/       TerrainGenerator (Burst job) + Chunk + ChunkManager (streaming)
     Meshing/     GreedyMesher (Burst job)
     Rendering/   BlockTextureFactory (Texture2DArray PBR) + MaterialFactory
@@ -64,11 +65,11 @@ You can also re-run the bootstrap from the menu: **LestingCraft → Bootstrap Pr
 
 ## CI/CD
 
-The build workflow (`.github/workflows/build.yml`) builds **StandaloneWindows64** on every push to `main` using `game-ci/unity-builder@v4`. It caches `Library` to speed up subsequent builds and uploads the build artifact.
+The build workflow (`.github/workflows/build.yml`) first runs `tools/validate_source.py`, then builds **StandaloneWindows64** on every push to `main` using `game-ci/unity-builder@v4`. It caches `Library` to speed up subsequent builds and uploads the build artifact.
 
-On every build the CI also **launches the built exe** in screenshot mode (`--lc-screenshot`) and captures a **real in-game screenshot** — not an AI-generated image, but a frame read directly from the running game via `Texture2D.ReadPixels`. The screenshot is uploaded as the `LestingCraft-Screenshot` artifact.
+On every build the CI also **launches the built exe** in screenshot mode (`--lc-screenshot`) and captures **real in-game frames** — not AI-generated images, but frames read directly from the running game via `Texture2D.ReadPixels`. The `LestingCraft-Screenshot` artifact contains `screenshot.png` (gameplay), `screenshot_overview.png` (world overview) and `screenshot_water.png` (water close-up).
 
-The screenshot runner (`ScreenshotRunner` in `RuntimeBootstrap.cs`) waits for the world to load (polls chunk meshing with a timeout), then positions the camera, waits for a few frames, and encodes the framebuffer to PNG. Diagnostics are written to `screenshot_status.txt` (chunk count, update frames, surface block, etc.) and `chunkmanager_error.txt` (if `ChunkManager.Awake` threw) — both are dumped to the CI log so failures are visible.
+The screenshot runner (`ScreenshotRunner` in `RuntimeBootstrap.cs`) waits for the world to load (polls chunk meshing with a timeout), then positions the camera, waits for a few frames, and encodes the framebuffer to PNG. Diagnostics are written to `screenshot_status.txt` (chunk count, update frames, surface and water samples, etc.) and `chunkmanager_error.txt` (if `ChunkManager.Awake` threw) — both are dumped to the CI log so failures are visible. See `docs/WORLD_GENERATION.md` for the generation and validation details.
 
 ### Required GitHub secrets
 

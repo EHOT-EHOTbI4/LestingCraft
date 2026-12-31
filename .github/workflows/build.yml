@@ -21,6 +21,10 @@ jobs:
           lfs: true
           fetch-depth: 0
 
+      - name: Validate source invariants
+        shell: pwsh
+        run: python tools/validate_source.py
+
       - name: Cache Library
         uses: actions/cache@v4
         with:
