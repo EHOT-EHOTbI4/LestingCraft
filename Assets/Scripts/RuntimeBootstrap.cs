@@ -390,16 +390,6 @@ namespace LestingCraft
                 yield return new WaitForEndOfFrame();
                 CaptureFrame("diagnostic_tree_constant.png");
 
-                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 27f);
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                CaptureFrame("diagnostic_leaf_alpha_oriented.png");
-
-                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 28f);
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                CaptureFrame("diagnostic_leaf_normals.png");
-
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0f);
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
