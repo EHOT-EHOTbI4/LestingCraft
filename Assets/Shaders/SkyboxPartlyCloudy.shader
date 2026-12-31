@@ -8,10 +8,12 @@ Shader "LestingCraft/Skybox/PartlyCloudy"
     SubShader
     {
         Tags { "Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox" "RenderPipeline"="UniversalPipeline" }
-        Cull Off
-        ZWrite Off
-        ZTest Always
-        HLSLPROGRAM
+        Pass
+        {
+            Cull Off
+            ZWrite Off
+            ZTest Always
+            HLSLPROGRAM
         #pragma vertex vert
         #pragma fragment frag
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -47,13 +49,19 @@ Shader "LestingCraft/Skybox/PartlyCloudy"
             // replaced by the horizon tint so the HDRI's ground does not show
             // through a hole in the voxel world.
             float u = atan2(direction.z, direction.x) * 0.159154943 + 0.5;
-            float v = acos(clamp(direction.y, -1.0, 1.0)) * 0.318309886;
+            // Unity texture V is bottom-origin; negate Y so the image's sky
+            // remains at the top of the panorama.
+            float v = acos(clamp(-direction.y, -1.0, 1.0)) * 0.318309886;
+            // Barely perceptible drift keeps the panorama alive without
+            // moving the horizon or affecting the world simulation.
+            u = frac(u + _Time.y * 0.0007);
             float3 panorama = SAMPLE_TEXTURE2D(_SkyTexture, sampler_SkyTexture, float2(u, v)).rgb;
             float aboveHorizon = smoothstep(-0.10, 0.16, direction.y);
             float3 color = lerp(_HorizonColor.rgb, panorama, aboveHorizon);
             return half4(color, 1.0);
         }
         ENDHLSL
+        }
     }
     Fallback Off
 }

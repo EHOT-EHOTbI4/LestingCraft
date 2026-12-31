@@ -19,6 +19,10 @@ namespace LestingCraft
 
         public NativeArray<byte> Voxels;
 
+        // Visual-only biome tint samples in haloed column space. These are
+        // mesh colors, not voxel data, and never affect collision or streaming.
+        public Color[] BiomeColors;
+
         // haloed dims
         public int HaloWidth => Constants.ChunkWidth + 2;
         public int HaloDepth => Constants.ChunkDepth + 2;

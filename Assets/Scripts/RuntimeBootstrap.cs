@@ -242,8 +242,8 @@ namespace LestingCraft
             var chunks = gm != null ? gm.Chunks : null;
 
             // The normal game spawn is unchanged. For the visual artifact only,
-            // stream around a real shoreline so water, sky and open terrain are
-            // all visible in the captured frame.
+            // stream around a candidate shoreline so water, sky and open terrain
+            // can be checked in the captured frame.
             const float ciViewX = 400f;
             const float ciViewZ = 32f;
 
@@ -289,7 +289,7 @@ namespace LestingCraft
                 }
             }
 
-            // Frame the actual shoreline, not a camera heuristic at the forest
+            // Frame the candidate shoreline, not a camera heuristic at the forest
             // spawn. Pause first so PlayerController cannot overwrite the view.
             float sx = Constants.ChunkWidth * 2f;
             float sz = Constants.ChunkDepth * 2f;
@@ -342,7 +342,16 @@ namespace LestingCraft
                 diag += "camFwd=" + (cam2 != null ? cam2.transform.forward.ToString() : "null") + "; ";
                 diag += "ciView=shoreline(" + ciViewX + "," + ciViewZ + "); ";
                 if (chunks != null)
+                {
                     diag += "shoreWater=" + chunks.GetBlock((int)ciViewX + 16, Constants.SeaLevel, (int)ciViewZ) + "; ";
+                    int shoreSamples = 0;
+                    for (int dx = 0; dx <= 32; dx++)
+                        for (int dz = -8; dz <= 8; dz++)
+                            if (chunks.GetBlock((int)ciViewX + dx, Constants.SeaLevel, (int)ciViewZ + dz) == (byte)BlockType.Water)
+                                shoreSamples++;
+                    diag += "shoreWaterCount=" + shoreSamples + "; ";
+                    diag += "cameraSurface=" + chunks.GetSurfaceHeight((int)ciViewX, (int)ciViewZ) + "; ";
+                }
                 if (cam2 != null && chunks != null)
                 {
                     Vector3 cp = cam2.transform.position;

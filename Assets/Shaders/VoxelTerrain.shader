@@ -40,6 +40,7 @@ Shader "LestingCraft/VoxelTerrain"
                 float3 normalOS   : NORMAL;
                 float2 uv         : TEXCOORD0;
                 float2 uv2        : TEXCOORD1;
+                float3 color      : COLOR;
             };
 
             struct Varyings
@@ -50,6 +51,7 @@ Shader "LestingCraft/VoxelTerrain"
                 float2 uv          : TEXCOORD2;
                 float  slice       : TEXCOORD3;
                 float  fogFactor   : TEXCOORD4;
+                float3 biomeColor  : TEXCOORD5;
             };
 
             Varyings vert(Attributes IN)
@@ -62,6 +64,7 @@ Shader "LestingCraft/VoxelTerrain"
                 OUT.uv = IN.uv;
                 OUT.slice = IN.uv2.x;
                 OUT.fogFactor = ComputeFogFactor(OUT.positionHCS.z);
+                OUT.biomeColor = IN.color;
                 return OUT;
             }
 
@@ -80,20 +83,34 @@ Shader "LestingCraft/VoxelTerrain"
 
             half4 frag(Varyings IN) : SV_Target
             {
-                uint slice = (uint)(IN.slice + 0.5);
+                uint sourceSlice = (uint)(IN.slice + 0.5);
                 // Grass has a living top and a soil profile on its sides and
-                // underside. Keep the block ID for gameplay, but use the dirt
-                // material slice for non-horizontal faces.
+                // underside. Keep the block ID for gameplay, but sample the
+                // soil texture for non-horizontal faces. The small living edge
+                // uses world height, so it remains consistent on greedy faces
+                // that span more than one voxel.
                 float3 faceNormal = normalize(IN.normalWS);
-                if (faceNormal.y < 0.5f && (slice == 1 || slice == 24 || slice == 30))
-                    slice = 2;
+                bool soilSide = faceNormal.y < 0.5f &&
+                    (sourceSlice == 1 || sourceSlice == 24 || sourceSlice == 30);
+                uint slice = soilSide ? (uint)2 : sourceSlice;
                 float2 uvr = frac(IN.uv);
                 float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
                 float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
                 float3 albedo = alb.rgb;
                 float roughness = alb.a;
                 float ao = nrm.a;
-                float3 N = PerturbNormal(normalize(IN.normalWS), nrm.xyz);
+                float3 normalSample = nrm.xyz;
+                if (soilSide)
+                {
+                    float4 livingAlb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, sourceSlice);
+                    float4 livingNrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, sourceSlice);
+                    float livingEdge = smoothstep(0.58f, 0.95f, frac(IN.positionWS.y));
+                    albedo = lerp(albedo, livingAlb.rgb, livingEdge);
+                    roughness = lerp(roughness, livingAlb.a, livingEdge);
+                    ao = lerp(ao, livingNrm.a, livingEdge);
+                    normalSample = lerp(normalSample, livingNrm.xyz, livingEdge);
+                }
+                float3 N = PerturbNormal(normalize(IN.normalWS), normalSample);
 
                 if (_DiagnosticMode > 0.5)
                 {
@@ -106,6 +123,14 @@ Shader "LestingCraft/VoxelTerrain"
                 if (_DiagnosticMode > 6.5 && _DiagnosticMode < 7.5) return half4(1.0, 0.0, 1.0, 1.0);
                 if (_DiagnosticMode > 9.5 && _DiagnosticMode < 10.5) return half4(ao, ao, ao, 1.0);
                 if (_DiagnosticMode > 10.5 && _DiagnosticMode < 11.5) return half4(-N * 0.5 + 0.5, 1.0);
+
+                // Biome colors are subtle vertex tints, interpolated across
+                // existing faces. A white fallback keeps older/fallback meshes
+                // readable if a color channel was not uploaded.
+                float3 biomeTint = IN.biomeColor;
+                if (biomeTint.r + biomeTint.g + biomeTint.b < 0.001f)
+                    biomeTint = float3(1.0f, 1.0f, 1.0f);
+                albedo *= biomeTint;
 
                 // Cascaded shadow coordinates must be evaluated per pixel.
                 // Interpolating them from large greedy-mesh vertices selects

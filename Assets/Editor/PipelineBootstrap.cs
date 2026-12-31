@@ -104,6 +104,7 @@ namespace LestingCraft.Editor
                 importer.sRGBTexture = sRGB;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
                 importer.mipmapEnabled = true;
+                importer.wrapMode = TextureWrapMode.Repeat;
                 importer.SaveAndReimport();
             }
         }

@@ -187,17 +187,20 @@ namespace LestingCraft
         }
 
         // A deterministic sparse-leaf mask opens the crown without introducing
-        // managed state or changing any block's collision category. Preserve a
-        // trunk where a crown would otherwise overwrite it.
+        // managed state or changing any block's collision category. Only empty
+        // voxels are eligible, so trunks and solid terrain are preserved.
         static void SetLeaf(NativeArray<byte> v, int W2, int D2, int H2,
-            int x, int y, int z, byte leaf, byte wood, uint rng, float keepProbability,
+            int x, int y, int z, byte leaf, uint rng, float keepProbability,
             int worldOriginX, int worldOriginZ)
         {
-            if (GetH(v, W2, D2, H2, x, y, z) == wood) return;
+            // Foliage may fill empty space, but never replace terrain, a trunk,
+            // or another tree's leaves. This preserves solid world collision.
+            if (GetH(v, W2, D2, H2, x, y, z) != (byte)BlockType.Air) return;
             // Hash world coordinates, not chunk-local coordinates. A tree that
             // crosses a chunk boundary must receive the same sparse mask in
             // every chunk that generates its halo.
-            uint h = MathUtil.Hash3(worldOriginX + x, y, worldOriginZ + z, rng ^ 0x9e3779b9);
+            uint h = MathUtil.Hash3(worldOriginX + x, y, worldOriginZ + z,
+                unchecked((int)(rng ^ 0x9e3779b9u)));
             float noise = (float)(h >> 1) / 2147483647f;
             if (noise > keepProbability) return;
             SetH(v, W2, D2, H2, x, y, z, leaf);
@@ -243,7 +246,7 @@ namespace LestingCraft
                             bool stalk = dx == 0 || dz == 0;
                             float keep = stalk ? 0.72f : 0.28f;
                             SetLeaf(v, W2, D2, H2, ax + dx, topAy - dy, az + dz,
-                                leaf, wood, rng, keep, worldOriginX, worldOriginZ);
+                                leaf, rng, keep, worldOriginX, worldOriginZ);
                         }
                 return;
             }
@@ -258,7 +261,7 @@ namespace LestingCraft
                         bool frond = dx == 0 || dz == 0 || abs(dx) == abs(dz);
                         float keep = frond ? 0.82f : 0.30f;
                         SetLeaf(v, W2, D2, H2, ax + dx, topAy, az + dz,
-                            leaf, wood, rng, keep, worldOriginX, worldOriginZ);
+                            leaf, rng, keep, worldOriginX, worldOriginZ);
                     }
                 return;
             }
@@ -284,7 +287,7 @@ namespace LestingCraft
                             if (t == TreeType.Sequoia) keep += 0.10f;
                             keep *= 1.0f - 0.16f * distance / (r * r + 1);
                             SetLeaf(v, W2, D2, H2, ax + dx, ly, az + dz,
-                                leaf, wood, rng, keep, worldOriginX, worldOriginZ);
+                                leaf, rng, keep, worldOriginX, worldOriginZ);
                         }
                 }
                 return;
@@ -303,7 +306,7 @@ namespace LestingCraft
                         float keep = outerCluster ? 0.52f : 0.14f;
                         if (t == TreeType.Jungle) keep += 0.08f;
                         SetLeaf(v, W2, D2, H2, ax + dx, topAy + dy, az + dz,
-                            leaf, wood, rng, keep, worldOriginX, worldOriginZ);
+                            leaf, rng, keep, worldOriginX, worldOriginZ);
                     }
         }
     }

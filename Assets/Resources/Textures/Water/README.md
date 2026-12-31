@@ -15,8 +15,9 @@ Source package: `com.unity.shadergraph` version **17.7.0**, sample
 `Samples~/ProductionReady`.
 
 License: Unity Companion License for Unity-dependent projects.
-See https://unity.com/legal/licenses/Unity_Companion_License and the package's
-`LICENSE.md`. The sample's documentation is at
+The copyright notice and full license text are included in `LICENSE.md`.
+Canonical license: https://unity.com/legal/licenses/unity-companion-license
+The sample's documentation is at
 https://docs.unity3d.com/Packages/com.unity.shadergraph@17.7/manual/Shader-Graph-Sample-Production-Ready-Water.html
 
 Only these textures are included; the sample's scenes, models, and unrelated
