@@ -359,6 +359,49 @@ namespace LestingCraft
                 yield return new WaitForEndOfFrame();
             }
 
+            // Isolate the remaining leaf-path failure modes in one capture run.
+            // Mode 7 is a constant color, while moving the cutout range away
+            // from the detail slices shows every leaf quad without alpha clip.
+            if (chunks.LeafMaterial != null)
+            {
+                chunks.LeafMaterial.SetFloat("_WindStrength", 0f);
+                chunks.LeafMaterial.SetFloat("_CutoutMinSlice", 1000f);
+                chunks.LeafMaterial.SetFloat("_CutoutMaxSlice", 1001f);
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 7f);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                CaptureFrame("diagnostic_leaf_constant_noclip.png");
+
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 1f);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                CaptureFrame("diagnostic_leaf_albedo_noclip.png");
+
+                chunks.LeafMaterial.SetFloat("_CutoutMinSlice", 38f);
+                chunks.LeafMaterial.SetFloat("_CutoutMaxSlice", 41f);
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0f);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                CaptureFrame("diagnostic_leaf_nowind.png");
+
+                var leafShadowStates = new ShadowCastingMode[leafRenderers.Length];
+                for (int i = 0; i < leafRenderers.Length; i++)
+                {
+                    if (leafRenderers[i].name != "Leaves") continue;
+                    leafShadowStates[i] = leafRenderers[i].shadowCastingMode;
+                    leafRenderers[i].shadowCastingMode = ShadowCastingMode.Off;
+                }
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                CaptureFrame("diagnostic_leaf_nocasters.png");
+                for (int i = 0; i < leafRenderers.Length; i++)
+                    if (leafRenderers[i].name == "Leaves") leafRenderers[i].shadowCastingMode = leafShadowStates[i];
+                chunks.LeafMaterial.SetFloat("_WindStrength", 0.35f);
+                yield return new WaitForEndOfFrame();
+            }
+
             // 2. High overview: used to judge continents, biomes and clearings.
             cam.transform.position = new Vector3(viewX, Mathf.Max(190f, eyeY + 130f), viewZ + 72f);
             cam.transform.LookAt(new Vector3(viewX, Constants.SeaLevel, viewZ - 32f));
