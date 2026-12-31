@@ -320,7 +320,7 @@ namespace LestingCraft
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
-            bool mainCapture = CaptureFrame("screenshot.png");
+            bool mainCapture = CaptureFrame("screenshot.png", chunks, cam);
 
             // Temporary visual isolation captures. These are diagnostic evidence,
             // not replacements for the three acceptance screenshots.
@@ -329,7 +329,7 @@ namespace LestingCraft
             if (sun != null) sun.shadows = LightShadows.None;
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
-            CaptureFrame("screenshot_noshadow.png");
+            CaptureFrame("screenshot_noshadow.png", chunks, cam);
             if (sun != null) sun.shadows = oldSunShadows;
 
             var leafRenderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude);
@@ -341,7 +341,7 @@ namespace LestingCraft
             }
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
-            CaptureFrame("screenshot_noleaves.png");
+            CaptureFrame("screenshot_noleaves.png", chunks, cam);
             for (int i = 0; i < leafRenderers.Length; i++) leafRenderers[i].enabled = leafStates[i];
             yield return new WaitForEndOfFrame();
 
@@ -350,11 +350,11 @@ namespace LestingCraft
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", 24f);
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
-                CaptureFrame("screenshot_treeleaves.png");
+                CaptureFrame("screenshot_treeleaves.png", chunks, cam);
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", 25f);
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
-                CaptureFrame("screenshot_grounddetails.png");
+                CaptureFrame("screenshot_grounddetails.png", chunks, cam);
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0f);
                 yield return new WaitForEndOfFrame();
             }
@@ -371,34 +371,34 @@ namespace LestingCraft
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
-                CaptureFrame("diagnostic_leaf_constant_noclip.png");
+                CaptureFrame("diagnostic_leaf_constant_noclip.png", chunks, cam);
 
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", 1f);
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
-                CaptureFrame("diagnostic_leaf_albedo_noclip.png");
+                CaptureFrame("diagnostic_leaf_albedo_noclip.png", chunks, cam);
 
                 chunks.LeafMaterial.SetFloat("_CutoutMinSlice", 38f);
                 chunks.LeafMaterial.SetFloat("_CutoutMaxSlice", 41f);
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", 7f);
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
-                CaptureFrame("diagnostic_leaf_constant_cutout.png");
+                CaptureFrame("diagnostic_leaf_constant_cutout.png", chunks, cam);
 
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", 26f);
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
-                CaptureFrame("diagnostic_tree_constant.png");
+                CaptureFrame("diagnostic_tree_constant.png", chunks, cam);
 
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", 29f);
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
-                CaptureFrame("diagnostic_tree_slice.png");
+                CaptureFrame("diagnostic_tree_slice.png", chunks, cam);
 
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0f);
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
-                CaptureFrame("diagnostic_leaf_nowind.png");
+                CaptureFrame("diagnostic_leaf_nowind.png", chunks, cam);
 
                 var leafShadowStates = new ShadowCastingMode[leafRenderers.Length];
                 for (int i = 0; i < leafRenderers.Length; i++)
@@ -410,7 +410,7 @@ namespace LestingCraft
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
-                CaptureFrame("diagnostic_leaf_nocasters.png");
+                CaptureFrame("diagnostic_leaf_nocasters.png", chunks, cam);
                 for (int i = 0; i < leafRenderers.Length; i++)
                     if (leafRenderers[i].name == "Leaves") leafRenderers[i].shadowCastingMode = leafShadowStates[i];
                 chunks.LeafMaterial.SetFloat("_WindStrength", 0.35f);
@@ -424,7 +424,7 @@ namespace LestingCraft
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
-            bool overviewCapture = CaptureFrame("screenshot_overview.png");
+            bool overviewCapture = CaptureFrame("screenshot_overview.png", chunks, cam);
 
             // 3. Water close-up: catches the old one-block level error and
             // transparent side-wall artifacts that an overview can hide.
@@ -437,7 +437,7 @@ namespace LestingCraft
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
-                waterCapture = CaptureFrame("screenshot_water.png");
+                waterCapture = CaptureFrame("screenshot_water.png", chunks, cam);
             }
 
             int waterSamples = 0;
@@ -512,8 +512,40 @@ namespace LestingCraft
             return false;
         }
 
-        static bool CaptureFrame(string path)
+        static void AppendCaptureState(string path, ChunkManager chunks, Camera cam)
         {
+            if (chunks == null || chunks.LeafMaterial == null) return;
+            var leaf = chunks.LeafMaterial;
+            var renderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude);
+            int leafRenderers = 0;
+            int leafEnabled = 0;
+            int leafVertices = 0;
+            foreach (var renderer in renderers)
+            {
+                if (renderer.name != "Leaves") continue;
+                leafRenderers++;
+                if (!renderer.enabled) continue;
+                leafEnabled++;
+                var filter = renderer.GetComponent<MeshFilter>();
+                if (filter != null && filter.sharedMesh != null)
+                    leafVertices += filter.sharedMesh.vertexCount;
+            }
+            string mode = leaf.HasProperty("_DiagnosticMode") ? leaf.GetFloat("_DiagnosticMode").ToString("0.###") : "missing";
+            string minSlice = leaf.HasProperty("_CutoutMinSlice") ? leaf.GetFloat("_CutoutMinSlice").ToString("0.###") : "missing";
+            string maxSlice = leaf.HasProperty("_CutoutMaxSlice") ? leaf.GetFloat("_CutoutMaxSlice").ToString("0.###") : "missing";
+            string wind = leaf.HasProperty("_WindStrength") ? leaf.GetFloat("_WindStrength").ToString("0.###") : "missing";
+            int leafId = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(leaf);
+            int opaqueId = chunks.OpaqueMaterial != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(chunks.OpaqueMaterial) : 0;
+            int waterId = chunks.WaterMaterial != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(chunks.WaterMaterial) : 0;
+            string cameraPosition = cam != null ? cam.transform.position.ToString() : "missing";
+            string line = FormattableString.Invariant(
+                $"CAPTURE|{path}|mode={mode}|min={minSlice}|max={maxSlice}|wind={wind}|leafId={leafId}|opaqueId={opaqueId}|waterId={waterId}|leafRenderers={leafRenderers}|leafEnabled={leafEnabled}|leafVertices={leafVertices}|cam={cameraPosition}|timeScale={Time.timeScale}") + "\n";
+            File.AppendAllText("render_audit.txt", line);
+        }
+
+        static bool CaptureFrame(string path, ChunkManager chunks = null, Camera cam = null)
+        {
+            if (chunks != null) AppendCaptureState(path, chunks, cam);
             try
             {
                 int width = Screen.width;
