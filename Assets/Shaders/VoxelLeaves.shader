@@ -117,6 +117,12 @@ Shader "LestingCraft/VoxelLeaves"
                         clip(-1);
                     return half4(1.0, 0.0, 1.0, 1.0);
                 }
+                // Direct varying visualizations for the CI driver investigation.
+                // These returns precede alpha clipping so every leaf quad is visible.
+                if (_DiagnosticMode > 26.5 && _DiagnosticMode < 27.5)
+                    return half4(IN.slice / 64.0, IN.slice / 64.0, IN.slice / 64.0, 1.0);
+                if (_DiagnosticMode > 27.5 && _DiagnosticMode < 28.5)
+                    return half4(frac(IN.uv), IN.slice / 64.0, 1.0);
                 // Existing tree canopies keep their established solid-voxel
                 // path. Only the newly added grass/fern/reed/flower slices use
                 // the procedural alpha mask, so their blades have open space.
