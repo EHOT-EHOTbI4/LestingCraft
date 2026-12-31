@@ -735,9 +735,13 @@ namespace LestingCraft
                 var mesh = filter != null ? filter.sharedMesh : null;
                 int vertexCount = mesh != null ? mesh.vertexCount : -1;
                 string materialName = renderer.sharedMaterial != null ? renderer.sharedMaterial.name : "null";
+                int materialId = renderer.sharedMaterial != null ? renderer.sharedMaterial.GetInstanceID() : 0;
+                float diagnosticMode = renderer.sharedMaterial != null && renderer.sharedMaterial.shader != null &&
+                    renderer.sharedMaterial.HasProperty("_DiagnosticMode")
+                    ? renderer.sharedMaterial.GetFloat("_DiagnosticMode") : -1f;
                 lines.Add($"{renderer.name},{renderer.gameObject.activeInHierarchy},{renderer.enabled}," +
                     $"{renderer.transform.position.x},{renderer.transform.position.y},{renderer.transform.position.z}," +
-                    $"{vertexCount},{materialName}");
+                    $"{vertexCount},{materialName},{materialId},{diagnosticMode}");
             }
             var activeChunks = new List<string>();
             foreach (var kv in _chunks)

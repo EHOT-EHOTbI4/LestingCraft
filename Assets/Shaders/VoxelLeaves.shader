@@ -117,6 +117,14 @@ Shader "LestingCraft/VoxelLeaves"
                         clip(-1);
                     return half4(1.0, 0.0, 1.0, 1.0);
                 }
+                // Tree-only slice visualization: hide ground details first,
+                // then show exactly which array slices remain visible.
+                if (_DiagnosticMode > 28.5 && _DiagnosticMode < 29.5)
+                {
+                    if (IN.slice >= _CutoutMinSlice && IN.slice <= _CutoutMaxSlice)
+                        clip(-1);
+                    return half4(IN.slice / 64.0, IN.slice / 64.0, IN.slice / 64.0, 1.0);
+                }
                 // Ground details use a side-view blade mask. Their top and
                 // bottom cube faces would turn that mask into horizontal
                 // stripes; the terrain face underneath remains visible.

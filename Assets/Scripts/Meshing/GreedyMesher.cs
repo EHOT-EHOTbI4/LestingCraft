@@ -123,18 +123,12 @@ namespace LestingCraft
                             if (c != 0)
                             {
                                 byte internalFace = maskInternal[j * du + i];
-                                // Cutout ground details need one quad per voxel:
-                                // greedy merging stretches the blade mask over
-                                // multi-block faces and creates minification bands.
-                                // Tree canopies and terrain retain greedy meshing.
-                                bool cutoutDetail = abs(c) >= 38 && abs(c) <= 41;
                                 int w = 1;
-                                if (!cutoutDetail)
-                                    while (i + w < du && mask[j * du + i + w] == c &&
-                                        maskInternal[j * du + i + w] == internalFace) w++;
+                                while (i + w < du && mask[j * du + i + w] == c &&
+                                    maskInternal[j * du + i + w] == internalFace) w++;
                                 int hh = 1;
                                 bool ok = true;
-                                while (!cutoutDetail && j + hh < dv && ok)
+                                while (j + hh < dv && ok)
                                 {
                                     for (int k = 0; k < w; k++)
                                     {
