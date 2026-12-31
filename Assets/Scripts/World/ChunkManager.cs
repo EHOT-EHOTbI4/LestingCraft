@@ -640,7 +640,7 @@ namespace LestingCraft
         // mesh-validation rows left by chunks that were unloaded earlier.
         public void WriteRenderAudit()
         {
-            var renderers = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
+            var renderers = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude);
             var lines = new List<string>();
             int enabledCount = 0;
             foreach (var renderer in renderers)

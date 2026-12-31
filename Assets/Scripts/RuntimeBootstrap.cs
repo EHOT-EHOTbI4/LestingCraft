@@ -475,7 +475,7 @@ namespace LestingCraft
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
 
-                var highRenderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
+                var highRenderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude);
                 var highStates = new bool[highRenderers.Length];
                 for (int i = 0; i < highRenderers.Length; i++) highStates[i] = highRenderers[i].enabled;
                 chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 3);
@@ -594,7 +594,7 @@ namespace LestingCraft
             }
 
             // Isolate opaque and leaf renderers without changing their meshes.
-            var renderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
+            var renderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude);
             var states = new bool[renderers.Length];
             for (int i = 0; i < renderers.Length; i++) states[i] = renderers[i].enabled;
             chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 3);

@@ -131,10 +131,13 @@ jobs:
           # Runtime diagnostics are acceptance evidence, not optional noise.
           # Do not let a green job hide a failed mesh/texture/diagnostic pass.
           foreach ($file in @("build\StandaloneWindows64\chunkmanager_error.txt", "build\StandaloneWindows64\texture_error.txt", "build\StandaloneWindows64\diagnostic_error.txt")) {
-            if (Test-Path $file -And (Get-Item $file).Length -gt 0) {
-              Write-Host "::error::Unexpected runtime error file: $file"
-              Get-Content $file
-              exit 1
+            if (Test-Path $file) {
+              $errorFile = Get-Item $file
+              if ($errorFile.Length -gt 0) {
+                Write-Host "::error::Unexpected runtime error file: $file"
+                Get-Content $file
+                exit 1
+              }
             }
           }
 
