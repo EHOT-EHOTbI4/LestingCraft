@@ -169,6 +169,8 @@ jobs:
             build/StandaloneWindows64/screenshot.png
             build/StandaloneWindows64/screenshot_overview.png
             build/StandaloneWindows64/screenshot_water.png
+            build/StandaloneWindows64/screenshot_noshadow.png
+            build/StandaloneWindows64/screenshot_noleaves.png
             build/StandaloneWindows64/screenshot_status.txt
             build/StandaloneWindows64/screenshot_stdout.txt
             build/StandaloneWindows64/screenshot_stderr.txt

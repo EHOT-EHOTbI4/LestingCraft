@@ -316,6 +316,29 @@ namespace LestingCraft
             yield return new WaitForEndOfFrame();
             bool mainCapture = CaptureFrame("screenshot.png");
 
+            // Temporary visual isolation captures. These are diagnostic evidence,
+            // not replacements for the three acceptance screenshots.
+            var sun = Object.FindAnyObjectByType<Light>();
+            LightShadows oldSunShadows = sun != null ? sun.shadows : LightShadows.None;
+            if (sun != null) sun.shadows = LightShadows.None;
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            CaptureFrame("screenshot_noshadow.png");
+            if (sun != null) sun.shadows = oldSunShadows;
+
+            var leafRenderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude);
+            var leafStates = new bool[leafRenderers.Length];
+            for (int i = 0; i < leafRenderers.Length; i++)
+            {
+                leafStates[i] = leafRenderers[i].enabled;
+                if (leafRenderers[i].name == "Leaves") leafRenderers[i].enabled = false;
+            }
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            CaptureFrame("screenshot_noleaves.png");
+            for (int i = 0; i < leafRenderers.Length; i++) leafRenderers[i].enabled = leafStates[i];
+            yield return new WaitForEndOfFrame();
+
             // 2. High overview: used to judge continents, biomes and clearings.
             cam.transform.position = new Vector3(viewX, Mathf.Max(190f, eyeY + 130f), viewZ + 72f);
             cam.transform.LookAt(new Vector3(viewX, Constants.SeaLevel, viewZ - 32f));
