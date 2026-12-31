@@ -42,6 +42,10 @@ namespace LestingCraft
 
         static long Key(int x, int z) => ((long)x << 32) | (uint)z;
         static int ColumnCount => (Constants.ChunkWidth + 2) * (Constants.ChunkDepth + 2);
+        // Expensive per-triangle disk diagnostics are opt-in. They were useful
+        // for the earlier rendering investigation but should not run in every
+        // normal chunk build or CI screenshot.
+        const bool EnableMeshDiagnostics = false;
 
         void Awake()
         {
@@ -91,8 +95,8 @@ namespace LestingCraft
             OpaqueMaterial = MaterialFactory.CreateOpaque(albedo, normal);
             LeafMaterial = MaterialFactory.CreateLeaf(albedo, normal);
             WaterMaterial = MaterialFactory.CreateWater(
-                new Color(0.25f, 0.70f, 0.80f, 1f),
-                new Color(0.02f, 0.18f, 0.35f, 1f), false, albedo, normal);
+                new Color(0.12f, 0.42f, 0.48f, 1f),
+                new Color(0.015f, 0.10f, 0.22f, 1f), false, albedo, normal);
             LavaMaterial = MaterialFactory.CreateWater(
                 new Color(1.0f, 0.40f, 0.05f, 1f),
                 new Color(0.35f, 0.05f, 0.0f, 1f), true, albedo, normal);
@@ -230,7 +234,8 @@ namespace LestingCraft
                     chunkX = c.X,
                     chunkZ = c.Z,
                     biomes = _biomes,
-                    voxels = c.Voxels
+                    voxels = c.Voxels,
+                    biomeIds = c.BiomeIds
                 };
                 var columnHandle = columns.Schedule(ColumnCount, 1, default);
 
@@ -334,30 +339,32 @@ namespace LestingCraft
             int colorCount = c.HaloWidth * c.HaloDepth;
             if (c.BiomeColors != null && c.BiomeColors.Length == colorCount) return c.BiomeColors;
 
-            // Sample the same deterministic terrain field used by generation,
-            // including the halo so adjacent chunks agree at shared vertices.
-            // This is only a subtle color tint; no voxel or collision data is
-            // read or written here.
+            // Generation stores the biome ID in the same halo layout as the
+            // voxels. Reusing it avoids a second, expensive terrain-field pass
+            // for every chunk during meshing.
             var colors = new Color[colorCount];
-            var field = new TerrainField { seed = Seed, biomes = _biomes };
             for (int z = -1; z <= Constants.ChunkDepth; z++)
-                for (int x = -1; x <= Constants.ChunkWidth; x++)
+            for (int x = -1; x <= Constants.ChunkWidth; x++)
+            {
+                int index = (x + 1) + c.HaloWidth * (z + 1);
+                float3 tint = float3(1f);
+                if (c.BiomeIds.IsCreated)
                 {
-                    ColumnInfo column = field.GetHeight(c.X * Constants.ChunkWidth + x,
-                        c.Z * Constants.ChunkDepth + z);
-                    float3 tint = _biomes[column.biome].tint;
-                    colors[(x + 1) + c.HaloWidth * (z + 1)] = new Color(
-                        Mathf.Lerp(1f, tint.x, 0.18f),
-                        Mathf.Lerp(1f, tint.y, 0.18f),
-                        Mathf.Lerp(1f, tint.z, 0.18f), 1f);
+                    byte biome = c.BiomeIds[index];
+                    if (biome < _biomes.Length) tint = _biomes[biome].tint;
                 }
+                colors[index] = new Color(
+                    Mathf.Lerp(1f, tint.x, 0.18f),
+                    Mathf.Lerp(1f, tint.y, 0.18f),
+                    Mathf.Lerp(1f, tint.z, 0.18f), 1f);
+            }
             c.BiomeColors = colors;
             return colors;
         }
 
         void BuildMesh(Chunk c, MeshBuffers mb, Material mat, ref Mesh mesh, MeshRenderer renderer)
         {
-            ValidateMeshBuffers(c, mb, mat != null ? mat.name : "null");
+            if (EnableMeshDiagnostics) ValidateMeshBuffers(c, mb, mat != null ? mat.name : "null");
             Color[] biomeColors = EnsureBiomeColors(c);
             if (mesh == null)
                 mesh = new Mesh { name = $"LC_{c.X}_{c.Z}" };
@@ -396,21 +403,24 @@ namespace LestingCraft
                 for (int i = 0; i < tris.Length; i++) tris[i] = mb.indices[i];
                 mesh.SetTriangles(tris, 0);
 
-                // Temporary CI diagnostic: verify that Unity's uploaded mesh
-                // still contains the exact source indices and normals.
-                var uploadedTris = mesh.GetTriangles(0);
-                var uploadedNormals = mesh.normals;
-                int uploadTriMismatch = uploadedTris.Length != tris.Length ? 1 : 0;
-                int uploadNormalMismatch = uploadedNormals.Length != norms.Length ? 1 : 0;
-                int uploadTriangleCount = Math.Min(uploadedTris.Length, tris.Length);
-                for (int i = 0; i < uploadTriangleCount; i++)
-                    if (uploadedTris[i] != tris[i]) uploadTriMismatch++;
-                int uploadNormalCount = Math.Min(uploadedNormals.Length, norms.Length);
-                for (int i = 0; i < uploadNormalCount; i++)
-                    if (uploadedNormals[i] != norms[i]) uploadNormalMismatch++;
-                string categoryName = mat != null ? mat.name : "null";
-                System.IO.File.AppendAllText("mesh_upload_validation.txt",
-                    $"{c.X},{c.Z},{categoryName},v={vcount},i={tris.Length},uploadV={mesh.vertexCount},uploadI={uploadedTris.Length},triMismatch={uploadTriMismatch},normalMismatch={uploadNormalMismatch}\n");
+                if (EnableMeshDiagnostics)
+                {
+                    // Optional CI diagnostic: verify that Unity's uploaded mesh
+                    // still contains the exact source indices and normals.
+                    var uploadedTris = mesh.GetTriangles(0);
+                    var uploadedNormals = mesh.normals;
+                    int uploadTriMismatch = uploadedTris.Length != tris.Length ? 1 : 0;
+                    int uploadNormalMismatch = uploadedNormals.Length != norms.Length ? 1 : 0;
+                    int uploadTriangleCount = Math.Min(uploadedTris.Length, tris.Length);
+                    for (int i = 0; i < uploadTriangleCount; i++)
+                        if (uploadedTris[i] != tris[i]) uploadTriMismatch++;
+                    int uploadNormalCount = Math.Min(uploadedNormals.Length, norms.Length);
+                    for (int i = 0; i < uploadNormalCount; i++)
+                        if (uploadedNormals[i] != norms[i]) uploadNormalMismatch++;
+                    string categoryName = mat != null ? mat.name : "null";
+                    System.IO.File.AppendAllText("mesh_upload_validation.txt",
+                        $"{c.X},{c.Z},{categoryName},v={vcount},i={tris.Length},uploadV={mesh.vertexCount},uploadI={uploadedTris.Length},triMismatch={uploadTriMismatch},normalMismatch={uploadNormalMismatch}\n");
+                }
             }
             mesh.RecalculateBounds();
 
@@ -621,16 +631,57 @@ namespace LestingCraft
             }
         }
 
-        // Returns the first free Y above the highest non-air block, or -1 when
-        // the column is not generated yet.
+        // Returns the first free Y above the highest solid block, or -1 when
+        // the column is not generated yet. Water and non-solid details are ignored.
         public int GetSurfaceHeight(int worldX, int worldZ)
         {
             for (int y = Constants.ChunkHeight - 1; y >= 0; y--)
             {
                 byte b = GetBlock(worldX, y, worldZ);
-                if (b != (byte)BlockType.Air && !BlockDatabase.Get(b).liquid) return y + 1;
+                // Solid tree trunks and rocks still count as standing surfaces.
+                if (b != (byte)BlockType.Air && BlockDatabase.Get(b).solid) return y + 1;
             }
             return -1;
+        }
+
+        // Finds a dry, reasonably flat spawn without waiting for chunks to be
+        // meshed. The preferred coordinates remain useful for custom maps; a
+        // deterministic spiral searches outward if that point is ocean or a tree.
+        public Vector3 FindSpawnPosition(float preferredX, float preferredZ)
+        {
+            if (_biomes.IsCreated)
+            {
+                var field = new TerrainField { seed = Seed, biomes = _biomes };
+                int centerX = Mathf.RoundToInt(preferredX);
+                int centerZ = Mathf.RoundToInt(preferredZ);
+                for (int radius = 0; radius <= 256; radius += 16)
+                {
+                    int samples = radius == 0 ? 1 : Mathf.Max(8, radius / 4);
+                    for (int i = 0; i < samples; i++)
+                    {
+                        float angle = samples == 1 ? 0f : i * Mathf.PI * 2f / samples;
+                        int x = centerX + (radius == 0 ? 0 : Mathf.RoundToInt(Mathf.Cos(angle) * radius));
+                        int z = centerZ + (radius == 0 ? 0 : Mathf.RoundToInt(Mathf.Sin(angle) * radius));
+                        ColumnInfo c = field.GetHeight(x, z);
+                        if (c.height < Constants.SeaLevel + 3 || c.height > Constants.SeaLevel + 38) continue;
+
+                        uint treeHash = MathUtil.Hash3(x, z, 0, Seed + 777);
+                        float treeRoll = (float)(treeHash >> 1) / 2147483647f;
+                        if (c.treeType != 0 && treeRoll < c.treeDensity) continue;
+
+                        int left = field.GetHeight(x - 2, z).height;
+                        int right = field.GetHeight(x + 2, z).height;
+                        int back = field.GetHeight(x, z - 2).height;
+                        int front = field.GetHeight(x, z + 2).height;
+                        int slope = Mathf.Max(Mathf.Abs(left - c.height), Mathf.Abs(right - c.height));
+                        slope = Mathf.Max(slope, Mathf.Abs(back - c.height));
+                        slope = Mathf.Max(slope, Mathf.Abs(front - c.height));
+                        if (slope > 12) continue;
+                        return new Vector3(x + 0.5f, c.height + 0.1f, z + 0.5f);
+                    }
+                }
+            }
+            return new Vector3(preferredX, 120f, preferredZ);
         }
 
         public int ChunkCount => _chunks.Count;

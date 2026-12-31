@@ -92,5 +92,30 @@ namespace LestingCraft
             }
             return sum / norm;
         }
+
+        // Smooth Hermite interpolation for masks. Unlike a hard threshold this
+        // keeps coastlines and biome transitions from becoming square borders.
+        public static float SmoothStep(float edge0, float edge1, float x)
+        {
+            float t = clamp((x - edge0) / (edge1 - edge0), 0f, 1f);
+            return t * t * (3f - 2f * t);
+        }
+
+        // Ridged multifractal noise in [0,1]. The sharp ridges are useful for
+        // mountain spines; plain fBm alone only makes soft rolling hills.
+        public static float Ridged2D(float x, float y, int seed, int octaves)
+        {
+            float sum = 0f, amp = 0.5f, freq = 1f, norm = 0f;
+            for (int i = 0; i < octaves; i++)
+            {
+                float n = Value2D(x * freq, y * freq, seed + i * 131);
+                float ridge = 1f - abs(n);
+                sum += amp * ridge * ridge;
+                norm += amp;
+                amp *= 0.5f;
+                freq *= 2.03f;
+            }
+            return sum / norm;
+        }
     }
 }

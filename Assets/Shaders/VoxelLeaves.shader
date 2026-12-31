@@ -5,6 +5,8 @@ Shader "LestingCraft/VoxelLeaves"
         _AlbedoArray ("Albedo Array", 2DArray) = "" {}
         _NormalArray ("Normal Array", 2DArray) = "" {}
         _WindStrength ("Wind Strength", Range(0,2)) = 0.35
+        _CutoutMinSlice ("Ground detail first slice", Float) = 38
+        _CutoutMaxSlice ("Ground detail last slice", Float) = 41
         _DiagnosticMode ("Diagnostic Mode", Float) = 0
     }
     SubShader
@@ -35,6 +37,8 @@ Shader "LestingCraft/VoxelLeaves"
             TEXTURE2D_ARRAY(_NormalArray);
             SAMPLER(sampler_NormalArray);
             float _WindStrength;
+            float _CutoutMinSlice;
+            float _CutoutMaxSlice;
             float _DiagnosticMode;
 
             struct Attributes
@@ -90,14 +94,18 @@ Shader "LestingCraft/VoxelLeaves"
             half4 frag(Varyings IN, bool isFront : SV_IsFrontFace) : SV_Target
             {
                 uint slice = (uint)(IN.slice + 0.5);
-                float2 uvr = frac(IN.uv);
+                // The array sampler repeats in world-scale greedy UVs. Do not
+                // apply frac() here: it creates derivative discontinuities and
+                // disables useful mipmapping at block boundaries.
+                float2 uvr = IN.uv;
                 float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
                 float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
                 bool internalFace = IN.faceFlag > 0.5;
-                // Leaf alpha is intentionally not used for clipping: these are
-                // solid voxel leaves, so every texel renders opaque material.
-                // The mesher emits exposed surfaces only; the legacy diagnostic
-                // flag remains available for mesh inspection.
+                // Existing tree canopies keep their established solid-voxel
+                // path. Only the newly added grass/fern/reed/flower slices use
+                // the procedural alpha mask, so their blades have open space.
+                if (IN.slice >= _CutoutMinSlice && IN.slice <= _CutoutMaxSlice)
+                    clip(alb.a - 0.5);
 
                 float3 albedo = alb.rgb;
                 float ao = nrm.a;
@@ -162,12 +170,12 @@ Shader "LestingCraft/VoxelLeaves"
                 // Dense voxel canopies otherwise shadow every internal layer
                 // to black. Retain shadow direction while keeping a readable
                 // translucent-fill floor in deep shade.
-                half leafShadow = lerp(0.45, 1.0, mainLight.shadowAttenuation);
+                half leafShadow = lerp(0.55, 1.0, mainLight.shadowAttenuation);
                 half3 diffuse = albedo * mainLight.color * leafShadow * wrappedNdotL;
                 float hemisphere = saturate(N.y * 0.5 + 0.5);
                 float3 skyFill = float3(0.75, 0.85, 1.00);
                 float3 groundFill = float3(0.50, 0.45, 0.38);
-                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 1.65;
+                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 0.95;
                 half backlit = pow(saturate(-NdotL), 1.5);
                 half3 transmitted = albedo * float3(0.35, 0.65, 0.25) *
                     backlit * leafShadow * 0.35;

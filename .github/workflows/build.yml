@@ -110,10 +110,10 @@ jobs:
           Remove-Item -Path $stdout,$stderr -Force -ErrorAction SilentlyContinue
           Write-Host "Launching $exe --lc-screenshot"
           $proc = Start-Process -FilePath $exe -ArgumentList "--lc-screenshot" -PassThru -NoNewWindow -WorkingDirectory $exeDir -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-          $exited = $proc.WaitForExit(120000)
+          $exited = $proc.WaitForExit(180000)
           $timedOut = -not $exited
           if ($timedOut) {
-            Write-Host "::warning::Game did not exit within 120s, killing process"
+            Write-Host "::warning::Game did not exit within 180s, killing process"
             Stop-Process -Id $proc.Id -Force
           } else {
             Write-Host "Game exited with code $($proc.ExitCode)"
@@ -163,6 +163,8 @@ jobs:
           name: LestingCraft-Screenshot
           path: |
             build/StandaloneWindows64/screenshot.png
+            build/StandaloneWindows64/screenshot_overview.png
+            build/StandaloneWindows64/screenshot_water.png
             build/StandaloneWindows64/screenshot_status.txt
             build/StandaloneWindows64/screenshot_stdout.txt
             build/StandaloneWindows64/screenshot_stderr.txt

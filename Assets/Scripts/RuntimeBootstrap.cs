@@ -109,14 +109,14 @@ namespace LestingCraft
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
             light.shadows = LightShadows.Soft;
-            light.shadowStrength = 0.45f;
+            light.shadowStrength = 0.50f;
             light.shadowResolution = LightShadowResolution.High;
             // Positive depth bias and a texel-scaled normal bias prevent the
             // voxel surfaces from shadowing themselves. Negative/near-zero
             // values produce severe acne on large greedy-meshed faces.
-            light.shadowBias = 0.05f;
-            light.shadowNormalBias = 0.5f;
-            light.intensity = 1.25f;
+            light.shadowBias = 0.08f;
+            light.shadowNormalBias = 0.65f;
+            light.intensity = 1.05f;
             light.color = new Color(1.0f, 0.98f, 0.95f);
             // Keep the sun behind the CI camera's left shoulder. The capture
             // looks toward +X, so the visible -X faces receive direct light.
@@ -147,9 +147,9 @@ namespace LestingCraft
             if (bloom != null)
             {
                 bloom.active = true;
-                bloom.threshold.value = 1.0f;
-                bloom.intensity.value = 0.12f;
-                bloom.scatter.value = 0.7f;
+                bloom.threshold.value = 1.15f;
+                bloom.intensity.value = 0.08f;
+                bloom.scatter.value = 0.65f;
             }
             if (tonemapping != null)
             {
@@ -159,19 +159,19 @@ namespace LestingCraft
             if (colorAdjustments != null)
             {
                 colorAdjustments.active = true;
-                colorAdjustments.postExposure.value = -0.25f;
-                colorAdjustments.saturation.value = 1.15f;
-                colorAdjustments.contrast.value = 0.4f;
+                colorAdjustments.postExposure.value = -0.35f;
+                colorAdjustments.saturation.value = 1.05f;
+                colorAdjustments.contrast.value = 4f;
             }
             if (vignette != null)
             {
                 vignette.active = true;
-                vignette.intensity.value = 0.10f;
+                vignette.intensity.value = 0.08f;
             }
             if (chromaticAberration != null)
             {
                 chromaticAberration.active = true;
-                chromaticAberration.intensity.value = 0.015f;
+                chromaticAberration.intensity.value = 0.008f;
             }
 
             // ---- assign references ----
@@ -220,12 +220,12 @@ namespace LestingCraft
             }
 
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.45f, 0.55f, 0.68f);
-            RenderSettings.ambientIntensity = 0.45f;
+            RenderSettings.ambientLight = new Color(0.36f, 0.43f, 0.56f);
+            RenderSettings.ambientIntensity = 0.32f;
             RenderSettings.fog = true;
             RenderSettings.fogColor = new Color(0.68f, 0.78f, 0.88f);
             RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogDensity = 0.0025f;
+            RenderSettings.fogDensity = 0.0018f;
         }
     }
 
@@ -233,173 +233,156 @@ namespace LestingCraft
     // Needs a MonoBehaviour to use StartCoroutine (static classes can't).
     public class ScreenshotRunner : MonoBehaviour
     {
+        // This point is deliberately selected from the deterministic height
+        // field: it has a dry foreground, nearby water and high terrain in the
+        // same view. It is a CI camera location, not a gameplay mechanic.
+        const float ViewX = 100f;
+        const float ViewZ = -102f;
+
         IEnumerator ScreenshotRoutine()
         {
-            // Wait one frame for scene content to be fully set up.
             yield return null;
-
             var gm = Object.FindAnyObjectByType<GameManager>();
             var chunks = gm != null ? gm.Chunks : null;
-
-            // The normal game spawn is unchanged. For the visual artifact only,
-            // stream around a candidate shoreline so water, sky and open terrain
-            // can be checked in the captured frame.
-            const float ciViewX = 400f;
-            const float ciViewZ = 32f;
-
-            // Auto-start the game (skip menu).
-            if (gm != null)
+            if (gm == null || chunks == null || gm.Player == null)
             {
-                gm.StartGame(gm.DefaultSeed);
-                if (gm.Player != null)
-                {
-                    gm.Player.Paused = true;
-                    gm.Player.transform.position = new Vector3(ciViewX, 68f, ciViewZ);
-                }
+                File.WriteAllText("screenshot_status.txt", "FAIL missing GameManager, ChunkManager or Player");
+                Application.Quit(1);
+                yield break;
             }
 
-            // Wait for the world around the CI shoreline to be fully meshed (meshes
-            // built + render objects created), not just generated. ChunkCount>0
-            // is too weak — generation and meshing are separate steps.
-            int centerCX = ChunkManager.WorldXToChunk(ciViewX);
-            int centerCZ = ChunkManager.WorldZToChunk(ciViewZ);
+            // A slightly larger CI-only streaming radius gives the overview a
+            // meaningful landscape while normal gameplay keeps ViewDistance=6.
+            chunks.ViewDistance = 7;
+            gm.StartGame(gm.DefaultSeed);
+            Vector3 spawn = chunks.FindSpawnPosition(ViewX, ViewZ);
+            float viewX = spawn.x;
+            float viewZ = spawn.z;
+            gm.Player.Paused = true;
+            gm.Player.transform.position = spawn;
+
+            int centerCX = ChunkManager.WorldXToChunk(viewX);
+            int centerCZ = ChunkManager.WorldZToChunk(viewZ);
             float wait = 0f;
-            const float timeout = 40f;
-            while (wait < timeout)
+            bool ready = false;
+            while (wait < 100f)
             {
                 yield return new WaitForSeconds(0.5f);
                 wait += 0.5f;
-                if (chunks == null) continue;
-                bool centerMeshed = chunks.IsLoaded(centerCX, centerCZ) &&
-                                     chunks.GetChunk(centerCX, centerCZ) != null &&
-                                     chunks.GetChunk(centerCX, centerCZ).Meshed;
-                // require the center chunk plus a ring of neighbours meshed so the
-                // overview shot has terrain in view, not just one patch.
-                bool ringMeshed = true;
-                for (int dx = -1; dx <= 1 && ringMeshed; dx++)
-                    for (int dz = -1; dz <= 1 && ringMeshed; dz++)
-                    {
-                        var c = chunks.GetChunk(centerCX + dx, centerCZ + dz);
-                        if (c == null || !c.Meshed) ringMeshed = false;
-                    }
-                if (centerMeshed && ringMeshed)
+                if (AreMeshed(chunks, centerCX, centerCZ, 3))
                 {
-                    // a little extra time for rendering to settle
-                    if (wait > 5f) break;
+                    ready = true;
+                    if (wait >= 6f) break;
                 }
             }
+            // Let the remaining nearby chunks finish while streaming is still
+            // active; the overview should not be a tiny isolated patch.
+            if (ready) yield return new WaitForSeconds(4f);
 
-            // Frame the candidate shoreline, not a camera heuristic at the forest
-            // spawn. Pause first so PlayerController cannot overwrite the view.
-            float sx = Constants.ChunkWidth * 2f;
-            float sz = Constants.ChunkDepth * 2f;
-            if (gm != null && gm.Player != null)
-            {
-                gm.Player.Paused = true;
-                var cam = gm.Player.ActiveCamera != null ? gm.Player.ActiveCamera : gm.Player.PlayerCamera;
-                if (cam != null)
-                {
-                    int cameraX = (int)ciViewX;
-                    int cameraZ = (int)ciViewZ;
-                    int cameraSurfaceY = chunks != null ? chunks.GetSurfaceHeight(cameraX, cameraZ) : 67;
-                    float feetY = cameraSurfaceY > 0 ? cameraSurfaceY : 67f;
-                    Vector3 shotPos = new Vector3(cameraX, feetY, cameraZ);
-                    gm.Player.transform.position = shotPos;
-                    // GetSurfaceHeight deliberately ignores liquid. Keep the
-                    // eye above the top water voxel as well as above the bank.
-                    float eyeY = Mathf.Max(feetY + 1.62f, Constants.SeaLevel + 2.2f);
-                    cam.transform.position = new Vector3(cameraX, eyeY, cameraZ);
-                    cam.transform.LookAt(new Vector3(ciViewX + 32f, Constants.SeaLevel + 1.0f, ciViewZ));
-                }
-            }
-
-            // Extra settle time for rendering to catch up to the new camera.
-            yield return new WaitForSeconds(2.5f);
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-
-            // Ensure the frame we want is fully presented before reading pixels.
-            yield return new WaitForEndOfFrame();
-
-            // Freeze chunk streaming and time while diagnostic frames are compared.
-            if (chunks != null) chunks.enabled = false;
-            if (chunks != null) chunks.WriteRenderAudit();
-            float oldTimeScale = Time.timeScale;
-            Time.timeScale = 0f;
-            if (chunks != null && chunks.LeafMaterial != null) chunks.LeafMaterial.SetFloat("_WindStrength", 0f);
-
-            // Temporary multi-mode diagnostic captures for visual isolation.
-            yield return StartCoroutine(CaptureDiagnostics(chunks));
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-
-            // ---- diagnostics: figure out what the camera is actually seeing ----
-            string diag = "";
-            try
-            {
-                var cam2 = (gm != null && gm.Player != null) ? gm.Player.ActiveCamera : null;
-                diag += "camPos=" + (cam2 != null ? cam2.transform.position.ToString() : "null") + "; ";
-                diag += "camFwd=" + (cam2 != null ? cam2.transform.forward.ToString() : "null") + "; ";
-                diag += "ciView=shoreline(" + ciViewX + "," + ciViewZ + "); ";
-                if (chunks != null)
-                {
-                    diag += "shoreWater=" + chunks.GetBlock((int)ciViewX + 16, Constants.SeaLevel, (int)ciViewZ) + "; ";
-                    int shoreSamples = 0;
-                    for (int dx = 0; dx <= 32; dx++)
-                        for (int dz = -8; dz <= 8; dz++)
-                            if (chunks.GetBlock((int)ciViewX + dx, Constants.SeaLevel, (int)ciViewZ + dz) == (byte)BlockType.Water)
-                                shoreSamples++;
-                    diag += "shoreWaterCount=" + shoreSamples + "; ";
-                    diag += "cameraSurface=" + chunks.GetSurfaceHeight((int)ciViewX, (int)ciViewZ) + "; ";
-                }
-                if (cam2 != null && chunks != null)
-                {
-                    Vector3 cp = cam2.transform.position;
-                    diag += "camBlock=" + chunks.GetBlock(Mathf.FloorToInt(cp.x), Mathf.FloorToInt(cp.y), Mathf.FloorToInt(cp.z)) + "; ";
-                }
-                diag += "gameState=" + (gm != null ? gm.State.ToString() : "null") + "; ";
-                diag += "playerCamEnabled=" + (cam2 != null ? cam2.enabled.ToString() : "null") + "; ";
-                diag += "menuCamEnabled=" + (gm != null && gm.MenuCamera != null ? gm.MenuCamera.enabled.ToString() : "null") + "; ";
-                diag += "menuCamActive=" + (gm != null && gm.MenuCamera != null ? gm.MenuCamera.gameObject.activeSelf.ToString() : "null") + "; ";
-                // scan the column at the spawn for the surface (first solid block from top)
-                int surfY = -1; byte surfBlock = 0;
-                for (int y = 200; y >= 0; y--)
-                {
-                    byte b = chunks != null ? chunks.GetBlock((int)sx, y, (int)sz) : (byte)BlockType.Air;
-                    if (b != (byte)BlockType.Air) { surfY = y; surfBlock = b; break; }
-                }
-                diag += "spawnSurfY=" + surfY + " block=" + surfBlock + "; ";
-                diag += "chunkCount=" + (chunks != null ? chunks.ChunkCount : -1) + "; ";
-                diag += "updateFrames=" + (chunks != null ? chunks.UpdateFrameCount : -1) + "; ";
-                diag += "chunkGoActive=" + (chunks != null ? chunks.gameObject.activeSelf : false) + "; ";
-                diag += "playerPos=" + (gm != null && gm.Player != null ? gm.Player.transform.position.ToString() : "null") + "; ";
-                diag += "res=" + Screen.width + "x" + Screen.height + "; ";
-            }
-            catch (System.Exception e)
-            {
-                diag += "diagError=" + e.Message + "; ";
-            }
-
-            // Capture screenshot to the current working directory (the workflow
-            // runs the exe from build/StandaloneWindows64, so the PNG lands there).
-            // Uses Texture2D.ReadPixels + a self-contained PNG encoder (built on
-            // System.IO.Compression) instead of ScreenCapture / ImageConversion,
-            // whose module assemblies are not referenced in this project.
-            // A status file is written so the CI workflow can surface any
-            // capture error (Debug.Log doesn't reach stdout in a standalone build).
-            string path = "screenshot.png";
-            string statusPath = "screenshot_status.txt";
-
-            // Ensure a valid screen resolution before reading pixels. On a
-            // CI runner the window may report 0x0 if it failed to initialize.
-            // (yield outside the try block below, per CS1626.)
             if (Screen.width <= 0 || Screen.height <= 0)
             {
                 Screen.SetResolution(1280, 720, true);
                 yield return new WaitForEndOfFrame();
             }
 
-            bool captureSucceeded = false;
+            // Freeze streaming and animation only after the world has had time
+            // to settle. Every subsequent frame then shows the same geometry.
+            chunks.enabled = false;
+            Time.timeScale = 0f;
+            var cam = gm.Player.ActiveCamera != null ? gm.Player.ActiveCamera : gm.Player.PlayerCamera;
+            if (cam == null)
+            {
+                File.WriteAllText("screenshot_status.txt", "FAIL active camera is missing");
+                Application.Quit(1);
+                yield break;
+            }
+            cam.enabled = true;
+            if (gm.MenuCamera != null) gm.MenuCamera.enabled = false;
+            var ui = Object.FindAnyObjectByType<UIManager>();
+            if (ui != null && ui.CanvasRoot != null) ui.CanvasRoot.gameObject.SetActive(false);
+
+            int centerSurface = chunks.GetSurfaceHeight(Mathf.FloorToInt(viewX), Mathf.FloorToInt(viewZ));
+            float eyeY = centerSurface > 0 ? centerSurface + 1.62f : spawn.y + 1.62f;
+            eyeY = Mathf.Max(eyeY, Constants.SeaLevel + 2.2f);
+
+            // 1. Gameplay-height view: the image a player actually sees.
+            cam.transform.position = new Vector3(viewX, eyeY, viewZ);
+            cam.transform.LookAt(new Vector3(viewX + 32f, Constants.SeaLevel + 8f, viewZ - 24f));
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            bool mainCapture = CaptureFrame("screenshot.png");
+
+            // 2. High overview: used to judge continents, biomes and clearings.
+            cam.transform.position = new Vector3(viewX, Mathf.Max(190f, eyeY + 130f), viewZ + 72f);
+            cam.transform.LookAt(new Vector3(viewX, Constants.SeaLevel, viewZ - 32f));
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            bool overviewCapture = CaptureFrame("screenshot_overview.png");
+
+            // 3. Water close-up: catches the old one-block level error and
+            // transparent side-wall artifacts that an overview can hide.
+            bool waterCapture = false;
+            Vector3 waterPoint;
+            if (FindWaterPoint(chunks, viewX, viewZ, out waterPoint))
+            {
+                cam.transform.position = waterPoint + new Vector3(0f, 12f, 18f);
+                cam.transform.LookAt(waterPoint);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                waterCapture = CaptureFrame("screenshot_water.png");
+            }
+
+            int waterSamples = 0;
+            for (int dx = -48; dx <= 48; dx += 4)
+                for (int dz = -48; dz <= 48; dz += 4)
+                    if (chunks.GetBlock(Mathf.FloorToInt(viewX) + dx, Constants.SeaLevel - 1,
+                        Mathf.FloorToInt(viewZ) + dz) == (byte)BlockType.Water) waterSamples++;
+
+            string diag = "ready=" + ready + "; view=" + viewX + "," + viewZ +
+                "; centerSurface=" + centerSurface + "; waterSamples=" + waterSamples +
+                "; chunkCount=" + chunks.ChunkCount + "; updateFrames=" + chunks.UpdateFrameCount +
+                "; main=" + mainCapture + "; overview=" + overviewCapture + "; water=" + waterCapture +
+                "; res=" + Screen.width + "x" + Screen.height;
+            File.WriteAllText("screenshot_status.txt", (mainCapture ? "OK " : "FAIL ") + diag);
+            Application.Quit(mainCapture && overviewCapture ? 0 : 1);
+        }
+
+        static bool AreMeshed(ChunkManager chunks, int cx, int cz, int radius)
+        {
+            for (int dx = -radius; dx <= radius; dx++)
+                for (int dz = -radius; dz <= radius; dz++)
+                {
+                    var c = chunks.GetChunk(cx + dx, cz + dz);
+                    if (c == null || !c.Meshed) return false;
+                }
+            return true;
+        }
+
+        static bool FindWaterPoint(ChunkManager chunks, float centerX, float centerZ, out Vector3 point)
+        {
+            for (int radius = 8; radius <= 64; radius += 8)
+            {
+                for (int i = 0; i < 16; i++)
+                {
+                    float angle = i * Mathf.PI * 2f / 16f;
+                    int x = Mathf.FloorToInt(centerX + Mathf.Cos(angle) * radius);
+                    int z = Mathf.FloorToInt(centerZ + Mathf.Sin(angle) * radius);
+                    if (chunks.GetBlock(x, Constants.SeaLevel - 1, z) == (byte)BlockType.Water)
+                    {
+                        point = new Vector3(x + 0.5f, Constants.SeaLevel, z + 0.5f);
+                        return true;
+                    }
+                }
+            }
+            point = Vector3.zero;
+            return false;
+        }
+
+        static bool CaptureFrame(string path)
+        {
             try
             {
                 int width = Screen.width;
@@ -407,283 +390,16 @@ namespace LestingCraft
                 var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
-
                 byte[] png = PngEncoder.EncodePNG(width, height, tex.GetPixels32());
                 File.WriteAllBytes(path, png);
-                File.WriteAllText(statusPath, "OK " + width + "x" + height + " " + png.Length + " bytes | " + diag);
-                captureSucceeded = true;
-                Debug.Log("LestingCraft: screenshot captured -> " + path + " (" + width + "x" + height + ", " + png.Length + " bytes)");
+                Object.Destroy(tex);
+                return true;
             }
             catch (System.Exception e)
             {
-                File.WriteAllText(statusPath, "FAIL " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace + "\n| " + diag);
-                Debug.LogError("LestingCraft: screenshot failed -> " + e.Message);
+                File.AppendAllText("diagnostic_error.txt", path + ": " + e + "\n");
+                return false;
             }
-
-            // Separate high-view diagnostic: keep the world frozen, but move
-            // the camera above the local canopy to test foreground foliage
-            // occlusion. This is a separate view, not an A/B against the shot.
-            var diagnosticCamera = gm != null && gm.Player != null ? gm.Player.ActiveCamera : null;
-            if (diagnosticCamera != null && chunks != null && chunks.OpaqueMaterial != null && chunks.LeafMaterial != null)
-            {
-                Vector3 savedPosition = diagnosticCamera.transform.position;
-                Quaternion savedRotation = diagnosticCamera.transform.rotation;
-                // Use the same loaded shoreline as the main capture. The old
-                // spawn coordinates (32,32) are outside the CI streaming area
-                // around (400,32), so these diagnostic frames contained only
-                // the sky/horizon color.
-                diagnosticCamera.transform.position = new Vector3(ciViewX, 220f, ciViewZ + 26f);
-                diagnosticCamera.transform.LookAt(new Vector3(ciViewX, 52f, ciViewZ - 16f));
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-
-                // Isolate coverage from lighting, shadows and post-processing.
-                // This is a diagnostic only; the normal captures below retain
-                // the original scene settings.
-                var highVolume = Object.FindAnyObjectByType<Volume>();
-                var highLight = Object.FindAnyObjectByType<Light>();
-                var highAdditional = diagnosticCamera.GetUniversalAdditionalCameraData();
-                var highUI = Object.FindAnyObjectByType<UIManager>();
-                var highCanvas = highUI != null ? highUI.CanvasRoot : null;
-                bool highVolumeEnabled = highVolume != null && highVolume.enabled;
-                bool highPostProcessing = highAdditional.renderPostProcessing;
-                int highVolumeMask = highAdditional.volumeLayerMask;
-                LightShadows highShadows = highLight != null ? highLight.shadows : LightShadows.None;
-                bool highCanvasActive = highCanvas != null && highCanvas.gameObject.activeSelf;
-                if (highVolume != null) highVolume.enabled = false;
-                if (highLight != null) highLight.shadows = LightShadows.None;
-                highAdditional.renderPostProcessing = false;
-                highAdditional.volumeLayerMask = 0;
-                if (highCanvas != null) highCanvas.gameObject.SetActive(false);
-                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 7);
-                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 7);
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                try { CaptureDiagnosticFrame("diagnostic_high_constant.png"); }
-                catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high constant: " + e + "\n"); }
-
-                if (highVolume != null) highVolume.enabled = highVolumeEnabled;
-                if (highLight != null) highLight.shadows = highShadows;
-                highAdditional.renderPostProcessing = highPostProcessing;
-                highAdditional.volumeLayerMask = highVolumeMask;
-                if (highCanvas != null) highCanvas.gameObject.SetActive(highCanvasActive);
-                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 0);
-                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0);
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-
-                var highRenderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude);
-                var highStates = new bool[highRenderers.Length];
-                for (int i = 0; i < highRenderers.Length; i++) highStates[i] = highRenderers[i].enabled;
-                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 3);
-                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 3);
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                try { CaptureDiagnosticFrame("diagnostic_high_combined_normal.png"); }
-                catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high combined normal: " + e + "\n"); }
-
-                for (int i = 0; i < highRenderers.Length; i++) highRenderers[i].enabled = highStates[i] && highRenderers[i].name == "Opaque";
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                try { CaptureDiagnosticFrame("diagnostic_high_opaque_normal.png"); }
-                catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high opaque normal: " + e + "\n"); }
-
-                for (int i = 0; i < highRenderers.Length; i++) highRenderers[i].enabled = highStates[i] && highRenderers[i].name == "Leaves";
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                try { CaptureDiagnosticFrame("diagnostic_high_leaf_normal.png"); }
-                catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high leaf normal: " + e + "\n"); }
-
-                for (int i = 0; i < highRenderers.Length; i++) highRenderers[i].enabled = highStates[i];
-                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 0);
-                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0);
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                try { CaptureDiagnosticFrame("diagnostic_high.png"); }
-                catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high view: " + e + "\n"); }
-
-                // A matched no-shadow capture distinguishes shadow acne from
-                // geometry/normal problems in the dense canopy diagnostic.
-                if (highLight != null) highLight.shadows = LightShadows.None;
-                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 0);
-                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0);
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                try { CaptureDiagnosticFrame("diagnostic_high_no_shadow.png"); }
-                catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high no-shadow view: " + e + "\n"); }
-                if (highLight != null) highLight.shadows = highShadows;
-                diagnosticCamera.transform.position = savedPosition;
-                diagnosticCamera.transform.rotation = savedRotation;
-                yield return new WaitForEndOfFrame();
-            }
-
-            // Give Unity a frame before quitting.
-            yield return new WaitForEndOfFrame();
-
-            Time.timeScale = oldTimeScale;
-            if (chunks != null) chunks.enabled = true;
-            if (chunks != null && chunks.LeafMaterial != null) chunks.LeafMaterial.SetFloat("_WindStrength", 0.35f);
-            Application.Quit(captureSucceeded ? 0 : 1);
-        }
-
-        IEnumerator CaptureDiagnostics(ChunkManager chunks)
-        {
-            if (chunks == null || chunks.OpaqueMaterial == null || chunks.LeafMaterial == null)
-                yield break;
-
-            for (int mode = 1; mode <= 7; mode++)
-            {
-                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", mode);
-                chunks.LeafMaterial.SetFloat("_DiagnosticMode", mode);
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                try
-                {
-                    CaptureDiagnosticFrame($"diagnostic_{mode}.png");
-                }
-                catch (System.Exception e)
-                {
-                    File.WriteAllText("diagnostic_error.txt", $"mode {mode}: {e}");
-                }
-            }
-
-            // Temporary isolation captures. Streaming is paused by the caller,
-            // so every mode sees the same chunk meshes.
-            var volume = Object.FindAnyObjectByType<Volume>();
-            bool oldVolumeEnabled = volume != null && volume.enabled;
-            if (volume != null) volume.enabled = false;
-            var player = Object.FindAnyObjectByType<PlayerController>();
-            var camera = player != null ? player.ActiveCamera : Camera.main;
-            var additional = camera != null ? camera.GetUniversalAdditionalCameraData() : null;
-            bool oldPostProcessing = additional != null && additional.renderPostProcessing;
-            int oldVolumeMask = additional != null ? additional.volumeLayerMask : 0;
-            if (additional != null)
-            {
-                additional.renderPostProcessing = false;
-                additional.volumeLayerMask = 0;
-            }
-            var ui = Object.FindAnyObjectByType<UIManager>();
-            var canvas = ui != null ? ui.CanvasRoot : null;
-            bool oldCanvasActive = canvas != null && canvas.gameObject.activeSelf;
-            if (canvas != null) canvas.gameObject.SetActive(false);
-
-            for (int mode = 10; mode <= 12; mode++)
-            {
-                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", mode);
-                chunks.LeafMaterial.SetFloat("_DiagnosticMode", mode);
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                try
-                {
-                    CaptureDiagnosticFrame($"diagnostic_{mode}.png");
-                }
-                catch (System.Exception e)
-                {
-                    File.WriteAllText("diagnostic_error.txt", $"mode {mode}: {e}");
-                }
-            }
-
-            // Isolate opaque and leaf renderers without changing their meshes.
-            var renderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude);
-            var states = new bool[renderers.Length];
-            for (int i = 0; i < renderers.Length; i++) states[i] = renderers[i].enabled;
-            chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 3);
-            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 3);
-            for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = states[i] && renderers[i].name == "Opaque";
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            try { CaptureDiagnosticFrame("diagnostic_14.png"); }
-            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"opaque isolation: {e}"); }
-            chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 1);
-            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 1);
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            try { CaptureDiagnosticFrame("diagnostic_15.png"); }
-            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"opaque albedo: {e}"); }
-
-            for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = states[i] && renderers[i].name == "Leaves";
-            chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 3);
-            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 3);
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            try { CaptureDiagnosticFrame("diagnostic_16.png"); }
-            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf isolation: {e}"); }
-            chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 1);
-            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 1);
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            try { CaptureDiagnosticFrame("diagnostic_17.png"); }
-            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf albedo: {e}"); }
-
-            // Same leaf-only camera and renderer state, with clipping bypassed.
-            // These temporary modes distinguish alpha-cutout artifacts from
-            // overlapping geometry or incorrect interpolated normals.
-            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 20);
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            try { CaptureDiagnosticFrame("diagnostic_20_leaf_normal_noclip.png"); }
-            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf normal no clip: {e}"); }
-            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 21);
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            try { CaptureDiagnosticFrame("diagnostic_21_leaf_constant_noclip.png"); }
-            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf constant no clip: {e}"); }
-            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 22);
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            try { CaptureDiagnosticFrame("diagnostic_22_leaf_albedo_noclip.png"); }
-            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf albedo no clip: {e}"); }
-            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 23);
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            try { CaptureDiagnosticFrame("diagnostic_23_internal_faces.png"); }
-            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"leaf internal faces: {e}"); }
-
-            for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = states[i];
-            chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 0);
-            chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0);
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            try { CaptureDiagnosticFrame("diagnostic_18.png"); }
-            catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"lit isolation: {e}"); }
-
-            if (canvas != null) canvas.gameObject.SetActive(oldCanvasActive);
-            if (additional != null)
-            {
-                additional.renderPostProcessing = oldPostProcessing;
-                additional.volumeLayerMask = oldVolumeMask;
-            }
-            if (volume != null) volume.enabled = oldVolumeEnabled;
-        }
-
-        static void CaptureDiagnosticFrame(string path)
-        {
-            int width = Screen.width;
-            int height = Screen.height;
-            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-            tex.Apply();
-            File.WriteAllBytes(path, PngEncoder.EncodePNG(width, height, tex.GetPixels32()));
-            Object.Destroy(tex);
         }
 
         void Start()

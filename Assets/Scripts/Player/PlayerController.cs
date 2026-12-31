@@ -241,13 +241,22 @@ namespace LestingCraft
 
         public void TeleportToSpawn()
         {
-            float x = GameManager.Instance != null ? GameManager.Instance.SpawnX : Constants.ChunkWidth * 2f;
-            float z = GameManager.Instance != null ? GameManager.Instance.SpawnZ : Constants.ChunkDepth * 2f;
-            float y = 120f;
+            float preferredX = GameManager.Instance != null ? GameManager.Instance.SpawnX : Constants.ChunkWidth * 2f;
+            float preferredZ = GameManager.Instance != null ? GameManager.Instance.SpawnZ : Constants.ChunkDepth * 2f;
+            Vector3 spawn = _world != null
+                ? _world.FindSpawnPosition(preferredX, preferredZ)
+                : new Vector3(preferredX, 120f, preferredZ);
+            float x = spawn.x;
+            float z = spawn.z;
+            float y = spawn.y;
             if (_world != null)
             {
+                // If the chunk is already generated, use its actual surface as
+                // a final safety check. FindSpawnPosition normally supplies the
+                // correct height before streaming has started.
                 int surface = _world.GetSurfaceHeight(Mathf.FloorToInt(x), Mathf.FloorToInt(z));
-                if (surface >= 0) y = Mathf.Max(surface + 0.1f, Constants.SeaLevel + 2f);
+                if (surface >= 0 && surface < Constants.ChunkHeight - 2)
+                    y = Mathf.Max(y, surface + 0.1f);
             }
             transform.position = new Vector3(x, y, z);
             _velocity = Vector3.zero;

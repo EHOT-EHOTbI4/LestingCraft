@@ -42,7 +42,12 @@ namespace LestingCraft
         Bamboo = 34,
         MossyStone = 35,
         AutumnLeaves = 36,
-        Planks = 37
+        Planks = 37,
+        GrassTuft = 38,
+        Fern = 39,
+        Reed = 40,
+        Flower = 41,
+        Rock = 42
     }
 
     public enum MeshCategory : byte { Opaque = 0, Leaf = 1, Liquid = 2 }
@@ -64,7 +69,7 @@ namespace LestingCraft
 
     public static class BlockDatabase
     {
-        public const int Count = 38;
+        public const int Count = 43;
         // Immutable block metadata is intentionally shared across Play sessions.
         [NoAutoStaticsCleanup]
         public static readonly BlockDef[] Defs = Build();
@@ -116,6 +121,13 @@ namespace LestingCraft
             Set(35, "MossyStone", true, true, false, false, 0.85f, 0.8f, 0f, new Color(0.35f,0.40f,0.30f));
             Set(36, "AutumnLeaves", true, false, false, true, 0.8f, 0.8f, 0f, new Color(0.78f,0.42f,0.12f));
             Set(37, "Planks", true, true, false, false, 0.78f, 0.9f, 0f, new Color(0.56f,0.40f,0.24f));
+            // Small natural details are appended so existing block IDs and
+            // saved hotbar selections remain stable.
+            Set(38, "GrassTuft", false, false, false, true, 0.90f, 0.90f, 0f, new Color(0.28f,0.55f,0.20f));
+            Set(39, "Fern", false, false, false, true, 0.88f, 0.85f, 0f, new Color(0.16f,0.45f,0.18f));
+            Set(40, "Reed", false, false, false, true, 0.90f, 0.90f, 0f, new Color(0.42f,0.58f,0.24f));
+            Set(41, "Flower", false, false, false, true, 0.85f, 0.90f, 0f, new Color(0.75f,0.35f,0.55f));
+            Set(42, "Rock", true, true, false, false, 0.82f, 0.80f, 0f, new Color(0.38f,0.40f,0.42f));
             return d;
         }
 

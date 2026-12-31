@@ -24,12 +24,12 @@ namespace LestingCraft
                 TextureFormat.RGBA32, true, true);
 
             albedo.wrapMode = TextureWrapMode.Repeat;
-            albedo.filterMode = FilterMode.Bilinear;
-            albedo.anisoLevel = 4;
+            albedo.filterMode = FilterMode.Trilinear;
+            albedo.anisoLevel = 8;
 
             normalArr.wrapMode = TextureWrapMode.Repeat;
-            normalArr.filterMode = FilterMode.Bilinear;
-            normalArr.anisoLevel = 4;
+            normalArr.filterMode = FilterMode.Trilinear;
+            normalArr.anisoLevel = 8;
             
 
             for (int id = 0; id < BlockDatabase.Count; id++)
@@ -41,9 +41,11 @@ namespace LestingCraft
 
             ApplyAIAssets(albedo, normalArr);
 
-            // upload pixel data to the GPU
-            albedo.Apply();
-            normalArr.Apply();
+            // Explicitly generate and upload the mip chain. Trilinear filtering
+            // plus anisotropic sampling keeps block detail readable at grazing
+            // angles without disabling mipmaps or texture streaming.
+            albedo.Apply(true, true);
+            normalArr.Apply(true, true);
 
             return (albedo, normalArr);
         }
@@ -77,12 +79,39 @@ namespace LestingCraft
 
                     if (leaf)
                     {
-                        // dense noise + sparse holes -> alpha-cutout look
-                        float density = n1 * 0.6f + n2 * 0.4f + 0.55f;
-                        cutout = density < 0.28f;
-                        col = tint * lerp(0.75f, 1.25f, (n2 + 1f) * 0.5f);
-                        col.a = cutout ? 0f : 1f; // shader uses albedo.a as cutout mask
-                        nrm = AoNormal(ao, n3, rough);
+                        if (block == BlockType.GrassTuft || block == BlockType.Fern ||
+                            block == BlockType.Reed || block == BlockType.Flower)
+                        {
+                            // Vertical tapered blades with a genuinely transparent
+                            // background. These are small details, not full solid
+                            // cubes of green paint.
+                            int blades = block == BlockType.Reed ? 9 : (block == BlockType.Fern ? 7 : 5);
+                            float blade = 0f;
+                            for (int k = 0; k < blades; k++)
+                            {
+                                float center = (k + 0.5f) / blades + n1 * 0.035f;
+                                float top = 0.48f + 0.42f * ((k * 37 + id * 17) % 100) / 100f;
+                                float width = (block == BlockType.Reed ? 0.018f : 0.035f) *
+                                    (0.8f + 0.4f * ((k * 13 + id) % 10) / 10f);
+                                float taper = width * (1f - v / top);
+                                if (v < top && Mathf.Abs(u - center) < taper) blade = 1f;
+                            }
+                            cutout = blade < 0.5f;
+                            col = tint * lerp(0.72f, 1.22f, (n2 + 1f) * 0.5f);
+                            col.a = cutout ? 0f : 1f;
+                            nrm = AoNormal(ao, n3, rough);
+                        }
+                        else
+                        {
+                            // Dense noise + sparse holes for the existing tree
+                            // archetypes. Their established opaque canopy path is
+                            // retained while the new ground details use cutout.
+                            float density = n1 * 0.6f + n2 * 0.4f + 0.55f;
+                            cutout = density < 0.28f;
+                            col = tint * lerp(0.75f, 1.25f, (n2 + 1f) * 0.5f);
+                            col.a = cutout ? 0f : 1f;
+                            nrm = AoNormal(ao, n3, rough);
+                        }
                     }
                     else if (block == BlockType.Lava)
                     {

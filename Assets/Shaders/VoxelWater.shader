@@ -25,7 +25,10 @@ Shader "LestingCraft/VoxelWater"
             Tags { "LightMode"="UniversalForward" }
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite Off
-            Cull Off
+            // Water is a surface, not a volume of visible internal walls.
+            // Correct voxel winding and backface culling remove the cyan
+            // vertical artifacts seen through transparent side faces.
+            Cull Back
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -105,7 +108,7 @@ Shader "LestingCraft/VoxelWater"
             half4 frag(Varyings IN) : SV_Target
             {
                 uint slice = (uint)(_WaterSlice + 0.5);
-                float2 uvr = frac(IN.uv);
+                float2 uvr = IN.uv;
                 float4 waterAlbedo = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
                 float4 waterNormal = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
 
@@ -150,7 +153,7 @@ Shader "LestingCraft/VoxelWater"
                     saturate(reflectedDir.y * 0.5 + 0.5));
 
                 float3 base = lerp(_DeepColor.rgb, _ShallowColor.rgb, saturate(0.18 + fresnel * 0.82));
-                base = lerp(base, waterAlbedo.rgb, 0.12);
+                base = lerp(base, waterAlbedo.rgb, 0.05);
                 Light mainLight = GetMainLight();
                 float NdotL = saturate(dot(N, mainLight.direction));
                 float3 lit = base * (0.58 + 0.42 * NdotL);

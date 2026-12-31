@@ -93,7 +93,9 @@ Shader "LestingCraft/VoxelTerrain"
                 bool soilSide = faceNormal.y < 0.5f &&
                     (sourceSlice == 1 || sourceSlice == 24 || sourceSlice == 30);
                 uint slice = soilSide ? (uint)2 : sourceSlice;
-                float2 uvr = frac(IN.uv);
+                // Keep continuous greedy-face UVs so the hardware can select
+                // mip levels correctly across block boundaries.
+                float2 uvr = IN.uv;
                 float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
                 float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
                 float3 albedo = alb.rgb;
@@ -163,7 +165,7 @@ Shader "LestingCraft/VoxelTerrain"
                 float hemisphere = saturate(N.y * 0.5 + 0.5);
                 float3 skyFill = float3(0.62, 0.72, 0.86);
                 float3 groundFill = float3(0.42, 0.36, 0.30);
-                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 1.10;
+                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 0.72;
                 float3 viewDir = normalize(GetWorldSpaceViewDir(IN.positionWS));
                 float3 hVec = normalize(mainLight.direction + viewDir);
                 float spec = pow(saturate(dot(N, hVec)), lerp(8.0, 64.0, 1.0 - roughness)) * (1.0 - roughness);

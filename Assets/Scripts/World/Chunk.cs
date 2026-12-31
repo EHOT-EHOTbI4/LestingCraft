@@ -18,6 +18,9 @@ namespace LestingCraft
         public bool MeshQueued { get; set; }
 
         public NativeArray<byte> Voxels;
+        // Biome ID per haloed column, written by GenerateChunkJob. Meshing can
+        // reuse it for tinting instead of evaluating the terrain field again.
+        public NativeArray<byte> BiomeIds;
 
         // Visual-only biome tint samples in haloed column space. These are
         // mesh colors, not voxel data, and never affect collision or streaming.
@@ -46,6 +49,7 @@ namespace LestingCraft
         {
             Voxels = new NativeArray<byte>(
                 HaloWidth * HaloDepth * HaloHeight, Allocator.Persistent);
+            BiomeIds = new NativeArray<byte>(HaloWidth * HaloDepth, Allocator.Persistent);
         }
 
         public byte GetBlock(int lx, int ly, int lz)
@@ -87,7 +91,9 @@ namespace LestingCraft
         public void Dispose()
         {
             if (Voxels.IsCreated) Voxels.Dispose();
+            if (BiomeIds.IsCreated) BiomeIds.Dispose();
             Voxels = default;
+            BiomeIds = default;
             DestroyMeshes();
             DestroyRenderObject();
         }

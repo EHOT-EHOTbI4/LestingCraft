@@ -21,6 +21,8 @@ namespace LestingCraft
             m.SetTexture(Shader.PropertyToID("_AlbedoArray"), albedo);
             m.SetTexture(Shader.PropertyToID("_NormalArray"), normal);
             m.SetFloat(Shader.PropertyToID("_WindStrength"), 0.35f);
+            m.SetFloat(Shader.PropertyToID("_CutoutMinSlice"), (float)BlockType.GrassTuft);
+            m.SetFloat(Shader.PropertyToID("_CutoutMaxSlice"), (float)BlockType.Flower);
             return m;
         }
 
@@ -54,7 +56,7 @@ namespace LestingCraft
                 useUnityWater = ripple != null && foam != null && foamMask != null && caustics != null;
             }
             m.SetFloat(Shader.PropertyToID("_UseWaterTextures"), useUnityWater ? 1f : 0f);
-            m.SetColor(Shader.PropertyToID("_SkyColor"), new Color(0.48f, 0.66f, 0.82f, 1f));
+            m.SetColor(Shader.PropertyToID("_SkyColor"), new Color(0.42f, 0.58f, 0.72f, 1f));
             return m;
         }
 

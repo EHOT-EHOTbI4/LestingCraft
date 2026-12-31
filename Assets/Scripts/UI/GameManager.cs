@@ -13,8 +13,8 @@ namespace LestingCraft
 
         [Header("World spawn")]
         public int DefaultSeed = 20240711;
-        public float SpawnX = 24f;
-        public float SpawnZ = 24f;
+        public float SpawnX = 100f;
+        public float SpawnZ = -102f;
 
         [Header("References")]
         public ChunkManager Chunks;

@@ -7,7 +7,8 @@ using LestingCraft;
 
 namespace LestingCraft
 {
-    // Result of a column evaluation.
+    // Result of a column evaluation. All fields are blittable so the same
+    // deterministic field can be consumed by Burst generation and detail jobs.
     public struct ColumnInfo
     {
         public int height;
@@ -17,9 +18,17 @@ namespace LestingCraft
         public int biome;
         public byte treeType;
         public float treeDensity;
+        public float groundCover;
+        public float mountain;
+        public float continent;
     }
 
     // Pure, Burst-friendly terrain field. No managed state.
+    //
+    // The important change is that continentalness now drives the actual
+    // height field. Previously it only selected a biome, while every land biome
+    // had a height around 70--100 blocks; consequently almost the whole world
+    // was land and almost every forest looked the same.
     [BurstCompile]
     public struct TerrainField
     {
@@ -28,50 +37,229 @@ namespace LestingCraft
 
         public ColumnInfo GetHeight(int wx, int wz)
         {
-            float scale = 0.0022f;
-            float temp = MathUtil.Fbm2D(wx * scale * 0.4f, wz * scale * 0.4f, seed + 11, 3);
-            float moist = MathUtil.Fbm2D(wx * scale * 0.4f + 1000f, wz * scale * 0.4f + 1000f, seed + 22, 3);
-            float cont = MathUtil.Fbm2D(wx * scale * 0.22f + 500f, wz * scale * 0.22f + 500f, seed + 33, 3);
-            float ero = MathUtil.Fbm2D(wx * scale * 0.5f + 900f, wz * scale * 0.5f + 900f, seed + 44, 3);
+            // Several spatial scales are intentional:
+            // - broad noise makes continents and ocean basins;
+            // - regional noise makes coastlines, bays and archipelagos inside
+            //   the distance that a player can actually see;
+            // - ridged noise makes extended mountain spines, not random pits.
+            float broad = MathUtil.Fbm2D(wx * 0.00042f, wz * 0.00042f, seed + 33, 4);
+            float regional = MathUtil.Fbm2D(wx * 0.0021f + 500f, wz * 0.0021f + 500f, seed + 34, 4);
+            float cont = broad * 0.38f + regional * 0.62f;
+            float ero = MathUtil.Fbm2D(wx * 0.0031f + 900f, wz * 0.0031f + 900f, seed + 44, 4);
+            float temp = MathUtil.Fbm2D(wx * 0.00085f + 1000f, wz * 0.00085f + 1000f, seed + 11, 3);
+            float moist = MathUtil.Fbm2D(wx * 0.00085f + 2000f, wz * 0.00085f + 2000f, seed + 22, 3);
 
-            int best = 0;
+            float land = MathUtil.SmoothStep(-0.30f, 0.25f, cont);
+            float h = 16f + 72f * land;
+            float hills = MathUtil.Fbm2D(wx * 0.010f, wz * 0.010f, seed + 66, 4) * 13f;
+            float broadHills = MathUtil.Fbm2D(wx * 0.0035f + 300f, wz * 0.0035f + 300f, seed + 77, 3) * 16f;
+
+            float ridge = MathUtil.Ridged2D(wx * 0.0042f + 700f, wz * 0.0042f + 700f, seed + 55, 5);
+            float mountainMask = MathUtil.SmoothStep(-0.05f, 0.38f, cont) *
+                                 MathUtil.SmoothStep(-0.45f, 0.25f, ero);
+            float mountains = pow(ridge, 1.7f) * 200f * mountainMask;
+
+            // Erosion channels and lake basins are broad geographical features.
+            // They are deliberately masked away from the highest ridges so a
+            // river does not cut a vertical hole through a mountain spine.
+            float channel = abs(MathUtil.Fbm2D(wx * 0.0048f + 1200f, wz * 0.0048f + 1200f, seed + 88, 3));
+            float valley = (1f - MathUtil.SmoothStep(0.012f, 0.16f, channel)) * 20f *
+                           MathUtil.SmoothStep(-0.10f, 0.50f, cont);
+            float lake = MathUtil.Fbm2D(wx * 0.0028f + 2100f, wz * 0.0028f + 2100f, seed + 111, 3);
+            float lakeMask = MathUtil.SmoothStep(0.42f, 0.72f, lake) *
+                             MathUtil.SmoothStep(0.05f, 0.35f, land) *
+                             (1f - MathUtil.SmoothStep(0.35f, 0.65f, mountainMask));
+            float river = abs(MathUtil.Fbm2D(wx * 0.0065f + 2400f, wz * 0.0065f + 2400f, seed + 121, 3));
+            float riverMask = (1f - MathUtil.SmoothStep(0.008f, 0.055f, river)) *
+                              MathUtil.SmoothStep(0.05f, 0.35f, land) *
+                              (1f - MathUtil.SmoothStep(0.45f, 0.75f, mountainMask));
+
+            h += hills + broadHills + mountains - valley - lakeMask * 24f - riverMask * 10f;
+
+            // Small islands and shoals keep the ocean from becoming a featureless
+            // flat plane while preserving large connected water bodies.
+            float island = MathUtil.Fbm2D(wx * 0.006f + 1700f, wz * 0.006f + 1700f, seed + 99, 3);
+            h += max(0f, island - 0.48f) * 42f * (1f - land);
+
+            // Fine detail is shared by all biomes; biome-specific variation is
+            // added below after the biome has been selected.
+            float detail = MathUtil.Fbm2D(wx * 0.027f, wz * 0.027f, seed + 17, 3);
+            h += detail * (3.5f + 8f * mountainMask);
+            h = clamp(h, 3f, 220f);
+
+            int best = SelectBiome(h, cont, temp, moist, ero, mountainMask);
+            BiomeData b = biomes[best];
+
+            // A small biome-dependent detail layer gives meadows, deserts and
+            // highlands different character without changing the large-scale
+            // geography or making the height field discontinuous at chunk edges.
+            if (best != (int)BiomeId.DeepOcean)
+            {
+                float local = MathUtil.Fbm2D(wx * 0.045f, wz * 0.045f, seed + best * 13, 2);
+                h = clamp(h + local * (1.5f + b.heightVariation * 0.05f), 3f, 220f);
+            }
+
+            int height = (int)floor(h);
+            byte surface = b.surfaceBlock;
+            byte subsurface = b.subsurfaceBlock;
+            byte water = b.waterBlock;
+            byte treeType = b.treeType;
+            float treeDensity = b.treeDensity;
+            float groundCover = GroundCoverFor(best);
+
+            if (height < Constants.SeaLevel)
+            {
+                // The ocean floor is solid terrain. Water is always a liquid
+                // block here, including cold regions; ice is a solid block and
+                // must not be used as a substitute for the water volume.
+                surface = height < Constants.SeaLevel - 10 ? (byte)BlockType.Stone :
+                    (temp > 0.35f ? (byte)BlockType.Sand : (byte)BlockType.Gravel);
+                subsurface = (byte)BlockType.Stone;
+                water = (byte)BlockType.Water;
+                treeType = 0;
+                treeDensity = 0f;
+                groundCover = 0f;
+            }
+            else
+            {
+                // A narrow, natural beach band. It is based on height rather
+                // than on a rectangular chunk or biome border.
+                if (height <= Constants.SeaLevel + 2)
+                {
+                    surface = temp > 0.25f ? (byte)BlockType.CoralSand :
+                        (temp < -0.55f ? (byte)BlockType.Snow : (byte)BlockType.Sand);
+                    subsurface = (byte)BlockType.Sand;
+                }
+
+                // High and steep-looking regions expose rock; the highest cold
+                // peaks retain a snow cap.
+                if (height > 125f || (mountainMask > 0.55f && height > 105f))
+                {
+                    surface = (byte)BlockType.Stone;
+                    subsurface = (byte)BlockType.Stone;
+                    if (height > 155f && temp < 0.15f) surface = (byte)BlockType.Snow;
+                }
+
+                if (b.id == BiomeId.FoggySwamp && height < Constants.SeaLevel + 8)
+                    surface = (byte)BlockType.Dirt;
+
+                // Sand and rock are not covered by an uniform grass carpet.
+                if (surface == (byte)BlockType.Sand || surface == (byte)BlockType.CoralSand ||
+                    surface == (byte)BlockType.Stone || surface == (byte)BlockType.Snow ||
+                    surface == (byte)BlockType.PackedIce || surface == (byte)BlockType.Permafrost)
+                {
+                    groundCover = 0f;
+                    if (surface == (byte)BlockType.Stone && height > 105f) treeDensity = 0f;
+                }
+
+                // Tropical shores keep a little reed cover; other deserts stay
+                // intentionally empty.
+                if ((surface == (byte)BlockType.Sand || surface == (byte)BlockType.CoralSand) &&
+                    (best == (int)BiomeId.TropicalBeach || best == (int)BiomeId.Oasis))
+                    groundCover = 0.04f;
+
+                if (height <= Constants.SeaLevel + 1 || height > 145f)
+                {
+                    treeType = 0;
+                    treeDensity = 0f;
+                }
+            }
+
+            // Forests are clustered into groves with real clearings. The two
+            // scales prevent both a uniform wall of trees and a noisy checkerboard.
+            if (treeDensity > 0f)
+            {
+                float grove = MathUtil.Fbm2D(wx * 0.018f, wz * 0.018f, seed + 301, 3);
+                float glade = MathUtil.Fbm2D(wx * 0.055f, wz * 0.055f, seed + 302, 3);
+                treeDensity *= lerp(0.10f, 1f, MathUtil.SmoothStep(-0.45f, 0.15f, grove));
+                treeDensity *= lerp(0.05f, 1f, MathUtil.SmoothStep(-0.55f, -0.15f, glade));
+            }
+
+            return new ColumnInfo
+            {
+                height = height,
+                surface = surface,
+                subsurface = subsurface,
+                water = water,
+                biome = best,
+                treeType = treeType,
+                treeDensity = treeDensity,
+                groundCover = groundCover,
+                mountain = mountainMask,
+                continent = cont
+            };
+        }
+
+        int SelectBiome(float h, float cont, float temp, float moist, float ero, float mountainMask)
+        {
+            if (h < Constants.SeaLevel) return (int)BiomeId.DeepOcean;
+
+            // Explicit highland selection is more reliable than asking a
+            // climate-only Voronoi search to invent mountains.
+            if (h > 155f || (h > 125f && mountainMask > 0.22f))
+            {
+                if (temp < -0.42f) return (int)BiomeId.IcePeaks;
+                return (int)BiomeId.Mountain;
+            }
+
+            // Coastal biomes are a narrow band around the sea, not a second
+            // unrelated climate mosaic across the continent.
+            if (h <= Constants.SeaLevel + 2)
+            {
+                if (temp < -0.55f) return (int)BiomeId.FrozenTundra;
+                if (ero > 0.28f || moist < -0.42f) return (int)BiomeId.RockyCoast;
+                if (temp > 0.25f) return (int)BiomeId.TropicalBeach;
+                return (int)BiomeId.Plains;
+            }
+
+            if (h < Constants.SeaLevel + 10 && moist > 0.48f) return (int)BiomeId.FoggySwamp;
+            if (ero > 0.52f && moist < -0.22f && temp > 0.0f) return (int)BiomeId.GrandCanyon;
+
+            // Climate selects the large land territory. Coastal, ocean and
+            // explicit mountain biomes are handled above and are not allowed
+            // to appear as random inland islands.
+            int best = (int)BiomeId.Plains;
             float bestD = 1e9f;
             for (int i = 0; i < biomes.Length; i++)
             {
+                BiomeId id = biomes[i].id;
+                if (id == BiomeId.DeepOcean || id == BiomeId.Mountain ||
+                    id == BiomeId.TropicalBeach || id == BiomeId.RockyCoast) continue;
+
                 float dt = temp - biomes[i].temperature;
                 float dm = moist - biomes[i].moisture;
                 float dc = cont - biomes[i].continentalness;
                 float de = ero - biomes[i].erosion;
-                float d = dt * dt * 1.0f + dm * dm * 1.1f + dc * dc * 0.7f + de * de * 0.5f;
+                float d = dt * dt + dm * dm * 1.1f + dc * dc * 0.45f + de * de * 0.35f;
                 if (d < bestD) { bestD = d; best = i; }
             }
+            return best;
+        }
 
-            BiomeData b = biomes[best];
-            float hNoise = MathUtil.Fbm2D(wx * 0.012f, wz * 0.012f, seed + best * 13, 4);
-            float h = b.heightBase + hNoise * b.heightVariation;
-
-            if (b.id == BiomeId.GrandCanyon) h = floor(h / 6f) * 6f + 2f;
-            if (b.id == BiomeId.IcePeaks) h += max(0f, cont) * max(0f, cont) * 45f;
-            if (b.id == BiomeId.RockyCoast) h += max(0f, cont) * 30f;
-            if (b.id == BiomeId.HotDesert) h += MathUtil.Fbm2D(wx * 0.05f, wz * 0.05f, seed + 99, 3) * 6f;
-
-            h = clamp(h, 2f, Constants.ChunkHeight - 32f);
-            return new ColumnInfo
+        static float GroundCoverFor(int biome)
+        {
+            switch ((BiomeId)biome)
             {
-                height = (int)h,
-                surface = b.surfaceBlock,
-                subsurface = b.subsurfaceBlock,
-                water = b.waterBlock,
-                biome = best,
-                treeType = b.treeType,
-                treeDensity = b.treeDensity
-            };
+                case BiomeId.Plains: return 0.24f;
+                case BiomeId.TemperateConiferous: return 0.18f;
+                case BiomeId.BirchGrove: return 0.20f;
+                case BiomeId.AutumnForest: return 0.18f;
+                case BiomeId.Jungle: return 0.28f;
+                case BiomeId.BambooForest: return 0.24f;
+                case BiomeId.Savanna: return 0.16f;
+                case BiomeId.FoggySwamp: return 0.22f;
+                case BiomeId.SequoiaForest: return 0.16f;
+                case BiomeId.AlpineMeadow: return 0.12f;
+                case BiomeId.MushroomIsland: return 0.12f;
+                case BiomeId.SnowyTaiga: return 0.06f;
+                default: return 0f;
+            }
         }
     }
 
-    // Generates the terrain columns, including the one-block halo. This job is
-    // parallel over columns, never over individual voxel writes. Trees are a
-    // separate pass because a canopy can write to several columns.
+    // Generates solid columns and the water volume, including the one-block
+    // halo. NativeArray is cleared on allocation, so air does not need to be
+    // written through every one of the 256 vertical layers.
     [BurstCompile]
     public struct GenerateChunkJob : IJobParallelFor
     {
@@ -80,6 +268,7 @@ namespace LestingCraft
         public int chunkZ;
         [ReadOnly] public NativeArray<BiomeData> biomes;
         [WriteOnly] public NativeArray<byte> voxels;
+        [WriteOnly] public NativeArray<byte> biomeIds;
 
         public void Execute(int index)
         {
@@ -89,7 +278,6 @@ namespace LestingCraft
             int W2 = W + 2;
             int D2 = D + 2;
 
-            // The scheduled length is W2 * D2 (not the voxel-array length).
             int lx = (index % W2) - 1;
             int lz = (index / W2) - 1;
             int wx = chunkX * W + lx;
@@ -97,28 +285,24 @@ namespace LestingCraft
 
             TerrainField field = new TerrainField { seed = seed, biomes = biomes };
             ColumnInfo c = field.GetHeight(wx, wz);
+            biomeIds[(lx + 1) + W2 * (lz + 1)] = (byte)c.biome;
             int h = c.height;
 
-            byte top = c.surface;
-            if (h >= Constants.SeaLevel - 2 && h <= Constants.SeaLevel + 1)
-                top = (c.biome == (int)BiomeId.TropicalBeach) ? (byte)BlockType.CoralSand : (byte)BlockType.Sand;
-
-            // Include both halo layers. Keeping the loop in one job makes the
-            // column deterministic and avoids out-of-range flattened indices.
-            for (int y = -1; y <= H; y++)
+            // Convention: a solid column of height h has its top plane at h.
+            // Water fills y=h..SeaLevel-1, so its top plane is exactly SeaLevel.
+            // The old <= SeaLevel filled one extra block and made a cyan wall.
+            int fillTop = h < Constants.SeaLevel ? Constants.SeaLevel - 1 : h - 1;
+            for (int y = -1; y <= fillTop; y++)
             {
-                byte block = (byte)BlockType.Air;
-                if (y == -1 || y == 0) block = (byte)BlockType.Bedrock;
+                byte block;
+                if (y <= 0) block = (byte)BlockType.Bedrock;
                 else if (y < h)
                 {
-                    if (y >= h - 1) block = top;
+                    if (y >= h - 1) block = c.surface;
                     else if (y >= h - 4) block = c.subsurface;
                     else block = (byte)BlockType.Stone;
                 }
-                else if (y <= Constants.SeaLevel && c.water != 0 && h < Constants.SeaLevel)
-                {
-                    block = c.water;
-                }
+                else block = c.water;
                 voxels[HaloIndex(lx, y, lz, W2, D2)] = block;
             }
         }
@@ -127,13 +311,15 @@ namespace LestingCraft
             (x + 1) + W2 * ((z + 1) + D2 * (y + 1));
     }
 
-    // A single tree pass per chunk. It considers nearby origins as well as the
-    // chunk interior so canopies crossing a chunk boundary are identical in
-    // both chunks. SetH clips writes to the halo instead of dropping them.
+    // Trees and small ground details are a separate pass because a canopy or
+    // detail can write to several columns. Cheap hashes reject most candidates
+    // before the relatively expensive terrain field is evaluated.
     [BurstCompile]
     public struct PlaceTreesJob : IJob
     {
         public const int TreeMargin = 6;
+        public const float MaxTreeDensity = 0.08f;
+        public const float MaxGroundCover = 0.30f;
 
         public int seed;
         public int chunkX;
@@ -157,22 +343,65 @@ namespace LestingCraft
                 {
                     int wx = chunkX * W + lx;
                     int wz = chunkZ * D + lz;
-                    ColumnInfo c = field.GetHeight(wx, wz);
-                    if (c.treeType == 0 || c.height <= Constants.SeaLevel + 1) continue;
-
                     uint r = MathUtil.Hash3(wx, wz, 0, seed + 777);
                     float fr = (float)(r >> 1) / 2147483647f;
-                    if (fr >= c.treeDensity) continue;
+                    if (fr >= MaxTreeDensity) continue;
 
+                    ColumnInfo c = field.GetHeight(wx, wz);
+                    if (c.treeType == 0 || c.height <= Constants.SeaLevel + 1 || fr >= c.treeDensity) continue;
                     PlaceTree(voxels, W2, D2, H2, lx, lz, c.height,
                         (TreeType)c.treeType, r, (BiomeId)c.biome, chunkX * W, chunkZ * D);
+                }
+            }
+
+            // Small grass, ferns, reeds, flowers and rocks. The candidate hash
+            // is world-space, so halo writes agree with the neighbouring chunk.
+            for (int lx = -1; lx <= W; lx++)
+            {
+                for (int lz = -1; lz <= D; lz++)
+                {
+                    int wx = chunkX * W + lx;
+                    int wz = chunkZ * D + lz;
+                    uint r = MathUtil.Hash3(wx, wz, 1, seed + 888);
+                    float fr = (float)(r >> 1) / 2147483647f;
+                    if (fr >= MaxGroundCover) continue;
+
+                    ColumnInfo c = field.GetHeight(wx, wz);
+                    bool rocky = c.surface == (byte)BlockType.Stone ||
+                                 c.surface == (byte)BlockType.Gravel || c.height > 110;
+                    float cover = rocky ? 0.055f : c.groundCover;
+                    if (cover <= 0f || fr >= cover || c.height <= Constants.SeaLevel + 1 || c.height > 145) continue;
+                    if (GetH(voxels, W2, D2, H2, lx, c.height, lz) != (byte)BlockType.Air) continue;
+
+                    if (rocky)
+                    {
+                        SetH(voxels, W2, D2, H2, lx, c.height, lz, (byte)BlockType.Rock);
+                        continue;
+                    }
+
+                    byte detail;
+                    if (c.surface == (byte)BlockType.Sand || c.surface == (byte)BlockType.CoralSand)
+                    {
+                        if (c.height > Constants.SeaLevel + 2) continue;
+                        detail = (byte)BlockType.Reed;
+                    }
+                    else
+                    {
+                        BiomeId biome = (BiomeId)c.biome;
+                        if (biome == BiomeId.Jungle || biome == BiomeId.FoggySwamp || biome == BiomeId.BambooForest)
+                            detail = (byte)BlockType.Fern;
+                        else if ((r & 63u) == 0u)
+                            detail = (byte)BlockType.Flower;
+                        else
+                            detail = (byte)BlockType.GrassTuft;
+                    }
+                    SetH(voxels, W2, D2, H2, lx, c.height, lz, detail);
                 }
             }
         }
 
         static void SetH(NativeArray<byte> v, int W2, int D2, int H2, int x, int y, int z, byte b)
         {
-            // x/z may be in the halo; y is always a real world layer.
             if (x < -1 || x > W2 - 2 || z < -1 || z > D2 - 2 || y < 0 || y >= H2 - 2) return;
             int xi = x + 1;
             int yi = y + 1;
@@ -193,12 +422,7 @@ namespace LestingCraft
             int x, int y, int z, byte leaf, uint rng, float keepProbability,
             int worldOriginX, int worldOriginZ)
         {
-            // Foliage may fill empty space, but never replace terrain, a trunk,
-            // or another tree's leaves. This preserves solid world collision.
             if (GetH(v, W2, D2, H2, x, y, z) != (byte)BlockType.Air) return;
-            // Hash world coordinates, not chunk-local coordinates. A tree that
-            // crosses a chunk boundary must receive the same sparse mask in
-            // every chunk that generates its halo.
             uint h = MathUtil.Hash3(worldOriginX + x, y, worldOriginZ + z,
                 unchecked((int)(rng ^ 0x9e3779b9u)));
             float noise = (float)(h >> 1) / 2147483647f;
@@ -209,9 +433,6 @@ namespace LestingCraft
         static void PlaceTree(NativeArray<byte> v, int W2, int D2, int H2, int lx, int lz, int baseY,
             TreeType t, uint rng, BiomeId biome, int worldOriginX, int worldOriginZ)
         {
-            // SetH accepts real chunk-local coordinates and performs the
-            // halo conversion itself. Terrain's top solid block is baseY-1,
-            // so the trunk starts at baseY (not baseY+1).
             int ax = lx;
             int az = lz;
             int ay = baseY;
@@ -238,7 +459,6 @@ namespace LestingCraft
 
             if (t == TreeType.Bamboo)
             {
-                // Crossed, broken foliage rather than a solid 3x3x3 cube.
                 for (int dy = 0; dy < 3; dy++)
                     for (int dx = -1; dx <= 1; dx++)
                         for (int dz = -1; dz <= 1; dz++)
@@ -252,7 +472,6 @@ namespace LestingCraft
             }
             if (t == TreeType.Palm)
             {
-                // Separate fronds leave daylight between the leaves.
                 for (int dx = -2; dx <= 2; dx++)
                     for (int dz = -2; dz <= 2; dz++)
                     {
@@ -267,14 +486,11 @@ namespace LestingCraft
             }
             if (t == TreeType.Conifer || t == TreeType.Sequoia)
             {
-                // Branch whorls with real gaps, rather than a continuous wall
-                // of leaf voxels. The radial spines keep the tree readable;
-                // irregular outer clusters soften its silhouette.
                 int layers = (t == TreeType.Sequoia) ? 10 : 5;
                 for (int i = 0; i < layers; i++)
                 {
                     int r = 1 + (i * 4) / (layers - 1);
-                    if (r > 5) r = 5; // keep the complete crown inside TreeMargin
+                    if (r > 5) r = 5;
                     int ly = topAy - i * 2;
                     for (int dx = -r; dx <= r; dx++)
                         for (int dz = -r; dz <= r; dz++)
@@ -292,9 +508,6 @@ namespace LestingCraft
                 }
                 return;
             }
-            // Broadleaf crowns are irregular clusters with an open interior,
-            // not solid spherical blobs. Keep the same leaf block IDs and
-            // collision properties while allowing sky through the crown.
             int rad = (t == TreeType.Jungle) ? 3 : 2;
             for (int dy = -rad; dy <= rad; dy++)
                 for (int dx = -rad; dx <= rad; dx++)

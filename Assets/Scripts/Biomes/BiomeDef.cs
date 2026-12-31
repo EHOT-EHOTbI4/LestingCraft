@@ -23,7 +23,9 @@ namespace LestingCraft
         RockyCoast = 16,
         TropicalBeach = 17,
         DeepOcean = 18,
-        SequoiaForest = 19
+        SequoiaForest = 19,
+        Plains = 20,
+        Mountain = 21
     }
 
     // Tree archetypes used by the generator.
@@ -53,7 +55,7 @@ namespace LestingCraft
 
         public static class BiomeDatabase
         {
-            public const int Count = 20;
+            public const int Count = 22;
             public static readonly BiomeData[] Biomes = Build();
 
             public static Unity.Collections.NativeArray<BiomeData> ToNativeArray()
@@ -99,7 +101,11 @@ namespace LestingCraft
             Add(BiomeId.RockyCoast,        0.2f,  0.1f, -0.8f,  0.2f, 80, 40, BlockType.Stone,   BlockType.Stone,    BlockType.Water, TreeType.None,   0.0f,  new float3(0.45f,0.45f,0.47f));
             Add(BiomeId.TropicalBeach,     0.8f,  0.2f, -0.9f, -0.2f,67,  3,  BlockType.CoralSand,BlockType.Sand,    BlockType.Water, TreeType.Palm,  0.006f, new float3(0.93f,0.90f,0.80f));
             Add(BiomeId.DeepOcean,         0.3f,  0.0f, -1.0f,  0.0f, 40,  6,  BlockType.Gravel,  BlockType.Stone,    BlockType.Water, TreeType.None,   0.0f,  new float3(0.10f,0.34f,0.55f));
-            Add(BiomeId.SequoiaForest,     0.1f,  0.6f,  0.3f, -0.1f,80, 22, BlockType.Grass,   BlockType.Dirt,     BlockType.Water, TreeType.Sequoia,0.012f,new float3(0.25f,0.45f,0.20f));
+            Add(BiomeId.SequoiaForest,     0.1f,  0.6f,  0.3f, -0.1f,80, 22, BlockType.Grass,   BlockType.Dirt,     BlockType.Water, TreeType.Sequoia,0.010f,new float3(0.25f,0.45f,0.20f));
+            // Large open territories and explicit highland biomes prevent the
+            // climate field from turning every moderate area into forest.
+            Add(BiomeId.Plains,            0.05f, 0.05f, 0.10f,-0.10f,76, 5, BlockType.Grass,   BlockType.Dirt,     BlockType.Water, TreeType.Oak,   0.004f,new float3(0.38f,0.58f,0.25f));
+            Add(BiomeId.Mountain,         -0.10f, 0.00f, 0.65f,-0.25f,140,35, BlockType.Stone,   BlockType.Stone,    BlockType.Water, TreeType.None,  0.000f,new float3(0.42f,0.43f,0.45f));
             return b;
         }
     }
