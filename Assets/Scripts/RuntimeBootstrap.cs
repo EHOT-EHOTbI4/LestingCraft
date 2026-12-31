@@ -418,6 +418,12 @@ namespace LestingCraft
             }
             DumpLeafTextureSlices(chunks.LeafMaterial);
 
+            // Compare the same tree-only frame with and without terrain. This
+            // is Unity evidence for geometry/depth interaction, not an offline
+            // projection or a substitute for the acceptance screenshots.
+            if (chunks.LeafMaterial != null)
+                yield return StartCoroutine(CaptureTerrainIsolation(chunks, cam));
+
             // 2. High overview: used to judge continents, biomes and clearings.
             cam.transform.position = new Vector3(viewX, Mathf.Max(190f, eyeY + 130f), viewZ + 72f);
             cam.transform.LookAt(new Vector3(viewX, Constants.SeaLevel, viewZ - 32f));
@@ -512,6 +518,71 @@ namespace LestingCraft
             return false;
         }
 
+        IEnumerator CaptureTerrainIsolation(ChunkManager chunks, Camera cam)
+        {
+            if (chunks == null || chunks.LeafMaterial == null || cam == null) yield break;
+
+            // Keep the leaf set unchanged and disable unrelated categories so
+            // the only variable between these two frames is opaque terrain.
+            var renderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude);
+            var rendererStates = new bool[renderers.Length];
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                rendererStates[i] = renderers[i].enabled;
+                if (renderers[i].name == "Leaves")
+                    renderers[i].enabled = rendererStates[i];
+                else if (renderers[i].name == "Opaque")
+                    renderers[i].enabled = true;
+                else
+                    renderers[i].enabled = false;
+            }
+
+            var leaf = chunks.LeafMaterial;
+            float oldWind = leaf.GetFloat("_WindStrength");
+            float oldMode = leaf.GetFloat("_DiagnosticMode");
+            float oldMinSlice = leaf.GetFloat("_CutoutMinSlice");
+            float oldMaxSlice = leaf.GetFloat("_CutoutMaxSlice");
+            leaf.SetFloat("_WindStrength", 0f);
+            leaf.SetFloat("_DiagnosticMode", 26f);
+            leaf.SetFloat("_CutoutMinSlice", (float)BlockType.GrassTuft);
+            leaf.SetFloat("_CutoutMaxSlice", (float)BlockType.Flower);
+
+            var sun = Object.FindAnyObjectByType<Light>();
+            LightShadows oldSunShadows = sun != null ? sun.shadows : LightShadows.None;
+            if (sun != null) sun.shadows = LightShadows.None;
+
+            Vector3 oldCameraPosition = cam.transform.position;
+            Quaternion oldCameraRotation = cam.transform.rotation;
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                bool terrainEnabled = pass == 0;
+                for (int i = 0; i < renderers.Length; i++)
+                    if (renderers[i].name == "Opaque") renderers[i].enabled = terrainEnabled;
+
+                // Do not move the camera or change the leaf set between passes.
+                // Three end-of-frame waits let URP finish the state change.
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                CaptureFrame(terrainEnabled
+                    ? "diagnostic_tree_with_terrain.png"
+                    : "diagnostic_tree_without_terrain.png", chunks, cam);
+            }
+
+            // Restore every state changed by this diagnostic before the
+            // acceptance overview and water captures continue.
+            for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = rendererStates[i];
+            leaf.SetFloat("_WindStrength", oldWind);
+            leaf.SetFloat("_DiagnosticMode", oldMode);
+            leaf.SetFloat("_CutoutMinSlice", oldMinSlice);
+            leaf.SetFloat("_CutoutMaxSlice", oldMaxSlice);
+            if (sun != null) sun.shadows = oldSunShadows;
+            cam.transform.position = oldCameraPosition;
+            cam.transform.rotation = oldCameraRotation;
+            yield return new WaitForEndOfFrame();
+        }
+
         static void AppendCaptureState(string path, ChunkManager chunks, Camera cam)
         {
             if (chunks == null || chunks.LeafMaterial == null) return;
@@ -520,15 +591,36 @@ namespace LestingCraft
             int leafRenderers = 0;
             int leafEnabled = 0;
             int leafVertices = 0;
+            int opaqueRenderers = 0;
+            int opaqueEnabled = 0;
+            int liquidRenderers = 0;
+            int liquidEnabled = 0;
             foreach (var renderer in renderers)
             {
-                if (renderer.name != "Leaves") continue;
-                leafRenderers++;
-                if (!renderer.enabled) continue;
-                leafEnabled++;
-                var filter = renderer.GetComponent<MeshFilter>();
-                if (filter != null && filter.sharedMesh != null)
-                    leafVertices += filter.sharedMesh.vertexCount;
+                bool isLeaf = renderer.name == "Leaves";
+                bool isOpaque = renderer.name == "Opaque";
+                bool isLiquid = renderer.name == "Liquid";
+                if (isLeaf)
+                {
+                    leafRenderers++;
+                    if (renderer.enabled)
+                    {
+                        leafEnabled++;
+                        var filter = renderer.GetComponent<MeshFilter>();
+                        if (filter != null && filter.sharedMesh != null)
+                            leafVertices += filter.sharedMesh.vertexCount;
+                    }
+                }
+                else if (isOpaque)
+                {
+                    opaqueRenderers++;
+                    if (renderer.enabled) opaqueEnabled++;
+                }
+                else if (isLiquid)
+                {
+                    liquidRenderers++;
+                    if (renderer.enabled) liquidEnabled++;
+                }
             }
             string mode = leaf.HasProperty("_DiagnosticMode") ? leaf.GetFloat("_DiagnosticMode").ToString("0.###") : "missing";
             string minSlice = leaf.HasProperty("_CutoutMinSlice") ? leaf.GetFloat("_CutoutMinSlice").ToString("0.###") : "missing";
@@ -538,8 +630,9 @@ namespace LestingCraft
             int opaqueId = chunks.OpaqueMaterial != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(chunks.OpaqueMaterial) : 0;
             int waterId = chunks.WaterMaterial != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(chunks.WaterMaterial) : 0;
             string cameraPosition = cam != null ? cam.transform.position.ToString() : "missing";
+            string cameraRotation = cam != null ? cam.transform.rotation.eulerAngles.ToString() : "missing";
             string line = System.FormattableString.Invariant(
-                $"CAPTURE|{path}|mode={mode}|min={minSlice}|max={maxSlice}|wind={wind}|leafId={leafId}|opaqueId={opaqueId}|waterId={waterId}|leafRenderers={leafRenderers}|leafEnabled={leafEnabled}|leafVertices={leafVertices}|cam={cameraPosition}|timeScale={Time.timeScale}") + "\n";
+                $"CAPTURE|{path}|mode={mode}|min={minSlice}|max={maxSlice}|wind={wind}|leafId={leafId}|opaqueId={opaqueId}|waterId={waterId}|leafRenderers={leafRenderers}|leafEnabled={leafEnabled}|leafVertices={leafVertices}|opaqueRenderers={opaqueRenderers}|opaqueEnabled={opaqueEnabled}|liquidRenderers={liquidRenderers}|liquidEnabled={liquidEnabled}|cam={cameraPosition}|camRot={cameraRotation}|timeScale={Time.timeScale}") + "\n";
             File.AppendAllText("render_audit.txt", line);
         }
 
