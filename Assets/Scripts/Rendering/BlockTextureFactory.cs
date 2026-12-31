@@ -24,12 +24,15 @@ namespace LestingCraft
                 TextureFormat.RGBA32, true, true);
 
             albedo.wrapMode = TextureWrapMode.Repeat;
-            albedo.filterMode = FilterMode.Trilinear;
-            albedo.anisoLevel = 8;
+            // Some Windows/D3D11 CI drivers produce severe array-texture
+            // striping with high anisotropy. Bilinear mip sampling is stable
+            // and still keeps block detail readable.
+            albedo.filterMode = FilterMode.Bilinear;
+            albedo.anisoLevel = 4;
 
             normalArr.wrapMode = TextureWrapMode.Repeat;
-            normalArr.filterMode = FilterMode.Trilinear;
-            normalArr.anisoLevel = 8;
+            normalArr.filterMode = FilterMode.Bilinear;
+            normalArr.anisoLevel = 4;
             
 
             for (int id = 0; id < BlockDatabase.Count; id++)
@@ -41,11 +44,10 @@ namespace LestingCraft
 
             ApplyAIAssets(albedo, normalArr);
 
-            // Explicitly generate and upload the mip chain. Trilinear filtering
-            // plus anisotropic sampling keeps block detail readable at grazing
-            // angles without disabling mipmaps or texture streaming.
-            albedo.Apply(true, true);
-            normalArr.Apply(true, true);
+            // Upload the mip chain while keeping the textures readable for
+            // subsequent editor/runtime diagnostics.
+            albedo.Apply();
+            normalArr.Apply();
 
             return (albedo, normalArr);
         }
