@@ -433,8 +433,10 @@ namespace LestingCraft
                     for (int i = 0; i < uploadUv2Count; i++)
                         if (uploadedUV2s[i] != uv2[i]) uploadUv2Mismatch++;
                     string categoryName = mat != null ? mat.name : "null";
+                    float uploadedSlice0 = uploadedUV2s.Count > 0 ? uploadedUV2s[0].x : -1f;
+                    float uploadedFace0 = uploadedUV2s.Count > 0 ? uploadedUV2s[0].y : -1f;
                     string uv2Sample = vcount > 0
-                        ? $"{uv2[0].x},{uv2[0].y}/{uploadedUV2s.Count > 0 ? uploadedUV2s[0].x : -1},{uploadedUV2s.Count > 0 ? uploadedUV2s[0].y : -1}"
+                        ? $"{uv2[0].x},{uv2[0].y}/{uploadedSlice0},{uploadedFace0}"
                         : "empty";
                     System.IO.File.AppendAllText("mesh_upload_validation.txt",
                         $"{c.X},{c.Z},{categoryName},v={vcount},i={tris.Length},uploadV={mesh.vertexCount},uploadI={uploadedTris.Length},triMismatch={uploadTriMismatch},normalMismatch={uploadNormalMismatch},positionMismatch={uploadPositionMismatch},uvMismatch={uploadUvMismatch},uv2Mismatch={uploadUv2Mismatch},uv2Sample={uv2Sample}\n");
