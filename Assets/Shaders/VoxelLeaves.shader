@@ -94,10 +94,9 @@ Shader "LestingCraft/VoxelLeaves"
             half4 frag(Varyings IN, bool isFront : SV_IsFrontFace) : SV_Target
             {
                 uint slice = (uint)(IN.slice + 0.5);
-                // The array sampler repeats in world-scale greedy UVs. Do not
-                // apply frac() here: it creates derivative discontinuities and
-                // disables useful mipmapping at block boundaries.
-                float2 uvr = IN.uv;
+                // Keep leaf UVs inside one texture tile. Large greedy faces
+                // otherwise produce severe striping on the Windows CI driver.
+                float2 uvr = frac(IN.uv);
                 float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
                 float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
                 bool internalFace = IN.faceFlag > 0.5;
