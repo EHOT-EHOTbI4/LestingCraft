@@ -20,7 +20,7 @@ Shader "LestingCraft/VoxelLeaves"
             // Voxel leaves are solid volumes now; rendering backfaces through
             // the canopy produces dark internal surfaces and z-fighting-like
             // stripes. The mesher's winding matches the opaque terrain pass.
-            Cull Off
+            Cull Back
             ZWrite On
             HLSLPROGRAM
             #pragma vertex vert
