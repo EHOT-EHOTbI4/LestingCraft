@@ -411,7 +411,8 @@ namespace LestingCraft
                     var uploadedNormals = mesh.normals;
                     var uploadedVertices = mesh.vertices;
                     var uploadedUVs = mesh.uv;
-                    var uploadedUV2s = mesh.GetUVs(1);
+                    var uploadedUV2s = new List<Vector2>();
+                    mesh.GetUVs(1, uploadedUV2s);
                     int uploadTriMismatch = uploadedTris.Length != tris.Length ? 1 : 0;
                     int uploadNormalMismatch = uploadedNormals.Length != norms.Length ? 1 : 0;
                     int uploadPositionMismatch = uploadedVertices.Length != verts.Length ? 1 : 0;
