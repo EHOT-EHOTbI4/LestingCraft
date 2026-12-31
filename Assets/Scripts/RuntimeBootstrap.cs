@@ -26,13 +26,15 @@ namespace LestingCraft
             // was already created (e.g. re-entering play mode in the editor).
             if (Object.FindAnyObjectByType<GameManager>() != null) return;
 
+            bool screenshotMode = HasScreenshotArg();
+            if (screenshotMode) ChunkManager.EnableMeshDiagnostics = true;
             BuildSceneContent();
 
             // ---- CI screenshot mode ----
             // When launched with --lc-screenshot, auto-start a world, wait for
             // chunks to generate, capture a PNG, then quit. Used by the GitHub
             // Actions workflow to produce a real in-game screenshot artifact.
-            if (HasScreenshotArg())
+            if (screenshotMode)
             {
                 var runner = new GameObject("ScreenshotRunner");
                 runner.AddComponent<ScreenshotRunner>();

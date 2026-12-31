@@ -28,6 +28,9 @@ namespace LestingCraft
         public Material WaterMaterial;
         public Material LavaMaterial;
 
+        Texture2DArray _albedoArray;
+        Texture2DArray _normalArray;
+
         // block flags for the mesher: bit0 opaque, bit1 liquid, bit2 leaf
         NativeArray<byte> _blockFlags;
         NativeArray<BiomeData> _biomes;
@@ -49,10 +52,10 @@ namespace LestingCraft
 
         static long Key(int x, int z) => ((long)x << 32) | (uint)z;
         static int ColumnCount => (Constants.ChunkWidth + 2) * (Constants.ChunkDepth + 2);
-        // Expensive per-triangle disk diagnostics are opt-in. They were useful
-        // for the earlier rendering investigation but should not run in every
-        // normal chunk build or CI screenshot.
-        static readonly bool EnableMeshDiagnostics = true;
+        // Expensive per-triangle disk diagnostics are enabled only by the CI
+        // screenshot runner. Normal gameplay must not write a large audit file
+        // for every chunk build.
+        public static bool EnableMeshDiagnostics = false;
 
         void Awake()
         {
@@ -100,6 +103,8 @@ namespace LestingCraft
         {
             if (_materialsReady) return;
             var (albedo, normal) = BlockTextureFactory.Build();
+            _albedoArray = albedo;
+            _normalArray = normal;
             OpaqueMaterial = MaterialFactory.CreateOpaque(albedo, normal);
             LeafMaterial = MaterialFactory.CreateLeaf(albedo, normal);
             WaterMaterial = MaterialFactory.CreateWater(
@@ -120,6 +125,18 @@ namespace LestingCraft
             _blockEdits.Clear();
             if (_blockFlags.IsCreated) _blockFlags.Dispose();
             if (_biomes.IsCreated) _biomes.Dispose();
+            if (OpaqueMaterial != null) UnityEngine.Object.Destroy(OpaqueMaterial);
+            if (LeafMaterial != null) UnityEngine.Object.Destroy(LeafMaterial);
+            if (WaterMaterial != null) UnityEngine.Object.Destroy(WaterMaterial);
+            if (LavaMaterial != null) UnityEngine.Object.Destroy(LavaMaterial);
+            if (_albedoArray != null) UnityEngine.Object.Destroy(_albedoArray);
+            if (_normalArray != null) UnityEngine.Object.Destroy(_normalArray);
+            OpaqueMaterial = null;
+            LeafMaterial = null;
+            WaterMaterial = null;
+            LavaMaterial = null;
+            _albedoArray = null;
+            _normalArray = null;
         }
 
         // Removes all generated chunks and player edits. Used by Restart World;

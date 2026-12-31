@@ -497,7 +497,7 @@ namespace LestingCraft
                 case TreeType.Conifer: trunk = 8 + (int)(rng % 8); wood = (byte)BlockType.PineWood; leaf = (byte)BlockType.PineLeaves; break;
                 case TreeType.Sequoia: trunk = 45 + (int)(rng % 35); wood = (byte)BlockType.OakWood; leaf = (byte)BlockType.PineLeaves; break;
                 case TreeType.Birch: trunk = 6 + (int)(rng % 5); wood = (byte)BlockType.BirchWood; leaf = (byte)BlockType.BirchLeaves; break;
-                case TreeType.Oak: trunk = 4 + (int)((rng >> 4) % 3); wood = (byte)BlockType.OakWood;
+                case TreeType.Oak: trunk = 3 + (int)((rng >> 4) % 3); wood = (byte)BlockType.OakWood;
                     leaf = (biome == BiomeId.AutumnForest) ? (byte)BlockType.AutumnLeaves : (byte)BlockType.OakLeaves; break;
                 case TreeType.Acacia: trunk = 4 + (int)(rng % 3); wood = (byte)BlockType.AcaciaWood; leaf = (byte)BlockType.AcaciaLeaves; break;
                 case TreeType.Jungle: trunk = 10 + (int)(rng % 12); wood = (byte)BlockType.JungleWood; leaf = (byte)BlockType.JungleLeaves; break;
