@@ -165,8 +165,6 @@ namespace LestingCraft
             {
                 vignette.active = true;
                 vignette.intensity.value = 0.16f;
-                vignette.roundness.value = 0.35f;
-                vignette.smoothness.value = 0.4f;
             }
             if (chromaticAberration != null)
             {
