@@ -735,7 +735,8 @@ namespace LestingCraft
                 var mesh = filter != null ? filter.sharedMesh : null;
                 int vertexCount = mesh != null ? mesh.vertexCount : -1;
                 string materialName = renderer.sharedMaterial != null ? renderer.sharedMaterial.name : "null";
-                int materialId = renderer.sharedMaterial != null ? renderer.sharedMaterial.GetInstanceID() : 0;
+                int materialId = renderer.sharedMaterial != null
+                    ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(renderer.sharedMaterial) : 0;
                 float diagnosticMode = renderer.sharedMaterial != null && renderer.sharedMaterial.shader != null &&
                     renderer.sharedMaterial.HasProperty("_DiagnosticMode")
                     ? renderer.sharedMaterial.GetFloat("_DiagnosticMode") : -1f;
