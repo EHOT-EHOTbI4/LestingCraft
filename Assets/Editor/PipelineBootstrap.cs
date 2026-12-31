@@ -79,7 +79,6 @@ namespace LestingCraft.Editor
                 importer.textureType = TextureImporterType.Default;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
                 importer.mipmapEnabled = true;
-                importer.textureWrapMode = TextureWrapMode.Repeat;
                 importer.SaveAndReimport();
             }
         }
