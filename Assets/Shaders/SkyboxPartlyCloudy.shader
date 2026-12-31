@@ -33,7 +33,7 @@ Shader "LestingCraft/Skybox/PartlyCloudy"
         struct Varyings
         {
             float4 positionCS : SV_POSITION;
-            float3 positionWS : TEXCOORD0;
+            float3 directionOS : TEXCOORD0;
         };
 
         Varyings vert(Attributes IN)
@@ -41,13 +41,16 @@ Shader "LestingCraft/Skybox/PartlyCloudy"
             Varyings OUT;
             VertexPositionInputs input = GetVertexPositionInputs(IN.positionOS.xyz);
             OUT.positionCS = input.positionCS;
-            OUT.positionWS = input.positionWS;
+            // Unity's skybox mesh is camera-centred. Use its object-space
+            // vertices as the view direction; world position would include
+            // the player's world offset and distort the panorama.
+            OUT.directionOS = IN.positionOS.xyz;
             return OUT;
         }
 
         half4 frag(Varyings IN) : SV_Target
         {
-            float3 direction = normalize(IN.positionWS);
+            float3 direction = normalize(IN.directionOS);
             // Equirectangular panorama lookup. The lower hemisphere is gently
             // replaced by the horizon tint so the HDRI's ground does not show
             // through a hole in the voxel world.

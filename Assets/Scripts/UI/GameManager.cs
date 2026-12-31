@@ -1,10 +1,14 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace LestingCraft
 {
     // Top-level game state machine: MainMenu -> Playing -> Paused.
     public class GameManager : MonoBehaviour
     {
+        // OnDestroy clears Instance explicitly; do not add generator-managed
+        // static cleanup that could change scene lifetime behavior.
+        [NoAutoStaticsCleanup]
         public static GameManager Instance { get; private set; }
 
         [Header("World spawn")]

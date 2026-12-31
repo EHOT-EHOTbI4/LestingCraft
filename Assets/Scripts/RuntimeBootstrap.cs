@@ -428,8 +428,12 @@ namespace LestingCraft
             {
                 Vector3 savedPosition = diagnosticCamera.transform.position;
                 Quaternion savedRotation = diagnosticCamera.transform.rotation;
-                diagnosticCamera.transform.position = new Vector3(sx, 220f, sz + 26f);
-                diagnosticCamera.transform.LookAt(new Vector3(sx, 52f, sz - 16f));
+                // Use the same loaded shoreline as the main capture. The old
+                // spawn coordinates (32,32) are outside the CI streaming area
+                // around (400,32), so these diagnostic frames contained only
+                // the sky/horizon color.
+                diagnosticCamera.transform.position = new Vector3(ciViewX, 220f, ciViewZ + 26f);
+                diagnosticCamera.transform.LookAt(new Vector3(ciViewX, 52f, ciViewZ - 16f));
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
@@ -471,7 +475,7 @@ namespace LestingCraft
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
 
-                var highRenderers = Object.FindObjectsOfType<MeshRenderer>();
+                var highRenderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
                 var highStates = new bool[highRenderers.Length];
                 for (int i = 0; i < highRenderers.Length; i++) highStates[i] = highRenderers[i].enabled;
                 chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 3);
@@ -555,6 +559,7 @@ namespace LestingCraft
             // Temporary isolation captures. Streaming is paused by the caller,
             // so every mode sees the same chunk meshes.
             var volume = Object.FindAnyObjectByType<Volume>();
+            bool oldVolumeEnabled = volume != null && volume.enabled;
             if (volume != null) volume.enabled = false;
             var player = Object.FindAnyObjectByType<PlayerController>();
             var camera = player != null ? player.ActiveCamera : Camera.main;
@@ -568,6 +573,7 @@ namespace LestingCraft
             }
             var ui = Object.FindAnyObjectByType<UIManager>();
             var canvas = ui != null ? ui.CanvasRoot : null;
+            bool oldCanvasActive = canvas != null && canvas.gameObject.activeSelf;
             if (canvas != null) canvas.gameObject.SetActive(false);
 
             for (int mode = 10; mode <= 12; mode++)
@@ -588,7 +594,7 @@ namespace LestingCraft
             }
 
             // Isolate opaque and leaf renderers without changing their meshes.
-            var renderers = Object.FindObjectsOfType<MeshRenderer>();
+            var renderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
             var states = new bool[renderers.Length];
             for (int i = 0; i < renderers.Length; i++) states[i] = renderers[i].enabled;
             chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 3);
@@ -660,13 +666,13 @@ namespace LestingCraft
             try { CaptureDiagnosticFrame("diagnostic_18.png"); }
             catch (System.Exception e) { File.WriteAllText("diagnostic_error.txt", $"lit isolation: {e}"); }
 
-            if (canvas != null) canvas.gameObject.SetActive(true);
+            if (canvas != null) canvas.gameObject.SetActive(oldCanvasActive);
             if (additional != null)
             {
                 additional.renderPostProcessing = oldPostProcessing;
                 additional.volumeLayerMask = oldVolumeMask;
             }
-            if (volume != null) volume.enabled = true;
+            if (volume != null) volume.enabled = oldVolumeEnabled;
         }
 
         static void CaptureDiagnosticFrame(string path)

@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace LestingCraft
 {
@@ -64,6 +65,8 @@ namespace LestingCraft
     public static class BlockDatabase
     {
         public const int Count = 38;
+        // Immutable block metadata is intentionally shared across Play sessions.
+        [NoAutoStaticsCleanup]
         public static readonly BlockDef[] Defs = Build();
 
         static BlockDef[] Build()

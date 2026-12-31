@@ -128,6 +128,21 @@ jobs:
             }
           }
 
+          # Runtime diagnostics are acceptance evidence, not optional noise.
+          # Do not let a green job hide a failed mesh/texture/diagnostic pass.
+          foreach ($file in @("build\StandaloneWindows64\chunkmanager_error.txt", "build\StandaloneWindows64\texture_error.txt", "build\StandaloneWindows64\diagnostic_error.txt")) {
+            if (Test-Path $file -And (Get-Item $file).Length -gt 0) {
+              Write-Host "::error::Unexpected runtime error file: $file"
+              Get-Content $file
+              exit 1
+            }
+          }
+
+          $statusFile = "build\StandaloneWindows64\screenshot_status.txt"
+          $statusOk = Test-Path $statusFile
+          if ($statusOk) { $statusOk = (Get-Content $statusFile -Raw).StartsWith("OK ") }
+          if (-not $statusOk) { Write-Host "::error::screenshot_status.txt does not report OK"; exit 1 }
+
           $shotInBuild = Test-Path "build\StandaloneWindows64\screenshot.png"
           if (-not $shotInBuild -and (Test-Path "screenshot.png")) {
             Move-Item -Path "screenshot.png" -Destination "build\StandaloneWindows64\screenshot.png" -Force
@@ -146,6 +161,10 @@ jobs:
           path: |
             build/StandaloneWindows64/screenshot.png
             build/StandaloneWindows64/screenshot_status.txt
+            build/StandaloneWindows64/screenshot_stdout.txt
+            build/StandaloneWindows64/screenshot_stderr.txt
+            build/StandaloneWindows64/chunkmanager_error.txt
+            build/StandaloneWindows64/texture_error.txt
             build/StandaloneWindows64/diagnostic_*.png
             build/StandaloneWindows64/diagnostic_error.txt
             build/StandaloneWindows64/mesh_validation.txt
