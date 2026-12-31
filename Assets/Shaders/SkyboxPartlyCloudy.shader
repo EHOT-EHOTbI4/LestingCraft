@@ -12,7 +12,10 @@ Shader "LestingCraft/Skybox/PartlyCloudy"
         {
             Cull Off
             ZWrite Off
-            ZTest Always
+            // URP draws the skybox after opaque geometry. Depth-test it so
+            // terrain and foliage remain visible; transparent water still
+            // draws afterward as usual.
+            ZTest LEqual
             HLSLPROGRAM
         #pragma vertex vert
         #pragma fragment frag
