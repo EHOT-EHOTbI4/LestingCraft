@@ -93,8 +93,8 @@ Shader "LestingCraft/VoxelLeaves"
                 bool internalFace = IN.faceFlag > 0.5;
                 // Leaf alpha is intentionally not used for clipping: these are
                 // solid voxel leaves, so every texel renders opaque material.
-                // Modes 20-23 remain temporary visual diagnostics; mode 23
-                // alone isolates internal faces by clipping the others.
+                // The mesher emits exposed surfaces only; the legacy diagnostic
+                // flag remains available for mesh inspection.
 
                 float3 albedo = alb.rgb;
                 float ao = nrm.a;
@@ -151,13 +151,21 @@ Shader "LestingCraft/VoxelLeaves"
                     half diagnosticNdotL = saturate(dot(-N, mainLight.direction));
                     return half4(diagnosticNdotL, diagnosticNdotL, diagnosticNdotL, 1.0);
                 }
-                half NdotL = saturate(dot(N, mainLight.direction));
-                half3 diffuse = albedo * mainLight.color * mainLight.shadowAttenuation * NdotL;
-                half3 ambient = albedo * (
-                    float3(0.42, 0.55, 0.72) * (0.45 + 0.25 * saturate(N.y)) +
-                    float3(0.20, 0.16, 0.11) * (0.25 - 0.15 * saturate(N.y)));
+                // Leaves are thin, two-sided surfaces. Wrapped diffuse and a
+                // small transmission term keep shaded foliage readable while
+                // retaining the direction of the sunlight.
+                half NdotL = dot(N, mainLight.direction);
+                half wrappedNdotL = saturate((NdotL + 0.35) / 1.35);
+                half3 diffuse = albedo * mainLight.color * mainLight.shadowAttenuation * wrappedNdotL;
+                float hemisphere = saturate(N.y * 0.5 + 0.5);
+                float3 skyFill = float3(0.68, 0.78, 0.92);
+                float3 groundFill = float3(0.38, 0.32, 0.26);
+                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere);
+                half backlit = pow(saturate(-NdotL), 1.5);
+                half3 transmitted = albedo * float3(0.35, 0.65, 0.25) *
+                    backlit * mainLight.shadowAttenuation * 0.35;
 
-                half3 color = (diffuse + ambient) * ao;
+                half3 color = (diffuse + ambient + transmitted) * ao;
                 color = MixFog(color, IN.fogFactor);
                 return half4(color, 1.0);
             }

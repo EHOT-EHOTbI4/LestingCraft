@@ -40,7 +40,8 @@ namespace LestingCraft
         Ash = 33,
         Bamboo = 34,
         MossyStone = 35,
-        AutumnLeaves = 36
+        AutumnLeaves = 36,
+        Planks = 37
     }
 
     public enum MeshCategory : byte { Opaque = 0, Leaf = 1, Liquid = 2 }
@@ -62,7 +63,7 @@ namespace LestingCraft
 
     public static class BlockDatabase
     {
-        public const int Count = 37;
+        public const int Count = 38;
         public static readonly BlockDef[] Defs = Build();
 
         static BlockDef[] Build()
@@ -111,6 +112,7 @@ namespace LestingCraft
             Set(34, "Bamboo", true, true, false, false, 0.7f, 0.85f, 0f, new Color(0.45f,0.62f,0.30f));
             Set(35, "MossyStone", true, true, false, false, 0.85f, 0.8f, 0f, new Color(0.35f,0.40f,0.30f));
             Set(36, "AutumnLeaves", true, false, false, true, 0.8f, 0.8f, 0f, new Color(0.78f,0.42f,0.12f));
+            Set(37, "Planks", true, true, false, false, 0.78f, 0.9f, 0f, new Color(0.56f,0.40f,0.24f));
             return d;
         }
 

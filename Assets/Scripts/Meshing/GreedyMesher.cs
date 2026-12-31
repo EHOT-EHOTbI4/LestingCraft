@@ -51,14 +51,14 @@ namespace LestingCraft
             bool FaceVisible(byte a, byte b)
             {
                 if (a == 0) return false;
-                // Transparent neighbours must not hide the surface behind
-                // them: leaves are cutout and water is blended. The reverse
-                // direction is culled so a solid face is not drawn twice.
+                // Water is blended, while the current leaf material is opaque.
+                // The reverse direction is culled so a solid face is not drawn
+                // twice; exposed leaf surfaces still use the leaf category.
                 if (IsLiquid(a)) return b == 0 || IsLeaf(b);
-                // Leaves are cutout, so a neighbouring leaf must not hide the
-                // surface behind it. Emit one positive-side face per interface;
-                // the halo ownership filter below prevents cross-chunk copies.
-                if (IsLeaf(a)) return b == 0 || IsLiquid(b) || IsLeaf(b);
+                // Foliage is rendered as opaque voxel material in the current
+                // leaf shader. Adjacent leaf blocks therefore hide their shared
+                // internal faces; only exposed surfaces need geometry.
+                if (IsLeaf(a)) return b == 0 || IsLiquid(b);
                 return b == 0 || IsLiquid(b) || IsLeaf(b);
             }
 
@@ -88,10 +88,10 @@ namespace LestingCraft
                             byte b = V(p.x + q.x, p.y + q.y, p.z + q.z);
 
                             int mc = 0;
-                            // Same-ID leaves still need an internal cutout
-                            // surface; opaque and liquid pairs keep the usual
-                            // one-face rule above.
-                            if (a != b || (IsLeaf(a) && IsLeaf(b)))
+                            // Use the usual one-face rule for every pair.
+                            // In particular, same-ID leaf interfaces are not
+                            // emitted as visible internal geometry.
+                            if (a != b)
                             {
                                 if (FaceVisible(a, b) && a != 0) mc = a;
                                 else if (FaceVisible(b, a) && b != 0) mc = -(int)b;
@@ -107,7 +107,9 @@ namespace LestingCraft
                                 if (owner < 0 || owner >= dims[d]) mc = 0;
                             }
                             mask[n] = mc;
-                            maskInternal[n] = mc != 0 && IsLeaf(a) && IsLeaf(b) ? (byte)1 : (byte)0;
+                            // Retain the diagnostic attribute for compatibility,
+                            // but do not create internal leaf interfaces.
+                            maskInternal[n] = 0;
                             n++;
                         }
 
@@ -189,8 +191,8 @@ namespace LestingCraft
             mb.uvs.Add(float2(w, 0));
             mb.uvs.Add(float2(0, hh));
             mb.uvs.Add(float2(w, hh));
-            // uv2.y marks an internal leaf interface. The leaf shader uses
-            // this as an opaque backing behind exterior alpha-cutout faces.
+            // uv2.y is retained as a diagnostic attribute. The production
+            // mesher emits exposed surfaces only, not internal leaf backing.
             float2 slice = float2(id, internalFace ? 1f : 0f);
             mb.uvs2.Add(slice); mb.uvs2.Add(slice); mb.uvs2.Add(slice); mb.uvs2.Add(slice);
 

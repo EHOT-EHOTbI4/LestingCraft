@@ -109,16 +109,16 @@ namespace LestingCraft
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
             light.shadows = LightShadows.Soft;
-            light.shadowStrength = 0.85f;
+            light.shadowStrength = 0.60f;
             light.shadowResolution = LightShadowResolution.High;
             // Positive depth bias and a texel-scaled normal bias prevent the
             // voxel surfaces from shadowing themselves. Negative/near-zero
             // values produce severe acne on large greedy-meshed faces.
             light.shadowBias = 0.05f;
             light.shadowNormalBias = 0.5f;
-            light.intensity = 2.6f;
-            light.color = new Color(1.0f, 0.94f, 0.84f);
-            lightGo.transform.rotation = Quaternion.Euler(55f, -35f, 0f);
+            light.intensity = 1.75f;
+            light.color = new Color(1.0f, 0.96f, 0.90f);
+            lightGo.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
 
             // ---- Menu camera (golden-hour fly-through behind main menu) ----
             var menuCamGo = new GameObject("MenuCamera");
@@ -197,18 +197,18 @@ namespace LestingCraft
             if (skyboxShader != null)
             {
                 var skyboxMat = new Material(skyboxShader) { name = "LC_GradientSkybox" };
-                skyboxMat.SetColor("_Tint", new Color(0.32f, 0.52f, 0.82f));
-                skyboxMat.SetColor("_Bottom", new Color(0.86f, 0.76f, 0.62f));
+                skyboxMat.SetColor("_Tint", new Color(0.24f, 0.47f, 0.78f));
+                skyboxMat.SetColor("_Bottom", new Color(0.82f, 0.86f, 0.88f));
                 RenderSettings.skybox = skyboxMat;
             }
 
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.38f, 0.48f, 0.62f);
-            RenderSettings.ambientIntensity = 0.35f;
+            RenderSettings.ambientLight = new Color(0.55f, 0.65f, 0.80f);
+            RenderSettings.ambientIntensity = 0.50f;
             RenderSettings.fog = true;
-            RenderSettings.fogColor = new Color(0.62f, 0.74f, 0.86f);
+            RenderSettings.fogColor = new Color(0.68f, 0.78f, 0.88f);
             RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogDensity = 0.006f;
+            RenderSettings.fogDensity = 0.0035f;
         }
     }
 
@@ -261,11 +261,9 @@ namespace LestingCraft
                 }
             }
 
-            // Reposition to an aerial overview shot. The default spawn is y=120
-            // looking horizontally — mostly sky. We keep the safe spawn height
-            // (y=120, above terrain) but aim the camera DOWN at the terrain so the
-            // world is visible. Pause the player first: its Update() would otherwise
-            // override the camera transform with mouse-look + walk physics.
+            // Reposition to a clear eye-level view of the spawn. Pause the player
+            // first: its Update() would otherwise override the camera transform
+            // with mouse-look + walk physics.
             float sx = Constants.ChunkWidth * 2f;
             float sz = Constants.ChunkDepth * 2f;
             if (gm != null && gm.Player != null)
@@ -274,12 +272,20 @@ namespace LestingCraft
                 var cam = gm.Player.ActiveCamera != null ? gm.Player.ActiveCamera : gm.Player.PlayerCamera;
                 if (cam != null)
                 {
-                    // A lower cinematic angle shows the terrain, trees and horizon
-                    // instead of only a top-down patch of voxel cubes.
-                    Vector3 shotPos = new Vector3(sx, 125f, sz + 48f);
+                    // Use a first-person eye-level view for the visual artifact.
+                    // GetSurfaceHeight includes tree tops, so query the camera's
+                    // own column; querying the spawn column can leave the camera
+                    // inside foliage when a nearby tree overhangs that column.
+                    int cameraX = (int)sx;
+                    int cameraZ = (int)sz + 8;
+                    int cameraSurfaceY = chunks != null ? chunks.GetSurfaceHeight(cameraX, cameraZ) : 104;
+                    int targetSurfaceY = chunks != null ? chunks.GetSurfaceHeight((int)sx, (int)sz) : 104;
+                    float feetY = cameraSurfaceY > 0 ? cameraSurfaceY : 104f;
+                    float targetY = targetSurfaceY > 0 ? targetSurfaceY : 104f;
+                    Vector3 shotPos = new Vector3(sx, feetY, cameraZ);
                     gm.Player.transform.position = shotPos;
                     cam.transform.position = shotPos + new Vector3(0f, 1.62f, 0f);
-                    cam.transform.LookAt(new Vector3(sx, 82f, sz - 32f));
+                    cam.transform.LookAt(new Vector3(sx, targetY + 2f, sz));
                 }
             }
 

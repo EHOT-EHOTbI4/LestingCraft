@@ -22,7 +22,7 @@ namespace LestingCraft
             (byte)BlockType.Cobblestone,
             (byte)BlockType.Sand,
             (byte)BlockType.Sandstone,
-            (byte)BlockType.OakWood,
+            (byte)BlockType.Planks,
             (byte)BlockType.OakLeaves,
             (byte)BlockType.Glowshroom
         };

@@ -227,29 +227,29 @@ namespace LestingCraft
             }
             if (t == TreeType.Conifer || t == TreeType.Sequoia)
             {
-                int layers = (t == TreeType.Sequoia) ? 10 : 5;
+                // A conifer is a continuous, tapered crown, not a stack of
+                // separated horizontal discs. The top is narrow and each
+                // successive layer grows wider, while adjacent layers overlap.
+                int layers = (t == TreeType.Sequoia) ? 14 : 9;
                 for (int i = 0; i < layers; i++)
                 {
-                    // Cap the radius so TreeMargin remains a complete bound.
-                    int r = layers - i;
-                    if (r > 5) r = 5;
-                    int ly = topAy - i * 2;
+                    int r = 1 + (i * 4) / (layers - 1);
+                    if (r > 5) r = 5; // keep the complete crown inside TreeMargin
+                    int ly = topAy - i;
                     for (int dx = -r; dx <= r; dx++)
                         for (int dz = -r; dz <= r; dz++)
                             if (dx * dx + dz * dz <= r * r + 1) SetH(v, W2, D2, H2, ax + dx, ly, az + dz, leaf);
                 }
                 return;
             }
-            // broadleaf blob
+            // Broadleaf crowns are rounded volumes rather than a few flat
+            // layers. Keep the same leaf block IDs and collision properties.
             int rad = (t == TreeType.Jungle) ? 3 : 2;
-            for (int dy = -rad; dy <= 1; dy++)
+            for (int dy = -rad; dy <= rad; dy++)
                 for (int dx = -rad; dx <= rad; dx++)
                     for (int dz = -rad; dz <= rad; dz++)
                         if (dx * dx + dy * dy + dz * dz <= rad * rad + 1)
-                        {
-                            int yy = topAy + dy;
-                            if (yy > topAy - 2) SetH(v, W2, D2, H2, ax + dx, yy, az + dz, leaf);
-                        }
+                            SetH(v, W2, D2, H2, ax + dx, topAy + dy, az + dz, leaf);
         }
     }
 }

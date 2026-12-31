@@ -165,13 +165,13 @@ namespace LestingCraft
             ApplyAIAsset(albedo, normalArr, BlockType.Snow, "snow_ice", 0.03f);
             ApplyAIAsset(albedo, normalArr, BlockType.Ice, "snow_ice", 0.20f);
             ApplyAIAsset(albedo, normalArr, BlockType.Water, "water_surface", 0.10f);
-            ApplyAIAsset(albedo, normalArr, BlockType.OakWood, "wooden_planks", 0.12f);
+            ApplyAIAsset(albedo, normalArr, BlockType.OakWood, "tree_bark", 0.10f);
             ApplyAIAsset(albedo, normalArr, BlockType.OakLeaves, "forest_leaves", 0.08f);
             ApplyAIAsset(albedo, normalArr, BlockType.PineWood, "tree_bark", 0.12f);
             ApplyAIAsset(albedo, normalArr, BlockType.PineLeaves, "forest_leaves", 0.22f);
             ApplyAIAsset(albedo, normalArr, BlockType.BirchWood, "tree_bark", 0.08f);
             ApplyAIAsset(albedo, normalArr, BlockType.BirchLeaves, "forest_leaves", 0.12f);
-            ApplyAIAsset(albedo, normalArr, BlockType.AcaciaWood, "wooden_planks", 0.12f);
+            ApplyAIAsset(albedo, normalArr, BlockType.AcaciaWood, "tree_bark", 0.10f);
             ApplyAIAsset(albedo, normalArr, BlockType.AcaciaLeaves, "forest_leaves", 0.25f);
             ApplyAIAsset(albedo, normalArr, BlockType.JungleWood, "tree_bark", 0.10f);
             ApplyAIAsset(albedo, normalArr, BlockType.JungleLeaves, "forest_leaves", 0.18f);
@@ -193,6 +193,7 @@ namespace LestingCraft
             ApplyAIAsset(albedo, normalArr, BlockType.Bamboo, "tree_bark", 0.25f);
             ApplyAIAsset(albedo, normalArr, BlockType.MossyStone, "cobblestone", 0.25f);
             ApplyAIAsset(albedo, normalArr, BlockType.AutumnLeaves, "forest_leaves", 0.45f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Planks, "wooden_planks", 0.04f);
         }
 
         static void ApplyAIAsset(Texture2DArray albedo, Texture2DArray normalArr,

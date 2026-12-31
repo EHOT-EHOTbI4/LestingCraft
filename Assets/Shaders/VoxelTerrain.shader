@@ -81,6 +81,12 @@ Shader "LestingCraft/VoxelTerrain"
             half4 frag(Varyings IN) : SV_Target
             {
                 uint slice = (uint)(IN.slice + 0.5);
+                // Grass has a living top and a soil profile on its sides and
+                // underside. Keep the block ID for gameplay, but use the dirt
+                // material slice for non-horizontal faces.
+                float3 faceNormal = normalize(IN.normalWS);
+                if (faceNormal.y < 0.5f && (slice == 1 || slice == 24 || slice == 30))
+                    slice = 2;
                 float2 uvr = frac(IN.uv);
                 float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
                 float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
@@ -127,9 +133,12 @@ Shader "LestingCraft/VoxelTerrain"
                 half NdotL = saturate(dot(N, mainLight.direction));
                 half3 diffuse = albedo * mainLight.color * mainLight.shadowAttenuation * mainLight.distanceAttenuation * NdotL;
 
-                half3 ambient = albedo * (
-                    float3(0.42, 0.55, 0.72) * (0.45 + 0.25 * saturate(N.y)) +
-                    float3(0.20, 0.16, 0.11) * (0.25 - 0.15 * saturate(N.y)));
+                // Sky and earth bounce fill shaded faces without flattening
+                // the directional sunlight or eliminating cast shadows.
+                float hemisphere = saturate(N.y * 0.5 + 0.5);
+                float3 skyFill = float3(0.58, 0.68, 0.82);
+                float3 groundFill = float3(0.30, 0.25, 0.20);
+                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 0.90;
                 float3 viewDir = normalize(GetWorldSpaceViewDir(IN.positionWS));
                 float3 hVec = normalize(mainLight.direction + viewDir);
                 float spec = pow(saturate(dot(N, hVec)), lerp(8.0, 64.0, 1.0 - roughness)) * (1.0 - roughness);
