@@ -39,6 +39,7 @@ namespace LestingCraft.Editor
         public static void EnsureProject()
         {
             EnsureDirectories();
+            EnsureAITextures();
             EnsurePipelineAsset();
             EnsureScene();
             EnsureShaderMaterials();
@@ -64,6 +65,25 @@ namespace LestingCraft.Editor
             Directory.CreateDirectory(Path.GetDirectoryName("Assets/Resources/LC/Mat_VoxelTerrain.mat"));
         }
 
+        static void EnsureAITextures()
+        {
+            const string folder = "Assets/Resources/Textures/AI";
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { folder });
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (importer == null) continue;
+                importer.isReadable = true;
+                importer.textureType = TextureImporterType.Default;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.mipmapEnabled = true;
+                importer.textureWrapMode = TextureWrapMode.Repeat;
+                importer.SaveAndReimport();
+            }
+        }
+
         static UniversalRenderPipelineAsset EnsurePipelineAsset()
         {
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelineAssetPath);
@@ -82,7 +102,7 @@ namespace LestingCraft.Editor
             }
 
             pipeline.renderScale = 1.0f;
-            pipeline.shadowDistance = 160f;
+            pipeline.shadowDistance = 220f;
             pipeline.shadowCascadeCount = 4;
 
             UniversalRendererData rendererData = null;

@@ -24,12 +24,16 @@ namespace LestingCraft
             return m;
         }
 
-        public static Material CreateWater(Color shallow, Color deep, bool isLava)
+        public static Material CreateWater(Color shallow, Color deep, bool isLava,
+            Texture2DArray albedo = null, Texture2DArray normal = null)
         {
             var m = NewMaterial(Shader.Find("LestingCraft/VoxelWater"), "LC/Mat_VoxelWater", isLava ? "LC_VoxelLava" : "LC_VoxelWater");
             m.SetColor(Shader.PropertyToID("_ShallowColor"), shallow);
             m.SetColor(Shader.PropertyToID("_DeepColor"), deep);
             m.SetFloat(Shader.PropertyToID("_Lava"), isLava ? 1f : 0f);
+            m.SetFloat(Shader.PropertyToID("_WaterSlice"), isLava ? (float)BlockType.Lava : (float)BlockType.Water);
+            if (albedo != null) m.SetTexture(Shader.PropertyToID("_AlbedoArray"), albedo);
+            if (normal != null) m.SetTexture(Shader.PropertyToID("_NormalArray"), normal);
             return m;
         }
 

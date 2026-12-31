@@ -92,10 +92,10 @@ namespace LestingCraft
             LeafMaterial = MaterialFactory.CreateLeaf(albedo, normal);
             WaterMaterial = MaterialFactory.CreateWater(
                 new Color(0.25f, 0.70f, 0.80f, 1f),
-                new Color(0.02f, 0.18f, 0.35f, 1f), false);
+                new Color(0.02f, 0.18f, 0.35f, 1f), false, albedo, normal);
             LavaMaterial = MaterialFactory.CreateWater(
                 new Color(1.0f, 0.40f, 0.05f, 1f),
-                new Color(0.35f, 0.05f, 0.0f, 1f), true);
+                new Color(0.35f, 0.05f, 0.0f, 1f), true, albedo, normal);
             _materialsReady = true;
         }
 

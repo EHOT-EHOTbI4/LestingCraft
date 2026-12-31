@@ -109,16 +109,16 @@ namespace LestingCraft
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
             light.shadows = LightShadows.Soft;
-            light.shadowStrength = 0.9f;
+            light.shadowStrength = 0.85f;
             light.shadowResolution = LightShadowResolution.High;
             // Positive depth bias and a texel-scaled normal bias prevent the
             // voxel surfaces from shadowing themselves. Negative/near-zero
             // values produce severe acne on large greedy-meshed faces.
             light.shadowBias = 0.05f;
             light.shadowNormalBias = 0.5f;
-            light.intensity = 2.2f;
-            light.color = new Color(1.0f, 0.96f, 0.88f);
-            lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            light.intensity = 2.6f;
+            light.color = new Color(1.0f, 0.94f, 0.84f);
+            lightGo.transform.rotation = Quaternion.Euler(55f, -35f, 0f);
 
             // ---- Menu camera (golden-hour fly-through behind main menu) ----
             var menuCamGo = new GameObject("MenuCamera");
@@ -141,6 +141,43 @@ namespace LestingCraft
             profile.Add<ColorAdjustments>();
             profile.Add<Vignette>();
             profile.Add<ChromaticAberration>();
+
+            var bloom = profile.Get<Bloom>();
+            if (bloom != null)
+            {
+                bloom.active = true;
+                bloom.threshold.value = 1.15f;
+                bloom.intensity.value = 0.22f;
+                bloom.scatter.value = 0.7f;
+            }
+            var tonemapping = profile.Get<Tonemapping>();
+            if (tonemapping != null)
+            {
+                tonemapping.active = true;
+                tonemapping.mode.value = TonemappingMode.ACES;
+            }
+            var colorAdjustments = profile.Get<ColorAdjustments>();
+            if (colorAdjustments != null)
+            {
+                colorAdjustments.active = true;
+                colorAdjustments.postExposure.value = 0.0f;
+                colorAdjustments.saturation.value = 5.0f;
+                colorAdjustments.contrast.value = 2.0f;
+            }
+            var vignette = profile.Get<Vignette>();
+            if (vignette != null)
+            {
+                vignette.active = true;
+                vignette.intensity.value = 0.16f;
+                vignette.roundness.value = 0.35f;
+                vignette.smoothness.value = 0.4f;
+            }
+            var chromaticAberration = profile.Get<ChromaticAberration>();
+            if (chromaticAberration != null)
+            {
+                chromaticAberration.active = true;
+                chromaticAberration.intensity.value = 0.04f;
+            }
 
             // ---- assign references ----
             gm.Chunks = chunkMgr;
@@ -167,10 +204,18 @@ namespace LestingCraft
             if (skyboxShader != null)
             {
                 var skyboxMat = new Material(skyboxShader) { name = "LC_GradientSkybox" };
-                skyboxMat.SetColor("_Tint", new Color(0.45f, 0.62f, 0.90f));
-                skyboxMat.SetColor("_Bottom", new Color(0.95f, 0.78f, 0.55f));
+                skyboxMat.SetColor("_Tint", new Color(0.32f, 0.52f, 0.82f));
+                skyboxMat.SetColor("_Bottom", new Color(0.86f, 0.76f, 0.62f));
                 RenderSettings.skybox = skyboxMat;
             }
+
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.38f, 0.48f, 0.62f);
+            RenderSettings.ambientIntensity = 0.35f;
+            RenderSettings.fog = true;
+            RenderSettings.fogColor = new Color(0.62f, 0.74f, 0.86f);
+            RenderSettings.fogMode = FogMode.Exponential;
+            RenderSettings.fogDensity = 0.006f;
         }
     }
 
@@ -236,11 +281,12 @@ namespace LestingCraft
                 var cam = gm.Player.ActiveCamera != null ? gm.Player.ActiveCamera : gm.Player.PlayerCamera;
                 if (cam != null)
                 {
-                    // camera back + up from spawn, looking down at the terrain ahead
-                    Vector3 shotPos = new Vector3(sx, 120f, sz + 26f);
+                    // A lower cinematic angle shows the terrain, trees and horizon
+                    // instead of only a top-down patch of voxel cubes.
+                    Vector3 shotPos = new Vector3(sx, 125f, sz + 48f);
                     gm.Player.transform.position = shotPos;
                     cam.transform.position = shotPos + new Vector3(0f, 1.62f, 0f);
-                    cam.transform.LookAt(new Vector3(sx, 52f, sz - 16f));
+                    cam.transform.LookAt(new Vector3(sx, 82f, sz - 32f));
                 }
             }
 

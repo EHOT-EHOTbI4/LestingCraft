@@ -71,6 +71,19 @@ Shader "LestingCraft/VoxelLeaves"
                 return OUT;
             }
 
+            float3 PerturbNormal(float3 N, float3 normalSample)
+            {
+                float3 tn = normalSample * 2.0 - 1.0;
+                tn.xy *= 0.35;
+                float3 T;
+                if (abs(N.y) > 0.5) T = float3(1, 0, 0);
+                else if (abs(N.x) > 0.5) T = float3(0, 0, 1);
+                else T = float3(1, 0, 0);
+                T = normalize(T - N * dot(N, T));
+                float3 B = normalize(cross(N, T));
+                return normalize(T * tn.x + B * tn.y + N * tn.z);
+            }
+
             half4 frag(Varyings IN, bool isFront : SV_IsFrontFace) : SV_Target
             {
                 uint slice = (uint)(IN.slice + 0.5);
@@ -89,6 +102,7 @@ Shader "LestingCraft/VoxelLeaves"
                 // Internal cutout faces are single-sided geometry viewed from
                 // either side. Keep their lighting normal facing the viewer.
                 if (!isFront) N = -N;
+                N = PerturbNormal(N, nrm.xyz);
 
                 if (_DiagnosticMode > 22.5 && _DiagnosticMode < 23.5)
                 {
@@ -139,7 +153,9 @@ Shader "LestingCraft/VoxelLeaves"
                 }
                 half NdotL = saturate(dot(N, mainLight.direction));
                 half3 diffuse = albedo * mainLight.color * mainLight.shadowAttenuation * NdotL;
-                half3 ambient = albedo * (0.4 + 0.2 * saturate(N.y));
+                half3 ambient = albedo * (
+                    float3(0.42, 0.55, 0.72) * (0.45 + 0.25 * saturate(N.y)) +
+                    float3(0.20, 0.16, 0.11) * (0.25 - 0.15 * saturate(N.y)));
 
                 half3 color = (diffuse + ambient) * ao;
                 color = MixFog(color, IN.fogFactor);

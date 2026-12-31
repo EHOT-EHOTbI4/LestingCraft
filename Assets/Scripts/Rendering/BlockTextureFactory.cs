@@ -6,27 +6,30 @@ using LestingCraft;
 
 namespace LestingCraft
 {
-    // Procedurally builds the Texture2DArrays that the voxel shaders sample:
+    // Builds the Texture2DArrays that the voxel shaders sample:
     //   _AlbedoArray : slice = block id; rgb = albedo, a = roughness (or cutout mask for leaves)
     //   _NormalArray : slice = block id; rgb = normal,    a = ambient occlusion
-    // Generated at runtime once at startup so the repo stays free of binary texture assets.
+    // AI-generated albedo assets are overlaid on the procedural fallback at
+    // startup. Missing assets never prevent the game from starting.
     public static class BlockTextureFactory
     {
-        public const int TexSize = 16;
+        public const int TexSize = 128;
         public const int SliceCount = 64; // power-of-two slice capacity
 
         public static (Texture2DArray albedo, Texture2DArray normal) Build()
         {
             var albedo = new Texture2DArray(TexSize, TexSize, SliceCount,
-                TextureFormat.RGBA32, false, false);
+                TextureFormat.RGBA32, true, false);
             var normalArr = new Texture2DArray(TexSize, TexSize, SliceCount,
-                TextureFormat.RGBA32, false, false);
+                TextureFormat.RGBA32, true, true);
 
             albedo.wrapMode = TextureWrapMode.Repeat;
             albedo.filterMode = FilterMode.Bilinear;
-            
+            albedo.anisoLevel = 4;
+
             normalArr.wrapMode = TextureWrapMode.Repeat;
             normalArr.filterMode = FilterMode.Bilinear;
+            normalArr.anisoLevel = 4;
             
 
             for (int id = 0; id < BlockDatabase.Count; id++)
@@ -35,6 +38,8 @@ namespace LestingCraft
             // fill remaining slices with a neutral block so out-of-range ids don't sample garbage
             for (int id = BlockDatabase.Count; id < SliceCount; id++)
                 FillSlice(albedo, normalArr, id, BlockType.Stone);
+
+            ApplyAIAssets(albedo, normalArr);
 
             // upload pixel data to the GPU
             albedo.Apply();
@@ -149,6 +154,110 @@ namespace LestingCraft
 
             albedo.SetPixels32(colors, id, 0);
             normalArr.SetPixels32(normals, id, 0);
+        }
+
+        static void ApplyAIAssets(Texture2DArray albedo, Texture2DArray normalArr)
+        {
+            ApplyAIAsset(albedo, normalArr, BlockType.Grass, "grass_terrain", 0.04f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Dirt, "dirt_soil", 0.10f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Stone, "stone_rock", 0.10f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Sand, "sand_terrain", 0.04f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Snow, "snow_ice", 0.03f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Ice, "snow_ice", 0.20f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Water, "water_surface", 0.10f);
+            ApplyAIAsset(albedo, normalArr, BlockType.OakWood, "wooden_planks", 0.12f);
+            ApplyAIAsset(albedo, normalArr, BlockType.OakLeaves, "forest_leaves", 0.08f);
+            ApplyAIAsset(albedo, normalArr, BlockType.PineWood, "tree_bark", 0.12f);
+            ApplyAIAsset(albedo, normalArr, BlockType.PineLeaves, "forest_leaves", 0.22f);
+            ApplyAIAsset(albedo, normalArr, BlockType.BirchWood, "tree_bark", 0.08f);
+            ApplyAIAsset(albedo, normalArr, BlockType.BirchLeaves, "forest_leaves", 0.12f);
+            ApplyAIAsset(albedo, normalArr, BlockType.AcaciaWood, "wooden_planks", 0.12f);
+            ApplyAIAsset(albedo, normalArr, BlockType.AcaciaLeaves, "forest_leaves", 0.25f);
+            ApplyAIAsset(albedo, normalArr, BlockType.JungleWood, "tree_bark", 0.10f);
+            ApplyAIAsset(albedo, normalArr, BlockType.JungleLeaves, "forest_leaves", 0.18f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Sandstone, "sand_terrain", 0.10f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Terracotta, "dirt_soil", 0.25f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Clay, "dirt_soil", 0.18f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Basalt, "stone_rock", 0.30f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Obsidian, "stone_rock", 0.35f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Mycelium, "grass_terrain", 0.25f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Glowshroom, "forest_leaves", 0.35f);
+            ApplyAIAsset(albedo, normalArr, BlockType.CoralSand, "sand_terrain", 0.06f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Gravel, "stone_rock", 0.18f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Cobblestone, "cobblestone", 0.10f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Bedrock, "stone_rock", 0.35f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Podzol, "dirt_soil", 0.15f);
+            ApplyAIAsset(albedo, normalArr, BlockType.PackedIce, "snow_ice", 0.25f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Permafrost, "snow_ice", 0.20f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Ash, "stone_rock", 0.30f);
+            ApplyAIAsset(albedo, normalArr, BlockType.Bamboo, "tree_bark", 0.25f);
+            ApplyAIAsset(albedo, normalArr, BlockType.MossyStone, "cobblestone", 0.25f);
+            ApplyAIAsset(albedo, normalArr, BlockType.AutumnLeaves, "forest_leaves", 0.45f);
+        }
+
+        static void ApplyAIAsset(Texture2DArray albedo, Texture2DArray normalArr,
+            BlockType block, string assetName, float tintStrength)
+        {
+            Texture2D source = Resources.Load<Texture2D>("Textures/AI/" + assetName);
+            if (source == null)
+            {
+                Debug.LogWarning("[LestingCraft] AI texture missing, using procedural fallback: " + assetName);
+                return;
+            }
+            if (source.width != TexSize || source.height != TexSize)
+            {
+                Debug.LogWarning($"[LestingCraft] AI texture {assetName} has unexpected size {source.width}x{source.height}.");
+                return;
+            }
+
+            Color32[] sourcePixels = source.GetPixels32();
+            if (sourcePixels == null || sourcePixels.Length != TexSize * TexSize) return;
+
+            var def = BlockDatabase.Get((byte)block);
+            Color tint = Color.Lerp(Color.white, def.tint, tintStrength);
+            var colors = new Color32[TexSize * TexSize];
+            var height = new float[TexSize * TexSize];
+
+            for (int i = 0; i < sourcePixels.Length; i++)
+            {
+                Color32 p = sourcePixels[i];
+                float r = p.r / 255f;
+                float g = p.g / 255f;
+                float b = p.b / 255f;
+                height[i] = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+                colors[i] = ToColor32(new Color(
+                    Mathf.Clamp01(r * tint.r),
+                    Mathf.Clamp01(g * tint.g),
+                    Mathf.Clamp01(b * tint.b),
+                    def.leaf ? 1f : def.roughness));
+            }
+
+            albedo.SetPixels32(colors, (int)block, 0);
+            normalArr.SetPixels32(BuildNormalMap(height, def), (int)block, 0);
+        }
+
+        static Color32[] BuildNormalMap(float[] height, BlockDef def)
+        {
+            var result = new Color32[height.Length];
+            float strength = 2.0f + (1f - def.roughness) * 2.0f;
+            float baseAo = Mathf.Lerp(1f, def.ao, 0.25f);
+
+            float H(int x, int y) => height[((y + TexSize) % TexSize) * TexSize + ((x + TexSize) % TexSize)];
+
+            for (int y = 0; y < TexSize; y++)
+            {
+                for (int x = 0; x < TexSize; x++)
+                {
+                    int i = y * TexSize + x;
+                    float dx = (H(x + 1, y) - H(x - 1, y)) * strength;
+                    float dy = (H(x, y + 1) - H(x, y - 1)) * strength;
+                    float3 n = normalize(new float3(-dx, -dy, 1f));
+                    float ao = Mathf.Clamp01(baseAo * (0.94f + 0.06f * height[i]));
+                    result[i] = ToColor32(new Color(
+                        n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, ao));
+                }
+            }
+            return result;
         }
 
         static Color32 ToColor32(Color c)
