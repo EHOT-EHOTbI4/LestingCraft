@@ -284,11 +284,16 @@ namespace LestingCraft
 
             Color32[] sourcePixels = source.GetPixels32();
             if (sourcePixels == null || sourcePixels.Length != TexSize * TexSize) return;
+            Color32[] proceduralPixels = albedo.GetPixels32((int)block, 0);
+            if (proceduralPixels == null || proceduralPixels.Length != TexSize * TexSize) return;
 
             var def = BlockDatabase.Get((byte)block);
             Color tint = Color.Lerp(Color.white, def.tint, tintStrength);
             var colors = new Color32[TexSize * TexSize];
             var height = new float[TexSize * TexSize];
+            // Keep some procedural grain under the AI overlay. Replacing the
+            // whole ground slice made large faces look blurred and repetitive.
+            float sourceWeight = def.leaf ? 1f : 0.72f;
 
             for (int i = 0; i < sourcePixels.Length; i++)
             {
@@ -297,11 +302,12 @@ namespace LestingCraft
                 float g = p.g / 255f;
                 float b = p.b / 255f;
                 height[i] = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-                colors[i] = ToColor32(new Color(
+                Color sourceColor = new Color(
                     Mathf.Clamp01(r * tint.r),
                     Mathf.Clamp01(g * tint.g),
                     Mathf.Clamp01(b * tint.b),
-                    def.leaf ? 1f : def.roughness));
+                    def.leaf ? 1f : def.roughness);
+                colors[i] = ToColor32(Color.Lerp(proceduralPixels[i], sourceColor, sourceWeight));
             }
 
             albedo.SetPixels32(colors, (int)block, 0);

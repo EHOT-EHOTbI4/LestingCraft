@@ -205,19 +205,22 @@ Shader "LestingCraft/VoxelLeaves"
                 // small transmission term keep shaded foliage readable while
                 // retaining the direction of the sunlight.
                 half NdotL = dot(N, mainLight.direction);
-                half wrappedNdotL = saturate((NdotL + 0.35) / 1.35);
-                // Dense voxel canopies otherwise shadow every internal layer
-                // to black. Retain shadow direction while keeping a readable
-                // translucent-fill floor in deep shade.
-                half leafShadow = lerp(0.55, 1.0, mainLight.shadowAttenuation);
+                // Keep a small two-sided fill for plants, but do not wash out
+                // the directional shading of dense voxel crowns.
+                float wrap = groundDetail ? 0.22 : 0.10;
+                half wrappedNdotL = saturate((NdotL + wrap) / (1.0 + wrap));
+                half shadowFloor = groundDetail ? 0.72 : 0.78;
+                half leafShadow = lerp(shadowFloor, 1.0, mainLight.shadowAttenuation);
                 half3 diffuse = albedo * mainLight.color * leafShadow * wrappedNdotL;
                 float hemisphere = saturate(N.y * 0.5 + 0.5);
                 float3 skyFill = float3(0.75, 0.85, 1.00);
                 float3 groundFill = float3(0.50, 0.45, 0.38);
-                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 0.95;
+                float ambientStrength = groundDetail ? 0.48 : 0.38;
+                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * ambientStrength;
                 half backlit = pow(saturate(-NdotL), 1.5);
+                float transmissionStrength = groundDetail ? 0.22 : 0.16;
                 half3 transmitted = albedo * float3(0.35, 0.65, 0.25) *
-                    backlit * leafShadow * 0.35;
+                    backlit * leafShadow * transmissionStrength;
 
                 half3 color = (diffuse + ambient + transmitted) * ao;
                 color = MixFog(color, IN.fogFactor);

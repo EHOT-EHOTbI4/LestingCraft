@@ -109,14 +109,14 @@ namespace LestingCraft
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
             light.shadows = LightShadows.Soft;
-            light.shadowStrength = 0.50f;
+            light.shadowStrength = 0.68f;
             light.shadowResolution = LightShadowResolution.High;
             // Positive depth bias and a texel-scaled normal bias prevent the
             // voxel surfaces from shadowing themselves. Negative/near-zero
             // values produce severe acne on large greedy-meshed faces.
             light.shadowBias = 0.08f;
             light.shadowNormalBias = 0.65f;
-            light.intensity = 1.05f;
+            light.intensity = 1.15f;
             light.color = new Color(1.0f, 0.98f, 0.95f);
             // Keep the sun behind the CI camera's left shoulder. The capture
             // looks toward +X, so the visible -X faces receive direct light.
@@ -159,8 +159,8 @@ namespace LestingCraft
             if (colorAdjustments != null)
             {
                 colorAdjustments.active = true;
-                colorAdjustments.postExposure.value = -0.35f;
-                colorAdjustments.saturation.value = 1.05f;
+                colorAdjustments.postExposure.value = -0.25f;
+                colorAdjustments.saturation.value = 1.0f;
                 colorAdjustments.contrast.value = 4f;
             }
             if (vignette != null)
@@ -221,7 +221,7 @@ namespace LestingCraft
 
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.36f, 0.43f, 0.56f);
-            RenderSettings.ambientIntensity = 0.32f;
+            RenderSettings.ambientIntensity = 0.25f;
             RenderSettings.fog = true;
             RenderSettings.fogColor = new Color(0.68f, 0.78f, 0.88f);
             RenderSettings.fogMode = FogMode.Exponential;

@@ -81,6 +81,22 @@ Shader "LestingCraft/VoxelTerrain"
                 return normalize(T * tn.x + B * tn.y + N * tn.z);
             }
 
+            float LC_Hash12(float2 p)
+            {
+                float3 p3 = frac(float3(p.xyx) * 0.1031);
+                p3 += dot(p3, p3.yzx + 33.33);
+                return frac((p3.x + p3.y) * p3.z);
+            }
+
+            float LC_Noise2(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = fract(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(LC_Hash12(i), LC_Hash12(i + float2(1, 0)), f.x),
+                    lerp(LC_Hash12(i + float2(0, 1)), LC_Hash12(i + float2(1, 1)), f.x), f.y);
+            }
+
             half4 frag(Varyings IN) : SV_Target
             {
                 uint sourceSlice = (uint)(IN.slice + 0.5);
@@ -134,6 +150,23 @@ Shader "LestingCraft/VoxelTerrain"
                     biomeTint = float3(1.0f, 1.0f, 1.0f);
                 albedo *= biomeTint;
 
+                // Low-frequency world-space variation breaks up the visible
+                // tiling without frac()-ing greedy UVs or destroying mipmaps.
+                // It is deliberately subtle and works on every block face.
+                float2 variationPos = abs(faceNormal.y) > 0.5 ? IN.positionWS.xz :
+                    (abs(faceNormal.x) > abs(faceNormal.z) ? IN.positionWS.zy : IN.positionWS.xy);
+                float macroVariation = LC_Noise2(variationPos * 0.17f + float2(11.3, 7.1));
+                float fineVariation = LC_Noise2(variationPos * 1.31f + float2(3.7, 19.2));
+                float tileVariation = LC_Hash12(floor(variationPos) +
+                    float2(sourceSlice * 17.0, sourceSlice * 31.0));
+                albedo *= lerp(0.91f, 1.09f, macroVariation) *
+                    lerp(0.97f, 1.03f, fineVariation) * lerp(0.97f, 1.03f, tileVariation);
+                if (sourceSlice == 1 && faceNormal.y > 0.5)
+                {
+                    float3 dryGrass = float3(1.08, 1.0, 0.88);
+                    albedo = lerp(albedo, albedo * dryGrass, macroVariation * 0.35);
+                }
+
                 // Cascaded shadow coordinates must be evaluated per pixel.
                 // Interpolating them from large greedy-mesh vertices selects
                 // incorrect cascades and produces acne/large dark patches.
@@ -165,7 +198,7 @@ Shader "LestingCraft/VoxelTerrain"
                 float hemisphere = saturate(N.y * 0.5 + 0.5);
                 float3 skyFill = float3(0.62, 0.72, 0.86);
                 float3 groundFill = float3(0.42, 0.36, 0.30);
-                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 0.72;
+                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 0.46;
                 float3 viewDir = normalize(GetWorldSpaceViewDir(IN.positionWS));
                 float3 hVec = normalize(mainLight.direction + viewDir);
                 float spec = pow(saturate(dot(N, hVec)), lerp(8.0, 64.0, 1.0 - roughness)) * (1.0 - roughness);
