@@ -332,6 +332,31 @@ namespace LestingCraft
             CaptureFrame("screenshot_noshadow.png", chunks, cam);
             if (sun != null) sun.shadows = oldSunShadows;
 
+            // Lighting diagnostics use the same full scene and camera. They
+            // distinguish a missing shadow map from a lighting/color-grade
+            // problem without changing the acceptance screenshot.
+            var opaqueForLight = chunks.OpaqueMaterial;
+            var leafForLight = chunks.LeafMaterial;
+            float oldOpaqueLightMode = opaqueForLight != null && opaqueForLight.HasProperty("_DiagnosticMode")
+                ? opaqueForLight.GetFloat("_DiagnosticMode") : 0f;
+            float oldLeafLightMode = leafForLight != null && leafForLight.HasProperty("_DiagnosticMode")
+                ? leafForLight.GetFloat("_DiagnosticMode") : 0f;
+            if (opaqueForLight != null) opaqueForLight.SetFloat("_DiagnosticMode", 4f);
+            if (leafForLight != null) leafForLight.SetFloat("_DiagnosticMode", 4f);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            CaptureFrame("diagnostic_light_shadow.png", chunks, cam);
+            if (opaqueForLight != null) opaqueForLight.SetFloat("_DiagnosticMode", 6f);
+            if (leafForLight != null) leafForLight.SetFloat("_DiagnosticMode", 6f);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            CaptureFrame("diagnostic_light_ndotl.png", chunks, cam);
+            if (opaqueForLight != null) opaqueForLight.SetFloat("_DiagnosticMode", oldOpaqueLightMode);
+            if (leafForLight != null) leafForLight.SetFloat("_DiagnosticMode", oldLeafLightMode);
+            yield return new WaitForEndOfFrame();
+
             var leafRenderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude);
             var leafStates = new bool[leafRenderers.Length];
             for (int i = 0; i < leafRenderers.Length; i++)

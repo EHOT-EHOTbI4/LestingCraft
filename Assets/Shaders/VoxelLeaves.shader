@@ -225,5 +225,95 @@ Shader "LestingCraft/VoxelLeaves"
             }
             ENDHLSL
         }
+
+        // Foliage and small plants must participate in the main light's
+        // shadow map. The cutout test is shared with ForwardLit so a blade
+        // casts a blade-shaped shadow instead of a solid quad shadow.
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull Back
+            HLSLPROGRAM
+            #pragma vertex ShadowPassVertex
+            #pragma fragment ShadowPassFragment
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
+            TEXTURE2D_ARRAY(_AlbedoArray);
+            SAMPLER(sampler_AlbedoArray);
+            float _WindStrength;
+            float _CutoutMinSlice;
+            float _CutoutMaxSlice;
+            float3 _LightDirection;
+            float3 _LightPosition;
+
+            struct ShadowAttributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                float2 uv2 : TEXCOORD1;
+            };
+
+            struct ShadowVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float slice : TEXCOORD1;
+                float faceFlag : TEXCOORD2;
+            };
+
+            ShadowVaryings ShadowPassVertex(ShadowAttributes input)
+            {
+                ShadowVaryings output;
+                float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
+                bool customDetail = input.uv2.y >= 1.5;
+                bool groundDetail = customDetail ||
+                    (input.uv2.x >= _CutoutMinSlice && input.uv2.x <= _CutoutMaxSlice);
+                float detailHeight = groundDetail ? saturate(input.uv.y) : 0.0;
+                float wind = sin(_Time.y * 1.6 + posWS.x * 0.35 + posWS.z * 0.35);
+                float treeSway = groundDetail ? 0.0 : wind * _WindStrength * 0.08;
+                float detailSway = wind * _WindStrength * 0.32 * detailHeight;
+                posWS.x += treeSway + detailSway;
+                posWS.z += cos(_Time.y * 1.3 + posWS.z * 0.3) *
+                    (_WindStrength * (groundDetail ? 0.24f : 0.06f) * (groundDetail ? detailHeight : 1.0));
+
+                float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+                #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+                float3 lightDirectionWS = normalize(_LightPosition - posWS);
+                #else
+                float3 lightDirectionWS = _LightDirection;
+                #endif
+                posWS = ApplyShadowBias(posWS, normalWS, lightDirectionWS);
+                output.positionCS = TransformWorldToHClip(posWS);
+                #if UNITY_REVERSED_Z
+                output.positionCS.z = min(output.positionCS.z, output.positionCS.w * UNITY_NEAR_CLIP_VALUE);
+                #else
+                output.positionCS.z = max(output.positionCS.z, output.positionCS.w * UNITY_NEAR_CLIP_VALUE);
+                #endif
+                output.uv = input.uv;
+                output.slice = input.uv2.x;
+                output.faceFlag = input.uv2.y;
+                return output;
+            }
+
+            half4 ShadowPassFragment(ShadowVaryings input) : SV_Target
+            {
+                uint slice = (uint)(input.slice + 0.5);
+                float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, input.uv, slice);
+                bool customDetail = input.faceFlag >= 1.5;
+                bool groundDetail = customDetail ||
+                    ((float)slice >= _CutoutMinSlice && (float)slice <= _CutoutMaxSlice);
+                if (groundDetail) clip(alb.a - 0.5);
+                return 0;
+            }
+            ENDHLSL
+        }
     }
 }
