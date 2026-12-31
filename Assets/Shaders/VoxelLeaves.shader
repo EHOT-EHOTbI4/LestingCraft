@@ -98,6 +98,7 @@ Shader "LestingCraft/VoxelLeaves"
                 // otherwise produce severe striping on the Windows CI driver.
                 float2 uvr = frac(IN.uv);
                 float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
+                float4 albRawUv = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, IN.uv, slice);
                 float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
                 bool internalFace = IN.faceFlag > 0.5;
                 // CI-only slice isolation: 24 hides ground details, 25 hides
@@ -123,6 +124,19 @@ Shader "LestingCraft/VoxelLeaves"
                     return half4(IN.slice / 64.0, IN.slice / 64.0, IN.slice / 64.0, 1.0);
                 if (_DiagnosticMode > 27.5 && _DiagnosticMode < 28.5)
                     return half4(frac(IN.uv), IN.slice / 64.0, 1.0);
+                // Alpha-only diagnostics deliberately bypass clip(). Mode 29
+                // uses the production tile-local UV; mode 30 uses raw UV;
+                // mode 31 samples one fixed texel to isolate varying/interpolation.
+                if (_DiagnosticMode > 28.5 && _DiagnosticMode < 29.5)
+                    return half4(alb.a, alb.a, alb.a, 1.0);
+                if (_DiagnosticMode > 29.5 && _DiagnosticMode < 30.5)
+                    return half4(albRawUv.a, albRawUv.a, albRawUv.a, 1.0);
+                if (_DiagnosticMode > 30.5 && _DiagnosticMode < 31.5)
+                {
+                    float4 fixedAlb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray,
+                        sampler_AlbedoArray, float2(0.5, 0.5), slice);
+                    return half4(fixedAlb.a, fixedAlb.a, fixedAlb.a, 1.0);
+                }
                 // Existing tree canopies keep their established solid-voxel
                 // path. Only the newly added grass/fern/reed/flower slices use
                 // the procedural alpha mask, so their blades have open space.
