@@ -118,10 +118,9 @@ namespace LestingCraft
             light.shadowNormalBias = 0.5f;
             light.intensity = 1.60f;
             light.color = new Color(1.0f, 0.98f, 0.95f);
-            // Keep the sun behind the CI camera's right shoulder. This lights
-            // the +Z faces seen when looking toward -Z instead of leaving all
-            // camera-facing voxel sides in ambient-only darkness.
-            lightGo.transform.rotation = Quaternion.Euler(48f, -145f, 0f);
+            // Keep the sun behind the CI camera's left shoulder. The capture
+            // looks toward +X, so the visible -X faces receive direct light.
+            lightGo.transform.rotation = Quaternion.Euler(48f, 145f, 0f);
 
             // ---- Menu camera (golden-hour fly-through behind main menu) ----
             var menuCamGo = new GameObject("MenuCamera");
@@ -279,19 +278,19 @@ namespace LestingCraft
                     // GetSurfaceHeight includes tree tops, so query the camera's
                     // own column; querying the spawn column can leave the camera
                     // inside foliage when a nearby tree overhangs that column.
-                    int cameraX = (int)sx;
-                    // This offset has open terrain at the default seed and, if
-                    // a future seed puts a canopy there, GetSurfaceHeight still
-                    // lifts the camera above it rather than inside the leaves.
-                    int cameraZ = (int)sz - 8;
+                    // This offset has open terrain and a long eastward view
+                    // corridor at the default seed. GetSurfaceHeight still
+                    // protects the camera if a future seed puts foliage there.
+                    int cameraX = (int)sx - 8;
+                    int cameraZ = (int)sz - 5;
                     int cameraSurfaceY = chunks != null ? chunks.GetSurfaceHeight(cameraX, cameraZ) : 104;
                     float feetY = cameraSurfaceY > 0 ? cameraSurfaceY : 104f;
-                    Vector3 shotPos = new Vector3(sx, feetY, cameraZ);
+                    Vector3 shotPos = new Vector3(cameraX, feetY, cameraZ);
                     gm.Player.transform.position = shotPos;
                     cam.transform.position = shotPos + new Vector3(0f, 1.62f, 0f);
-                    // Look far ahead, not down at a point eight blocks away.
-                    // A small downward angle retains the horizon and skyline.
-                    cam.transform.LookAt(new Vector3(sx, feetY + 1.0f, sz - 32f));
+                    // Look far ahead, not down at a nearby point. The small
+                    // downward angle retains the horizon and skyline.
+                    cam.transform.LookAt(new Vector3(sx + 24f, feetY + 1.0f, cameraZ));
                 }
             }
 
@@ -474,6 +473,18 @@ namespace LestingCraft
                 yield return new WaitForEndOfFrame();
                 try { CaptureDiagnosticFrame("diagnostic_high.png"); }
                 catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high view: " + e + "\n"); }
+
+                // A matched no-shadow capture distinguishes shadow acne from
+                // geometry/normal problems in the dense canopy diagnostic.
+                if (highLight != null) highLight.shadows = LightShadows.None;
+                chunks.OpaqueMaterial.SetFloat("_DiagnosticMode", 0);
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                try { CaptureDiagnosticFrame("diagnostic_high_no_shadow.png"); }
+                catch (System.Exception e) { File.AppendAllText("diagnostic_error.txt", "high no-shadow view: " + e + "\n"); }
+                if (highLight != null) highLight.shadows = highShadows;
                 diagnosticCamera.transform.position = savedPosition;
                 diagnosticCamera.transform.rotation = savedRotation;
                 yield return new WaitForEndOfFrame();
