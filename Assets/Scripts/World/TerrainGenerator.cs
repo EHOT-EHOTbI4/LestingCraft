@@ -443,7 +443,7 @@ namespace LestingCraft
                 case TreeType.Conifer: trunk = 8 + (int)(rng % 8); wood = (byte)BlockType.PineWood; leaf = (byte)BlockType.PineLeaves; break;
                 case TreeType.Sequoia: trunk = 45 + (int)(rng % 35); wood = (byte)BlockType.OakWood; leaf = (byte)BlockType.PineLeaves; break;
                 case TreeType.Birch: trunk = 6 + (int)(rng % 5); wood = (byte)BlockType.BirchWood; leaf = (byte)BlockType.BirchLeaves; break;
-                case TreeType.Oak: trunk = 4 + (int)(rng % 4); wood = (byte)BlockType.OakWood;
+                case TreeType.Oak: trunk = 5 + (int)((rng >> 4) % 4); wood = (byte)BlockType.OakWood;
                     leaf = (biome == BiomeId.AutumnForest) ? (byte)BlockType.AutumnLeaves : (byte)BlockType.OakLeaves; break;
                 case TreeType.Acacia: trunk = 4 + (int)(rng % 3); wood = (byte)BlockType.AcaciaWood; leaf = (byte)BlockType.AcaciaLeaves; break;
                 case TreeType.Jungle: trunk = 10 + (int)(rng % 12); wood = (byte)BlockType.JungleWood; leaf = (byte)BlockType.JungleLeaves; break;
@@ -455,6 +455,13 @@ namespace LestingCraft
 
             for (int y = ay; y < ay + trunk && y < H2 - 2; y++) SetH(v, W2, D2, H2, ax, y, az, wood);
             int topAy = ay + trunk - 1;
+
+            if (t == TreeType.Oak)
+            {
+                PlaceOak(v, W2, D2, H2, ax, az, topAy, wood, leaf, rng,
+                    worldOriginX, worldOriginZ);
+                return;
+            }
 
             if (t == TreeType.Bamboo)
             {
@@ -520,6 +527,78 @@ namespace LestingCraft
                         SetLeaf(v, W2, D2, H2, ax + dx, topAy + dy, az + dz,
                             leaf, rng, keep, worldOriginX, worldOriginZ);
                     }
+        }
+
+        static void SetOakBranch(NativeArray<byte> v, int W2, int D2, int H2,
+            int x, int y, int z, byte wood)
+        {
+            // Branches must not overwrite terrain, trunks or another tree's
+            // canopy. The crown is placed afterwards and only fills air.
+            if (GetH(v, W2, D2, H2, x, y, z) != (byte)BlockType.Air) return;
+            SetH(v, W2, D2, H2, x, y, z, wood);
+        }
+
+        static void PlaceOak(NativeArray<byte> v, int W2, int D2, int H2,
+            int ax, int az, int topAy, byte wood, byte leaf, uint rng,
+            int worldOriginX, int worldOriginZ)
+        {
+            // Three shape families keep the forest varied without adding new
+            // block IDs or another generation system.
+            int variant = (int)((rng >> 8) % 3);
+            int radius = variant == 1 ? 4 : 3;
+            int topLayer = variant == 2 ? 3 : 2;
+            int offsetX = (int)((rng >> 12) % 3) - 1;
+            int offsetZ = (int)((rng >> 16) % 3) - 1;
+            if (variant == 1)
+            {
+                // The broad variant always has a visible asymmetric shoulder.
+                if (offsetX == 0) offsetX = 1;
+                if (offsetZ == 0) offsetZ = -1;
+            }
+
+            // Two low branches give the crown a readable wooden structure.
+            // Their maximum reach is radius, inside the existing TreeMargin.
+            int dirX = (rng & 1u) == 0 ? -1 : 1;
+            int dirZ = ((rng >> 1) & 1u) == 0 ? -1 : 1;
+            int branchY = topAy - 2;
+            for (int step = 1; step <= radius; step++)
+            {
+                int by = branchY + (step == radius ? 1 : 0);
+                SetOakBranch(v, W2, D2, H2, ax + dirX * step, by, az, wood);
+            }
+            for (int step = 1; step <= radius - 1; step++)
+            {
+                int by = branchY + (step == radius - 1 ? 1 : 0);
+                SetOakBranch(v, W2, D2, H2, ax, by, az + dirZ * step, wood);
+            }
+
+            // A wide lower skirt, a dense middle and a tapered top avoid the
+            // palm-like single layer. Lower layers stay centred on the trunk;
+            // upper layers shift slightly to make the silhouette asymmetric.
+            for (int dy = -3; dy <= topLayer; dy++)
+            {
+                int layerRadius = radius;
+                if (dy == -3 || dy == 1) layerRadius = radius - 1;
+                else if (dy == 2) layerRadius = radius - 2;
+                else if (dy == 3) layerRadius = 1;
+
+                int ox = dy >= -1 ? offsetX : 0;
+                int oz = dy >= -1 ? offsetZ : 0;
+                int radiusSq = layerRadius * layerRadius + 1;
+                for (int dx = -layerRadius; dx <= layerRadius; dx++)
+                    for (int dz = -layerRadius; dz <= layerRadius; dz++)
+                    {
+                        int distance = dx * dx + dz * dz;
+                        if (distance > radiusSq) continue;
+                        float edge = (float)distance / radiusSq;
+                        float keep = lerp(0.98f, 0.60f, edge);
+                        if (dy == -3) keep *= 0.72f;
+                        if (dy == topLayer) keep *= 0.82f;
+                        if (variant == 1 && dx * offsetX + dz * offsetZ < 0) keep *= 0.90f;
+                        SetLeaf(v, W2, D2, H2, ax + ox + dx, topAy + dy, az + oz + dz,
+                            leaf, rng, keep, worldOriginX, worldOriginZ);
+                    }
+            }
         }
     }
 }
