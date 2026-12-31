@@ -290,6 +290,7 @@ namespace LestingCraft
 
             // Freeze streaming and animation only after the world has had time
             // to settle. Every subsequent frame then shows the same geometry.
+            chunks.WriteRenderAudit();
             chunks.enabled = false;
             Time.timeScale = 0f;
             var cam = gm.Player.ActiveCamera != null ? gm.Player.ActiveCamera : gm.Player.PlayerCamera;
@@ -311,6 +312,11 @@ namespace LestingCraft
             // 1. Gameplay-height view: the image a player actually sees.
             cam.transform.position = new Vector3(viewX, eyeY, viewZ);
             cam.transform.LookAt(new Vector3(viewX + 32f, Constants.SeaLevel + 8f, viewZ - 24f));
+            Vector3 mainCameraPosition = cam.transform.position;
+            int mainCameraBlock = chunks.GetBlock(
+                Mathf.FloorToInt(mainCameraPosition.x),
+                Mathf.FloorToInt(mainCameraPosition.y),
+                Mathf.FloorToInt(mainCameraPosition.z));
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
@@ -338,6 +344,20 @@ namespace LestingCraft
             CaptureFrame("screenshot_noleaves.png");
             for (int i = 0; i < leafRenderers.Length; i++) leafRenderers[i].enabled = leafStates[i];
             yield return new WaitForEndOfFrame();
+
+            if (chunks.LeafMaterial != null)
+            {
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 24f);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                CaptureFrame("screenshot_treeleaves.png");
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 25f);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                CaptureFrame("screenshot_grounddetails.png");
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0f);
+                yield return new WaitForEndOfFrame();
+            }
 
             // 2. High overview: used to judge continents, biomes and clearings.
             cam.transform.position = new Vector3(viewX, Mathf.Max(190f, eyeY + 130f), viewZ + 72f);
@@ -367,10 +387,14 @@ namespace LestingCraft
                     if (chunks.GetBlock(Mathf.FloorToInt(viewX) + dx, Constants.SeaLevel - 1,
                         Mathf.FloorToInt(viewZ) + dz) == (byte)BlockType.Water) waterSamples++;
 
+            string leafShader = chunks.LeafMaterial != null && chunks.LeafMaterial.shader != null
+                ? chunks.LeafMaterial.shader.name : "null";
             string diag = "ready=" + ready + "; view=" + viewX + "," + viewZ +
                 "; centerSurface=" + centerSurface + "; waterSamples=" + waterSamples +
                 "; chunkCount=" + chunks.ChunkCount + "; updateFrames=" + chunks.UpdateFrameCount +
                 "; main=" + mainCapture + "; overview=" + overviewCapture + "; water=" + waterCapture +
+                "; camPos=" + mainCameraPosition + "; camBlock=" + mainCameraBlock +
+                "; leafShader=" + leafShader +
                 "; res=" + Screen.width + "x" + Screen.height;
             File.WriteAllText("screenshot_status.txt", (mainCapture ? "OK " : "FAIL ") + diag);
             Application.Quit(mainCapture && overviewCapture ? 0 : 1);

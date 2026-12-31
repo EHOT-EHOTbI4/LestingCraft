@@ -101,6 +101,14 @@ Shader "LestingCraft/VoxelLeaves"
                 float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
                 float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
                 bool internalFace = IN.faceFlag > 0.5;
+                // CI-only slice isolation: 24 hides ground details, 25 hides
+                // established tree crowns. Normal rendering uses mode 0.
+                if (_DiagnosticMode > 23.5 && _DiagnosticMode < 24.5 &&
+                    IN.slice >= _CutoutMinSlice && IN.slice <= _CutoutMaxSlice)
+                    clip(-1);
+                if (_DiagnosticMode > 24.5 && _DiagnosticMode < 25.5 &&
+                    IN.slice < _CutoutMinSlice)
+                    clip(-1);
                 // Existing tree canopies keep their established solid-voxel
                 // path. Only the newly added grass/fern/reed/flower slices use
                 // the procedural alpha mask, so their blades have open space.
