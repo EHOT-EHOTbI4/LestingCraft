@@ -94,6 +94,10 @@ Shader "LestingCraft/VoxelLeaves"
             half4 frag(Varyings IN, bool isFront : SV_IsFrontFace) : SV_Target
             {
                 uint slice = (uint)(IN.slice + 0.5);
+                // UV2 is a constant per quad, but perspective interpolation can
+                // put an integer slice a fraction below its encoded value.
+                // Use the rounded ID for every slice test, not just sampling.
+                float sliceId = (float)slice;
                 // Keep continuous greedy UVs for hardware mipmap selection.
                 // The mesher orients each face's U/V axes for the block texture.
                 float2 uvr = IN.uv;
@@ -103,17 +107,17 @@ Shader "LestingCraft/VoxelLeaves"
                 // CI-only slice isolation: 24 hides ground details, 25 hides
                 // established tree crowns. Normal rendering uses mode 0.
                 if (_DiagnosticMode > 23.5 && _DiagnosticMode < 24.5 &&
-                    IN.slice >= _CutoutMinSlice && IN.slice <= _CutoutMaxSlice)
+                    sliceId >= _CutoutMinSlice && sliceId <= _CutoutMaxSlice)
                     clip(-1);
                 if (_DiagnosticMode > 24.5 && _DiagnosticMode < 25.5 &&
-                    IN.slice < _CutoutMinSlice)
+                    sliceId < _CutoutMinSlice)
                     clip(-1);
-                // Mode 26 is a constant-color, tree-only capture. It keeps the
-                // detail cutout disabled for this diagnostic path so the tree
-                // geometry can be inspected without lighting or alpha noise.
+                // Mode 26 is a constant-color, tree-only capture. It uses the
+                // rounded detail cutout so tree geometry can be inspected
+                // without lighting or alpha noise.
                 if (_DiagnosticMode > 25.5 && _DiagnosticMode < 26.5)
                 {
-                    if (IN.slice >= _CutoutMinSlice && IN.slice <= _CutoutMaxSlice)
+                    if (sliceId >= _CutoutMinSlice && sliceId <= _CutoutMaxSlice)
                         clip(-1);
                     return half4(1.0, 0.0, 1.0, 1.0);
                 }
@@ -121,14 +125,14 @@ Shader "LestingCraft/VoxelLeaves"
                 // then show exactly which array slices remain visible.
                 if (_DiagnosticMode > 28.5 && _DiagnosticMode < 29.5)
                 {
-                    if (IN.slice >= _CutoutMinSlice && IN.slice <= _CutoutMaxSlice)
+                    if (sliceId >= _CutoutMinSlice && sliceId <= _CutoutMaxSlice)
                         clip(-1);
-                    return half4(IN.slice / 64.0, IN.slice / 64.0, IN.slice / 64.0, 1.0);
+                    return half4(sliceId / 64.0, sliceId / 64.0, sliceId / 64.0, 1.0);
                 }
                 // Ground details use a side-view blade mask. Their top and
                 // bottom cube faces would turn that mask into horizontal
                 // stripes; the terrain face underneath remains visible.
-                bool groundDetail = IN.slice >= _CutoutMinSlice && IN.slice <= _CutoutMaxSlice;
+                bool groundDetail = sliceId >= _CutoutMinSlice && sliceId <= _CutoutMaxSlice;
                 if (groundDetail && abs(IN.normalWS.y) > 0.5)
                     clip(-1);
                 // Existing tree canopies keep their established solid-voxel
