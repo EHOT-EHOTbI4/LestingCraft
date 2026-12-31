@@ -47,7 +47,8 @@ namespace LestingCraft
         Fern = 39,
         Reed = 40,
         Flower = 41,
-        Rock = 42
+        Rock = 42,
+        Bush = 43
     }
 
     public enum MeshCategory : byte { Opaque = 0, Leaf = 1, Liquid = 2 }
@@ -70,7 +71,7 @@ namespace LestingCraft
 
     public static class BlockDatabase
     {
-        public const int Count = 43;
+        public const int Count = 44;
         // Immutable block metadata is intentionally shared across Play sessions.
         [NoAutoStaticsCleanup]
         public static readonly BlockDef[] Defs = Build();
@@ -129,6 +130,7 @@ namespace LestingCraft
             Set(40, "Reed", false, false, false, true, 0.90f, 0.90f, 0f, new Color(0.42f,0.58f,0.24f), true);
             Set(41, "Flower", false, false, false, true, 0.85f, 0.90f, 0f, new Color(0.75f,0.35f,0.55f), true);
             Set(42, "Rock", true, true, false, false, 0.82f, 0.80f, 0f, new Color(0.38f,0.40f,0.42f));
+            Set(43, "Bush", false, false, false, true, 0.88f, 0.86f, 0f, new Color(0.18f,0.43f,0.16f), true);
             return d;
         }
 

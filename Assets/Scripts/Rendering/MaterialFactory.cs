@@ -22,7 +22,7 @@ namespace LestingCraft
             m.SetTexture(Shader.PropertyToID("_NormalArray"), normal);
             m.SetFloat(Shader.PropertyToID("_WindStrength"), 0.35f);
             m.SetFloat(Shader.PropertyToID("_CutoutMinSlice"), (float)BlockType.GrassTuft);
-            m.SetFloat(Shader.PropertyToID("_CutoutMaxSlice"), (float)BlockType.Flower);
+            m.SetFloat(Shader.PropertyToID("_CutoutMaxSlice"), (float)BlockType.Bush);
             return m;
         }
 

@@ -74,6 +74,7 @@ namespace LestingCraft
                     float n1 = MathUtil.Fbm2D(x * 0.9f, y * 0.9f, (int)seed, 3); // [-1,1]
                     float n2 = MathUtil.Fbm2D(x * 2.4f, y * 2.4f, (int)seed + 31, 3);
                     float n3 = MathUtil.Fbm2D(x * 5.0f, y * 5.0f, (int)seed + 71, 2);
+                    float fineGrain = MathUtil.Fbm2D(x * 10.0f, y * 10.0f, (int)seed + 113, 2);
 
                     Color col;
                     Color nrm;
@@ -82,7 +83,7 @@ namespace LestingCraft
                     if (leaf)
                     {
                         if (block == BlockType.GrassTuft || block == BlockType.Fern ||
-                            block == BlockType.Reed || block == BlockType.Flower)
+                            block == BlockType.Reed || block == BlockType.Flower || block == BlockType.Bush)
                         {
                             // A plant texture is a mask, not a green cube. Each
                             // blade has its own height, width, curvature and
@@ -90,7 +91,8 @@ namespace LestingCraft
                             bool isFern = block == BlockType.Fern;
                             bool isReed = block == BlockType.Reed;
                             bool isFlower = block == BlockType.Flower;
-                            int blades = isReed ? 8 : (isFern ? 9 : (isFlower ? 6 : 12));
+                            bool isBush = block == BlockType.Bush;
+                            int blades = isReed ? 8 : (isFern ? 9 : (isFlower ? 6 : (isBush ? 15 : 10)));
                             float blade = 0f;
                             float flowerHead = 0f;
                             float flowerShade = 0f;
@@ -103,15 +105,17 @@ namespace LestingCraft
                                 float center = (k + 0.5f) / blades + (r0 - 0.5f) * 0.075f;
                                 float top = isReed ? (0.78f + 0.21f * r0) :
                                     (isFern ? (0.55f + 0.43f * r0) :
-                                    (isFlower ? (0.48f + 0.50f * r0) : (0.38f + 0.60f * r0)));
-                                float lean = (r1 - 0.5f) * (isFern ? 0.32f : (isReed ? 0.08f : 0.24f));
+                                    (isFlower ? (0.48f + 0.50f * r0) :
+                                    (isBush ? (0.42f + 0.54f * r0) : (0.48f + 0.50f * r0))));
+                                float lean = (r1 - 0.5f) * (isFern ? 0.38f : (isReed ? 0.08f : (isBush ? 0.46f : 0.34f)));
                                 float curve = v / max(top, 0.01f);
                                 float curvedCenter = center + lean * curve * curve;
-                                float baseWidth = isReed ? (0.014f + 0.012f * r1) :
-                                    (isFern ? (0.032f + 0.025f * r1) :
-                                    (isFlower ? (0.014f + 0.010f * r1) : (0.018f + 0.018f * r1)));
-                                float taper = 1f - 0.72f * Mathf.Clamp01(curve);
-                                float irregularEdge = (n3 + 1f) * 0.004f;
+                                float baseWidth = isReed ? (0.022f + 0.016f * r1) :
+                                    (isFern ? (0.052f + 0.035f * r1) :
+                                    (isFlower ? (0.022f + 0.014f * r1) :
+                                    (isBush ? (0.040f + 0.035f * r1) : (0.044f + 0.034f * r1))));
+                                float taper = 1f - 0.62f * Mathf.Clamp01(curve);
+                                float irregularEdge = (n3 + 1f) * 0.005f;
                                 if (v < top && Mathf.Abs(u - curvedCenter) < baseWidth * taper + irregularEdge)
                                 {
                                     blade = 1f;
@@ -140,6 +144,12 @@ namespace LestingCraft
                                 col = Color.Lerp(col, petal * (0.90f + n2 * 0.12f), 0.88f);
                             }
                             if (isReed && v > 0.82f) col = Color.Lerp(col, new Color(0.48f, 0.34f, 0.16f), 0.35f);
+                            if (isBush)
+                            {
+                                // Broad lower leaves and lighter tips keep the
+                                // bush readable as a small volume, not a cube.
+                                col = Color.Lerp(col * 0.82f, col * 1.12f, smoothstep(0.15f, 0.95f, v));
+                            }
                             col.a = cutout ? 0f : 1f;
                             nrm = AoNormal(ao, n3, rough);
                         }
@@ -214,9 +224,10 @@ namespace LestingCraft
                         nrm = AoNormal(ao, n3, rough);
                     }
 
-                    col.r = clamp(col.r, 0f, 1f);
-                    col.g = clamp(col.g, 0f, 1f);
-                    col.b = clamp(col.b, 0f, 1f);
+                    float grain = 1f + fineGrain * 0.055f;
+                    col.r = clamp(col.r * grain, 0f, 1f);
+                    col.g = clamp(col.g * grain, 0f, 1f);
+                    col.b = clamp(col.b * grain, 0f, 1f);
 
                     colors[y * TexSize + x] = ToColor32(col);
                     normals[y * TexSize + x] = ToColor32(nrm);
@@ -293,7 +304,9 @@ namespace LestingCraft
             var height = new float[TexSize * TexSize];
             // Keep some procedural grain under the AI overlay. Replacing the
             // whole ground slice made large faces look blurred and repetitive.
-            float sourceWeight = def.leaf ? 1f : 0.72f;
+            // Keep the procedural voxel grain visible through the photographic
+            // overlay. A full-strength overlay made large ground faces blurry.
+            float sourceWeight = def.groundDetail ? 0f : (def.leaf ? 0.58f : 0.48f);
 
             for (int i = 0; i < sourcePixels.Length; i++)
             {

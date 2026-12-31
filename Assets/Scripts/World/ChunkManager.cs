@@ -40,6 +40,13 @@ namespace LestingCraft
         readonly Dictionary<Vector3Int, byte> _blockEdits = new Dictionary<Vector3Int, byte>();
         float _timer;
 
+        public double LastGenerationBatchMilliseconds { get; private set; }
+        public double LastMeshingBatchMilliseconds { get; private set; }
+        public double GenerationTotalMilliseconds { get; private set; }
+        public double MeshingTotalMilliseconds { get; private set; }
+        public int GenerationBatchCount { get; private set; }
+        public int MeshingBatchCount { get; private set; }
+
         static long Key(int x, int z) => ((long)x << 32) | (uint)z;
         static int ColumnCount => (Constants.ChunkWidth + 2) * (Constants.ChunkDepth + 2);
         // Expensive per-triangle disk diagnostics are opt-in. They were useful
@@ -124,6 +131,12 @@ namespace LestingCraft
             _pendingGenerate.Clear();
             _pendingMesh.Clear();
             _blockEdits.Clear();
+            LastGenerationBatchMilliseconds = 0;
+            LastMeshingBatchMilliseconds = 0;
+            GenerationTotalMilliseconds = 0;
+            MeshingTotalMilliseconds = 0;
+            GenerationBatchCount = 0;
+            MeshingBatchCount = 0;
         }
 
         void Update()
@@ -224,6 +237,7 @@ namespace LestingCraft
 
         void ScheduleGenerate(Chunk[] batch)
         {
+            var generationWatch = System.Diagnostics.Stopwatch.StartNew();
             var handles = new JobHandle[batch.Length];
 
             for (int i = 0; i < batch.Length; i++)
@@ -254,6 +268,10 @@ namespace LestingCraft
             }
 
             foreach (var h in handles) h.Complete();
+            generationWatch.Stop();
+            LastGenerationBatchMilliseconds = generationWatch.Elapsed.TotalMilliseconds;
+            GenerationTotalMilliseconds += LastGenerationBatchMilliseconds;
+            GenerationBatchCount++;
 
             for (int i = 0; i < batch.Length; i++)
             {
@@ -266,6 +284,7 @@ namespace LestingCraft
 
         void ScheduleMesh(Chunk[] batch)
         {
+            var meshingWatch = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < batch.Length; i++)
             {
                 var c = batch[i];
@@ -307,6 +326,10 @@ namespace LestingCraft
                     c.MeshQueued = false;
                 }
             }
+            meshingWatch.Stop();
+            LastMeshingBatchMilliseconds = meshingWatch.Elapsed.TotalMilliseconds;
+            MeshingTotalMilliseconds += LastMeshingBatchMilliseconds;
+            MeshingBatchCount++;
         }
 
         static MeshBuffers CreateMeshBuffers(int vertexCapacity, int indexCapacity) => new MeshBuffers
@@ -759,6 +782,43 @@ namespace LestingCraft
             System.IO.File.WriteAllText("render_audit.txt",
                 $"renderers={renderers.Length},enabled={enabledCount},chunks={_chunks.Count},activeRenderObjects={activeChunks.Count}\n" +
                 $"activeChunks={string.Join(";", activeChunks)}\n" + string.Join("\n", lines));
+        }
+
+        public void WritePerformanceAudit(float frameMilliseconds)
+        {
+            long opaqueVertices = 0, leafVertices = 0, waterVertices = 0;
+            long opaqueTriangles = 0, leafTriangles = 0, waterTriangles = 0;
+            int opaqueDraws = 0, leafDraws = 0, waterDraws = 0;
+            foreach (var kv in _chunks)
+            {
+                var c = kv.Value;
+                if (c.OpaqueMesh != null)
+                {
+                    opaqueVertices += c.OpaqueMesh.vertexCount;
+                    opaqueTriangles += c.OpaqueMesh.triangles.Length / 3;
+                    if (c.OpaqueRenderer != null && c.OpaqueRenderer.enabled) opaqueDraws++;
+                }
+                if (c.LeafMesh != null)
+                {
+                    leafVertices += c.LeafMesh.vertexCount;
+                    leafTriangles += c.LeafMesh.triangles.Length / 3;
+                    if (c.LeafRenderer != null && c.LeafRenderer.enabled) leafDraws++;
+                }
+                if (c.WaterMesh != null)
+                {
+                    waterVertices += c.WaterMesh.vertexCount;
+                    waterTriangles += c.WaterMesh.triangles.Length / 3;
+                    if (c.WaterRenderer != null && c.WaterRenderer.enabled) waterDraws++;
+                }
+            }
+            string line = System.FormattableString.Invariant(
+                $"generationBatchMs={LastGenerationBatchMilliseconds:F3};generationTotalMs={GenerationTotalMilliseconds:F3};generationBatches={GenerationBatchCount};" +
+                $"meshingBatchMs={LastMeshingBatchMilliseconds:F3};meshingTotalMs={MeshingTotalMilliseconds:F3};meshingBatches={MeshingBatchCount};" +
+                $"frameMs={frameMilliseconds:F3};chunks={_chunks.Count};opaqueDraws={opaqueDraws};leafDraws={leafDraws};waterDraws={waterDraws};" +
+                $"opaqueVertices={opaqueVertices};leafVertices={leafVertices};waterVertices={waterVertices};" +
+                $"opaqueTriangles={opaqueTriangles};leafTriangles={leafTriangles};waterTriangles={waterTriangles};" +
+                $"totalTriangles={opaqueTriangles + leafTriangles + waterTriangles}\n");
+            System.IO.File.WriteAllText("performance_audit.txt", line);
         }
 
         // diagnostic: how many times Update has run this session

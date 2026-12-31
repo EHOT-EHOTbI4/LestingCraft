@@ -317,9 +317,10 @@ namespace LestingCraft
                 Mathf.FloorToInt(mainCameraPosition.x),
                 Mathf.FloorToInt(mainCameraPosition.y),
                 Mathf.FloorToInt(mainCameraPosition.z));
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
+            float frameWatchStart = Time.realtimeSinceStartup;
+            for (int frame = 0; frame < 8; frame++) yield return new WaitForEndOfFrame();
+            float frameMilliseconds = (Time.realtimeSinceStartup - frameWatchStart) * 1000f / 8f;
+            chunks.WritePerformanceAudit(frameMilliseconds);
             bool mainCapture = CaptureFrame("screenshot.png", chunks, cam);
 
             // Temporary visual isolation captures. These are diagnostic evidence,
@@ -404,7 +405,7 @@ namespace LestingCraft
                 CaptureFrame("diagnostic_leaf_albedo_noclip.png", chunks, cam);
 
                 chunks.LeafMaterial.SetFloat("_CutoutMinSlice", 38f);
-                chunks.LeafMaterial.SetFloat("_CutoutMaxSlice", 41f);
+                chunks.LeafMaterial.SetFloat("_CutoutMaxSlice", (float)BlockType.Bush);
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", 7f);
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();

@@ -408,6 +408,15 @@ namespace LestingCraft
                 c.surface == (byte)BlockType.Permafrost;
             if (!sand && !soil) return;
 
+            // A plant on a steep step can be pierced by the neighbouring
+            // higher column even when its own base voxel is air. Keep the
+            // existing terrain, but leave those steps mostly bare.
+            if (!sand &&
+                (field.GetHeight(wx - 1, wz).height > c.height + 1 ||
+                 field.GetHeight(wx + 1, wz).height > c.height + 1 ||
+                 field.GetHeight(wx, wz - 1).height > c.height + 1 ||
+                 field.GetHeight(wx, wz + 1).height > c.height + 1)) return;
+
             byte detail;
             if (sand)
             {
@@ -427,7 +436,11 @@ namespace LestingCraft
                 BiomeId biome = (BiomeId)c.biome;
                 bool wet = biome == BiomeId.Jungle || biome == BiomeId.FoggySwamp ||
                     biome == BiomeId.BambooForest;
-                if (wet && roll < 150u) detail = (byte)BlockType.Fern;
+                bool bushBiome = biome == BiomeId.AutumnForest || biome == BiomeId.BirchGrove ||
+                    biome == BiomeId.Plains || biome == BiomeId.TemperateConiferous ||
+                    biome == BiomeId.SequoiaForest || biome == BiomeId.Savanna;
+                if (bushBiome && roll >= 18u && roll < 25u) detail = (byte)BlockType.Bush;
+                else if (wet && roll < 150u) detail = (byte)BlockType.Fern;
                 else if (roll < 18u) detail = (byte)BlockType.Flower;
                 else if ((biome == BiomeId.AutumnForest || biome == BiomeId.BirchGrove ||
                     biome == BiomeId.Plains) && roll > 220u) detail = (byte)BlockType.Fern;
@@ -484,7 +497,7 @@ namespace LestingCraft
                 case TreeType.Conifer: trunk = 8 + (int)(rng % 8); wood = (byte)BlockType.PineWood; leaf = (byte)BlockType.PineLeaves; break;
                 case TreeType.Sequoia: trunk = 45 + (int)(rng % 35); wood = (byte)BlockType.OakWood; leaf = (byte)BlockType.PineLeaves; break;
                 case TreeType.Birch: trunk = 6 + (int)(rng % 5); wood = (byte)BlockType.BirchWood; leaf = (byte)BlockType.BirchLeaves; break;
-                case TreeType.Oak: trunk = 6 + (int)((rng >> 4) % 3); wood = (byte)BlockType.OakWood;
+                case TreeType.Oak: trunk = 5 + (int)((rng >> 4) % 3); wood = (byte)BlockType.OakWood;
                     leaf = (biome == BiomeId.AutumnForest) ? (byte)BlockType.AutumnLeaves : (byte)BlockType.OakLeaves; break;
                 case TreeType.Acacia: trunk = 4 + (int)(rng % 3); wood = (byte)BlockType.AcaciaWood; leaf = (byte)BlockType.AcaciaLeaves; break;
                 case TreeType.Jungle: trunk = 10 + (int)(rng % 12); wood = (byte)BlockType.JungleWood; leaf = (byte)BlockType.JungleLeaves; break;
@@ -583,65 +596,94 @@ namespace LestingCraft
             int ax, int az, int topAy, byte wood, byte leaf, uint rng,
             int worldOriginX, int worldOriginZ)
         {
-            // Three shape families keep the forest varied without adding new
+            // Four shape families keep the forest varied without adding new
             // block IDs or another generation system. A crown is a union of
-            // small ellipsoidal lobes, not a stack of full horizontal disks:
-            // the latter produces rectangular shelves in a greedy mesh.
-            int variant = (int)((rng >> 8) % 3);
-            int radiusX = variant == 1 ? 5 : (variant == 2 ? 3 : 4);
-            int radiusZ = variant == 1 ? 4 : (variant == 2 ? 3 : 4);
-            int radiusY = variant == 2 ? 4 : 3;
-            int offsetX = (int)((rng >> 12) % 3) - 1;
-            int offsetZ = (int)((rng >> 16) % 3) - 1;
+            // ellipsoidal lobes, not a stack of full horizontal disks: the
+            // latter produces rectangular shelves in a greedy mesh.
+            int variant = (int)((rng >> 8) % 4);
+            int radiusX = 5;
+            int radiusZ = 4;
+            int radiusY = 4;
+            if (variant == 1)
+            {
+                radiusX = 6; radiusZ = 5; radiusY = 3; // broad, low crown
+            }
+            else if (variant == 2)
+            {
+                radiusX = 4; radiusZ = 4; radiusY = 5; // tall, narrow crown
+            }
+            else if (variant == 3)
+            {
+                radiusX = 5; radiusZ = 5; radiusY = 4; // rounded asymmetric crown
+            }
+            int offsetX = (int)((rng >> 12) % 5) - 2;
+            int offsetZ = (int)((rng >> 16) % 5) - 2;
             if (variant == 1)
             {
                 // The broad variant always has a visible asymmetric shoulder.
                 if (offsetX == 0) offsetX = 1;
                 if (offsetZ == 0) offsetZ = -1;
             }
+            else if (variant == 3)
+            {
+                offsetX = -offsetX;
+                offsetZ = -offsetZ;
+            }
 
-            // Evaluate a main crown plus two offset lobes in 3D. The lower
-            // lobe overlaps the trunk top, while upper lobes create a broken,
-            // asymmetric silhouette with several readable levels.
+            // The lower lobe overlaps the trunk top, while the upper lobes
+            // create a broken, asymmetric silhouette with several levels.
+            // With the shorter oak trunk this leaves only a short visible stem.
             int minY = topAy - 3;
             int maxY = topAy + radiusY + 1;
+            int boundX = radiusX + 4;
+            int boundZ = radiusZ + 4;
             for (int dy = minY - topAy; dy <= maxY - topAy; dy++)
-                for (int dx = -radiusX - 2; dx <= radiusX + 2; dx++)
-                    for (int dz = -radiusZ - 2; dz <= radiusZ + 2; dz++)
+                for (int dx = -boundX; dx <= boundX; dx++)
+                    for (int dz = -boundZ; dz <= boundZ; dz++)
                     {
                         float mainD = Square((float)dx / radiusX) +
-                            Square((float)(dy - 0.5f) / radiusY) +
+                            Square((float)(dy - 0.4f) / radiusY) +
                             Square((float)dz / radiusZ);
-                        float lobe1D = Square((float)(dx - offsetX - 2.0f) / 2.8f) +
-                            Square((float)(dy - 0.2f) / 2.2f) +
-                            Square((float)(dz - offsetZ + 1.0f) / 2.6f);
-                        float lobe2D = Square((float)(dx - offsetX + 2.0f) / 2.5f) +
-                            Square((float)(dy - 1.4f) / 2.1f) +
-                            Square((float)(dz - offsetZ - 1.0f) / 2.4f);
-                        float distance = min(mainD, min(lobe1D, lobe2D));
+                        float lowerD = Square((float)(dx - offsetX * 0.5f) / 3.4f) +
+                            Square((float)(dy + 1.5f) / 2.1f) +
+                            Square((float)(dz - offsetZ * 0.5f) / 3.1f);
+                        float lobe1D = Square((float)(dx - offsetX - 2.4f) / 3.0f) +
+                            Square((float)(dy - 0.1f) / 2.5f) +
+                            Square((float)(dz - offsetZ + 1.2f) / 2.8f);
+                        float lobe2D = Square((float)(dx - offsetX + 2.2f) / 2.9f) +
+                            Square((float)(dy - 1.7f) / 2.6f) +
+                            Square((float)(dz - offsetZ - 1.4f) / 2.7f);
+                        float distance = min(mainD, min(lowerD, min(lobe1D, lobe2D)));
                         if (distance > 1.0f) continue;
 
-                        // Dense heartwood of the crown, progressively thinner
-                        // at its edge. World-space noise makes individual
-                        // leaves irregular without changing the overall form.
-                        float edge = smoothstep(0.38f, 1.0f, distance);
-                        float keep = lerp(0.95f, 0.44f, edge);
-                        if (dy < -1) keep *= 0.80f;
-                        if (dy > radiusY - 1) keep *= 0.84f;
+                        // A dense heart and a thinner, irregular edge retain a
+                        // volumetric crown without filling every outer voxel.
+                        float edge = smoothstep(0.30f, 1.0f, distance);
+                        float keep = lerp(0.98f, 0.58f, edge);
+                        if (variant == 1) keep += 0.03f;
+                        if (variant == 2) keep -= 0.03f;
+                        if (dy < -1) keep *= 0.90f;
+                        if (dy > radiusY - 1) keep *= 0.92f;
+                        keep = saturate(keep);
                         SetLeaf(v, W2, D2, H2, ax + dx, topAy + dy, az + dz,
                             leaf, rng, keep, worldOriginX, worldOriginZ);
                     }
 
-            // Short branches are now embedded in the existing crown. They
-            // replace selected leaf voxels instead of sticking out as bare wood.
-            int dirX = (rng & 1u) == 0 ? -1 : 1;
-            int dirZ = ((rng >> 1) & 1u) == 0 ? -1 : 1;
-            int branchY = topAy - 1;
-            for (int step = 1; step <= 3; step++)
+            // Several short branches replace selected leaf voxels inside the
+            // crown. They remain connected to existing foliage, so the result
+            // is a branched oak silhouette rather than a bare post or palm.
+            for (int branch = 0; branch < 3; branch++)
             {
-                int by = branchY + (step / 3);
-                SetOakBranch(v, W2, D2, H2, ax + dirX * step, by, az, wood, leaf);
-                SetOakBranch(v, W2, D2, H2, ax, by, az + dirZ * step, wood, leaf);
+                int dirX = ((rng >> (20 + branch * 2)) & 1u) == 0 ? -1 : 1;
+                int dirZ = ((rng >> (21 + branch * 2)) & 1u) == 0 ? -1 : 1;
+                int branchY = topAy - 2 + branch;
+                int length = branch == 0 ? 4 : 3;
+                for (int step = 1; step <= length; step++)
+                {
+                    int by = branchY + step / 2;
+                    SetOakBranch(v, W2, D2, H2,
+                        ax + dirX * step, by, az + dirZ * step, wood, leaf);
+                }
             }
         }
 

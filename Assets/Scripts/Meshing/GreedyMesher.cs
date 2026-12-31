@@ -218,19 +218,24 @@ namespace LestingCraft
             // the next voxel plane, so sloped terrain cannot be pierced.
             float baseY = y + 0.035f;
             float height = id == (byte)BlockType.Reed ? 0.96f :
-                (id == (byte)BlockType.Fern ? 0.76f :
-                (id == (byte)BlockType.Flower ? 0.62f : 0.62f));
-            height *= 0.72f + 0.28f * ((float)((r >> 3) & 255u) / 255f);
-            float width = id == (byte)BlockType.Fern ? 0.72f :
-                (id == (byte)BlockType.Reed ? 0.58f : 0.62f);
-            width *= 0.75f + 0.25f * ((float)((r >> 11) & 255u) / 255f);
+                (id == (byte)BlockType.Fern ? 0.80f :
+                (id == (byte)BlockType.Flower ? 0.66f :
+                (id == (byte)BlockType.Bush ? 0.58f : 0.72f)));
+            height *= 0.78f + 0.22f * ((float)((r >> 3) & 255u) / 255f);
+            float width = id == (byte)BlockType.Fern ? 0.84f :
+                (id == (byte)BlockType.Reed ? 0.62f :
+                (id == (byte)BlockType.Bush ? 0.92f : 0.82f));
+            width *= 0.80f + 0.20f * ((float)((r >> 11) & 255u) / 255f);
 
             float angle = (float)(r & 1023u) / 1024f * 6.2831855f;
             float leanAngle = angle + 1.7f;
-            float lean = 0.08f + 0.08f * ((float)((r >> 19) & 255u) / 255f);
+            float lean = 0.10f + 0.12f * ((float)((r >> 19) & 255u) / 255f);
             float3 center = new float3(x + 0.5f, baseY, z + 0.5f);
             float3 top = center + new float3(cos(leanAngle) * lean, height, sin(leanAngle) * lean);
-            int planes = id == (byte)BlockType.Fern ? 3 : 2;
+            // A third plane on selected tufts and bushes adds volume without
+            // creating separate GameObjects or unbounded vegetation geometry.
+            int planes = id == (byte)BlockType.Fern || id == (byte)BlockType.Bush ||
+                (id == (byte)BlockType.GrassTuft && (r & 0x100000u) != 0) ? 3 : 2;
             float variant = (float)((r >> 24) & 255u) / 255f;
 
             for (int plane = 0; plane < planes; plane++)

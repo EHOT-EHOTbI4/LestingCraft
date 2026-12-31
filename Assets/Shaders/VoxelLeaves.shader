@@ -6,7 +6,7 @@ Shader "LestingCraft/VoxelLeaves"
         _NormalArray ("Normal Array", 2DArray) = "" {}
         _WindStrength ("Wind Strength", Range(0,2)) = 0.35
         _CutoutMinSlice ("Ground detail first slice", Float) = 38
-        _CutoutMaxSlice ("Ground detail last slice", Float) = 41
+        _CutoutMaxSlice ("Ground detail last slice", Float) = 43
         _DiagnosticMode ("Diagnostic Mode", Float) = 0
     }
     SubShader
@@ -100,6 +100,22 @@ Shader "LestingCraft/VoxelLeaves"
                 return normalize(T * tn.x + B * tn.y + N * tn.z);
             }
 
+            float LC_LeafHash(float2 p)
+            {
+                float3 p3 = frac(float3(p.xyx) * 0.1031);
+                p3 += dot(p3, p3.yzx + 33.33);
+                return frac((p3.x + p3.y) * p3.z);
+            }
+
+            float LC_LeafNoise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(LC_LeafHash(i), LC_LeafHash(i + float2(1, 0)), f.x),
+                    lerp(LC_LeafHash(i + float2(0, 1)), LC_LeafHash(i + float2(1, 1)), f.x), f.y);
+            }
+
             half4 frag(Varyings IN, bool isFront : SV_IsFrontFace) : SV_Target
             {
                 uint slice = (uint)(IN.slice + 0.5);
@@ -147,6 +163,12 @@ Shader "LestingCraft/VoxelLeaves"
                     clip(alb.a - 0.5);
 
                 float3 albedo = alb.rgb;
+                // Subtle world-space colour patches prevent every oak crown
+                // from using one flat green fill, while retaining voxel edges.
+                float2 leafVariationPos = IN.positionWS.xz +
+                    float2(IN.positionWS.y * 0.37, -IN.positionWS.y * 0.21);
+                float leafVariation = LC_LeafNoise(leafVariationPos * 0.19f + float2(7.1, 13.7));
+                albedo *= lerp(0.91f, 1.09f, leafVariation);
                 float ao = nrm.a;
                 float3 N = normalize(IN.normalWS);
                 // Internal cutout faces are single-sided geometry viewed from
