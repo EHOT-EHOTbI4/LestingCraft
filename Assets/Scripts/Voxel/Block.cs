@@ -61,6 +61,7 @@ namespace LestingCraft
         public bool opaque;    // blocks light / hides neighbour faces
         public bool liquid;
         public bool leaf;      // alpha-cutout, wind sway
+        public bool groundDetail; // small crossed-quad vegetation, not a solid cube
         public float roughness;
         public float ao;       // baked-ish AO multiplier from texture
         public float emissive; // 0..1
@@ -77,10 +78,10 @@ namespace LestingCraft
         static BlockDef[] Build()
         {
             var d = new BlockDef[Count];
-            void Set(byte id, string n, bool solid, bool opaque, bool liquid, bool leaf, float r, float ao, float em, Color t)
+            void Set(byte id, string n, bool solid, bool opaque, bool liquid, bool leaf, float r, float ao, float em, Color t, bool groundDetail = false)
             {
                 d[id] = new BlockDef { id = id, name = n, solid = solid, opaque = opaque,
-                    liquid = liquid, leaf = leaf, roughness = r, ao = ao, emissive = em, tint = t };
+                    liquid = liquid, leaf = leaf, groundDetail = groundDetail, roughness = r, ao = ao, emissive = em, tint = t };
             }
             Color white = Color.white;
             Set(0, "Air", false, false, false, false, 1f, 1f, 0f, white);
@@ -123,10 +124,10 @@ namespace LestingCraft
             Set(37, "Planks", true, true, false, false, 0.78f, 0.9f, 0f, new Color(0.56f,0.40f,0.24f));
             // Small natural details are appended so existing block IDs and
             // saved hotbar selections remain stable.
-            Set(38, "GrassTuft", false, false, false, true, 0.90f, 0.90f, 0f, new Color(0.28f,0.55f,0.20f));
-            Set(39, "Fern", false, false, false, true, 0.88f, 0.85f, 0f, new Color(0.16f,0.45f,0.18f));
-            Set(40, "Reed", false, false, false, true, 0.90f, 0.90f, 0f, new Color(0.42f,0.58f,0.24f));
-            Set(41, "Flower", false, false, false, true, 0.85f, 0.90f, 0f, new Color(0.75f,0.35f,0.55f));
+            Set(38, "GrassTuft", false, false, false, true, 0.90f, 0.90f, 0f, new Color(0.28f,0.55f,0.20f), true);
+            Set(39, "Fern", false, false, false, true, 0.88f, 0.85f, 0f, new Color(0.16f,0.45f,0.18f), true);
+            Set(40, "Reed", false, false, false, true, 0.90f, 0.90f, 0f, new Color(0.42f,0.58f,0.24f), true);
+            Set(41, "Flower", false, false, false, true, 0.85f, 0.90f, 0f, new Color(0.75f,0.35f,0.55f), true);
             Set(42, "Rock", true, true, false, false, 0.82f, 0.80f, 0f, new Color(0.38f,0.40f,0.42f));
             return d;
         }
@@ -136,6 +137,7 @@ namespace LestingCraft
         public static bool IsOpaque(byte id) => Defs[id].opaque;
         public static bool IsLiquid(byte id) => Defs[id].liquid;
         public static bool IsLeaf(byte id) => Defs[id].leaf;
+        public static bool IsGroundDetail(byte id) => Defs[id].groundDetail;
         public static bool IsAir(byte id) => id == 0;
 
         public static MeshCategory Category(byte id)

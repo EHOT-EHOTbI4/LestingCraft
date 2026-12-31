@@ -24,6 +24,7 @@ namespace LestingCraft
         [ReadOnly] public NativeArray<byte> blockFlags; // bit0 opaque, bit1 liquid, bit2 leaf
         public int chunkX;
         public int chunkZ;
+        public int seed;
 
         public MeshBuffers opaque;
         public MeshBuffers leaf;
@@ -48,6 +49,7 @@ namespace LestingCraft
             byte V(int x, int y, int z) => voxelsLocal[(x + 1) + W2 * ((z + 1) + D2 * (y + 1))];
             bool IsLiquid(byte id) => id != 0 && (blockFlagsLocal[id] & 2) != 0;
             bool IsLeaf(byte id) => id != 0 && (blockFlagsLocal[id] & 4) != 0;
+            bool IsGroundDetail(byte id) => id != 0 && (blockFlagsLocal[id] & 8) != 0;
             bool FaceVisible(byte a, byte b)
             {
                 if (a == 0) return false;
@@ -105,6 +107,10 @@ namespace LestingCraft
                             {
                                 int owner = mc > 0 ? xd : xd + 1;
                                 if (owner < 0 || owner >= dims[d]) mc = 0;
+                                // Ground details are emitted as crossed quads below.
+                                // Do not let their cube faces greedy-merge into sheets;
+                                // faces owned by adjacent opaque terrain are retained.
+                                if (mc != 0 && IsGroundDetail((byte)abs(mc))) mc = 0;
                             }
                             mask[n] = mc;
                             // Retain the diagnostic attribute for compatibility,
@@ -174,8 +180,106 @@ namespace LestingCraft
                 }
             }
 
+            // Vegetation lives in the same merged leaf mesh as tree crowns.
+            // Only real chunk voxels own detail geometry; halo voxels are
+            // neighbours and must not produce duplicate draw geometry.
+            EmitGroundDetails(voxelsLocal, blockFlagsLocal, chunkX, chunkZ, seed, ref leaf);
+
             mask.Dispose();
             maskInternal.Dispose();
+        }
+
+        static void EmitGroundDetails(NativeArray<byte> voxels, NativeArray<byte> blockFlags,
+            int chunkX, int chunkZ, int seed, ref MeshBuffers leaf)
+        {
+            int W = Constants.ChunkWidth;
+            int H = Constants.ChunkHeight;
+            int D = Constants.ChunkDepth;
+            int W2 = W + 2;
+            int D2 = D + 2;
+            for (int y = 0; y < H; y++)
+                for (int z = 0; z < D; z++)
+                    for (int x = 0; x < W; x++)
+                    {
+                        byte id = voxels[(x + 1) + W2 * ((z + 1) + D2 * (y + 1))];
+                        if (id == 0 || (blockFlags[id] & 8) == 0) continue;
+                        int wx = chunkX * W + x;
+                        int wz = chunkZ * D + z;
+                        uint r = MathUtil.Hash3(wx, y, wz, seed + 991);
+                        AppendGroundDetail(ref leaf, x, y, z, id, r);
+                    }
+        }
+
+        static void AppendGroundDetail(ref MeshBuffers mb, int x, int y, int z,
+            byte id, uint r)
+        {
+            // Every plant stays inside its own air voxel. The small base offset
+            // prevents z-fighting with the terrain top; the top remains below
+            // the next voxel plane, so sloped terrain cannot be pierced.
+            float baseY = y + 0.025f;
+            float height = id == (byte)BlockType.Reed ? 0.96f :
+                (id == (byte)BlockType.Fern ? 0.88f :
+                (id == (byte)BlockType.Flower ? 0.72f : 0.76f));
+            height *= 0.88f + 0.12f * ((float)((r >> 3) & 255u) / 255f);
+            float width = id == (byte)BlockType.Fern ? 0.82f :
+                (id == (byte)BlockType.Reed ? 0.68f : 0.76f);
+            width *= 0.88f + 0.16f * ((float)((r >> 11) & 255u) / 255f);
+
+            float angle = (float)(r & 1023u) / 1024f * 6.2831855f;
+            float leanAngle = angle + 1.7f;
+            float lean = 0.08f + 0.08f * ((float)((r >> 19) & 255u) / 255f);
+            float3 center = new float3(x + 0.5f, baseY, z + 0.5f);
+            float3 top = center + new float3(cos(leanAngle) * lean, height, sin(leanAngle) * lean);
+            int planes = id == (byte)BlockType.Fern ? 3 : 2;
+            float variant = (float)((r >> 24) & 255u) / 255f;
+
+            for (int plane = 0; plane < planes; plane++)
+            {
+                float a = angle + plane * 3.14159265f / planes +
+                    0.22f * ((float)((r >> (plane + 5)) & 15u) / 15f - 0.5f);
+                float2 side = new float2(cos(a), sin(a));
+                float halfWidth = width * (0.46f + 0.04f * plane);
+                float3 p0 = center + new float3(-side.x * halfWidth, 0f, -side.y * halfWidth);
+                float3 p1 = center + new float3(side.x * halfWidth, 0f, side.y * halfWidth);
+                float3 p2 = top + new float3(-side.x * halfWidth, 0f, -side.y * halfWidth);
+                float3 p3 = top + new float3(side.x * halfWidth, 0f, side.y * halfWidth);
+                AppendPlantQuad(ref mb, p0, p1, p2, p3, id, variant);
+            }
+        }
+
+        static void AppendPlantQuad(ref MeshBuffers mb, float3 p0, float3 p1,
+            float3 p2, float3 p3, byte id, float variant)
+        {
+            // Two explicitly wound faces avoid a global Cull Off pass. From
+            // either side exactly one face is visible, with a normal facing
+            // that side; this preserves the stable leaf shader and shadows.
+            float3 normal = normalize(cross(p1 - p0, p2 - p0));
+            AppendPlantFace(ref mb, p0, p1, p2, p3, normal, id, variant, false);
+            AppendPlantFace(ref mb, p0, p1, p2, p3, -normal, id, variant, true);
+        }
+
+        static void AppendPlantFace(ref MeshBuffers mb, float3 p0, float3 p1,
+            float3 p2, float3 p3, float3 normal, byte id, float variant, bool flip)
+        {
+            int v0 = mb.positions.Length;
+            mb.positions.Add(p0); mb.positions.Add(p1); mb.positions.Add(p2); mb.positions.Add(p3);
+            mb.normals.Add(normal); mb.normals.Add(normal); mb.normals.Add(normal); mb.normals.Add(normal);
+            mb.uvs.Add(float2(0, 0)); mb.uvs.Add(float2(1, 0));
+            mb.uvs.Add(float2(0, 1)); mb.uvs.Add(float2(1, 1));
+            // Values >= 2 distinguish custom vegetation from the old internal
+            // face flag while keeping the existing UV2 layout and diagnostics.
+            float2 slice = float2(id, 2f + variant);
+            mb.uvs2.Add(slice); mb.uvs2.Add(slice); mb.uvs2.Add(slice); mb.uvs2.Add(slice);
+            if (flip)
+            {
+                mb.indices.Add(v0); mb.indices.Add(v0 + 3); mb.indices.Add(v0 + 1);
+                mb.indices.Add(v0); mb.indices.Add(v0 + 2); mb.indices.Add(v0 + 3);
+            }
+            else
+            {
+                mb.indices.Add(v0); mb.indices.Add(v0 + 1); mb.indices.Add(v0 + 3);
+                mb.indices.Add(v0); mb.indices.Add(v0 + 3); mb.indices.Add(v0 + 2);
+            }
         }
 
         static void AppendQuad(ref MeshBuffers mb, float3 p0, float3 p1, float3 p2, float3 p3,

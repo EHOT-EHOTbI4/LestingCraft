@@ -369,34 +369,75 @@ namespace LestingCraft
                     bool rocky = c.surface == (byte)BlockType.Stone ||
                                  c.surface == (byte)BlockType.Gravel || c.height > 110;
                     float cover = rocky ? 0.055f : c.groundCover;
+                    if (!rocky)
+                    {
+                        // Broad patches and small clearings make natural groups
+                        // instead of an uniform carpet on every grass column.
+                        float patch = MathUtil.Fbm2D(wx * 0.075f, wz * 0.075f, seed + 904, 2);
+                        float clearing = MathUtil.Fbm2D(wx * 0.19f, wz * 0.19f, seed + 905, 2);
+                        cover *= lerp(0.28f, 1.10f, MathUtil.SmoothStep(-0.35f, 0.35f, patch));
+                        cover *= lerp(0.65f, 1.0f, MathUtil.SmoothStep(-0.30f, 0.30f, clearing));
+                        cover = min(cover, 0.24f);
+                    }
                     if (cover <= 0f || fr >= cover || c.height <= Constants.SeaLevel + 1 || c.height > 145) continue;
-                    if (GetH(voxels, W2, D2, H2, lx, c.height, lz) != (byte)BlockType.Air) continue;
 
                     if (rocky)
                     {
-                        SetH(voxels, W2, D2, H2, lx, c.height, lz, (byte)BlockType.Rock);
+                        if (GetH(voxels, W2, D2, H2, lx, c.height, lz) == (byte)BlockType.Air)
+                            SetH(voxels, W2, D2, H2, lx, c.height, lz, (byte)BlockType.Rock);
                         continue;
                     }
 
-                    byte detail;
-                    if (c.surface == (byte)BlockType.Sand || c.surface == (byte)BlockType.CoralSand)
-                    {
-                        if (c.height > Constants.SeaLevel + 2) continue;
-                        detail = (byte)BlockType.Reed;
-                    }
-                    else
-                    {
-                        BiomeId biome = (BiomeId)c.biome;
-                        if (biome == BiomeId.Jungle || biome == BiomeId.FoggySwamp || biome == BiomeId.BambooForest)
-                            detail = (byte)BlockType.Fern;
-                        else if ((r & 63u) == 0u)
-                            detail = (byte)BlockType.Flower;
-                        else
-                            detail = (byte)BlockType.GrassTuft;
-                    }
-                    SetH(voxels, W2, D2, H2, lx, c.height, lz, detail);
+                    PlaceGroundDetail(field, voxels, W2, D2, H2,
+                        lx, lz, c, seed, chunkX * W, chunkZ * D);
                 }
             }
+        }
+
+        static void PlaceGroundDetail(TerrainField field, NativeArray<byte> v,
+            int W2, int D2, int H2, int lx, int lz, ColumnInfo c,
+            int seed, int worldOriginX, int worldOriginZ)
+        {
+            int wx = worldOriginX + lx;
+            int wz = worldOriginZ + lz;
+            if (c.height <= Constants.SeaLevel + 1 || c.height > 145) return;
+
+            bool sand = c.surface == (byte)BlockType.Sand || c.surface == (byte)BlockType.CoralSand;
+            bool soil = c.surface == (byte)BlockType.Grass || c.surface == (byte)BlockType.Dirt ||
+                c.surface == (byte)BlockType.Podzol || c.surface == (byte)BlockType.Mycelium ||
+                c.surface == (byte)BlockType.Permafrost;
+            if (!sand && !soil) return;
+
+            byte detail;
+            if (sand)
+            {
+                // Reeds belong to the wet shore, not to an arbitrary dry dune.
+                if (c.height > Constants.SeaLevel + 5) return;
+                bool nearWater = field.GetHeight(wx - 1, wz).height < Constants.SeaLevel ||
+                    field.GetHeight(wx + 1, wz).height < Constants.SeaLevel ||
+                    field.GetHeight(wx, wz - 1).height < Constants.SeaLevel ||
+                    field.GetHeight(wx, wz + 1).height < Constants.SeaLevel;
+                if (!nearWater) return;
+                detail = (byte)BlockType.Reed;
+            }
+            else
+            {
+                uint detailHash = MathUtil.Hash3(wx, c.height, wz, seed + 917);
+                uint roll = (detailHash >> 3) & 255u;
+                BiomeId biome = (BiomeId)c.biome;
+                bool wet = biome == BiomeId.Jungle || biome == BiomeId.FoggySwamp ||
+                    biome == BiomeId.BambooForest;
+                if (wet && roll < 150u) detail = (byte)BlockType.Fern;
+                else if (roll < 18u) detail = (byte)BlockType.Flower;
+                else if ((biome == BiomeId.AutumnForest || biome == BiomeId.BirchGrove ||
+                    biome == BiomeId.Plains) && roll > 220u) detail = (byte)BlockType.Fern;
+                else detail = (byte)BlockType.GrassTuft;
+            }
+
+            // The target must be air at the actual terrain height. In
+            // particular, never replace a trunk, canopy or another detail.
+            if (GetH(v, W2, D2, H2, lx, c.height, lz) != (byte)BlockType.Air) return;
+            SetH(v, W2, D2, H2, lx, c.height, lz, detail);
         }
 
         static void SetH(NativeArray<byte> v, int W2, int D2, int H2, int x, int y, int z, byte b)
@@ -443,7 +484,7 @@ namespace LestingCraft
                 case TreeType.Conifer: trunk = 8 + (int)(rng % 8); wood = (byte)BlockType.PineWood; leaf = (byte)BlockType.PineLeaves; break;
                 case TreeType.Sequoia: trunk = 45 + (int)(rng % 35); wood = (byte)BlockType.OakWood; leaf = (byte)BlockType.PineLeaves; break;
                 case TreeType.Birch: trunk = 6 + (int)(rng % 5); wood = (byte)BlockType.BirchWood; leaf = (byte)BlockType.BirchLeaves; break;
-                case TreeType.Oak: trunk = 5 + (int)((rng >> 4) % 4); wood = (byte)BlockType.OakWood;
+                case TreeType.Oak: trunk = 6 + (int)((rng >> 4) % 3); wood = (byte)BlockType.OakWood;
                     leaf = (biome == BiomeId.AutumnForest) ? (byte)BlockType.AutumnLeaves : (byte)BlockType.OakLeaves; break;
                 case TreeType.Acacia: trunk = 4 + (int)(rng % 3); wood = (byte)BlockType.AcaciaWood; leaf = (byte)BlockType.AcaciaLeaves; break;
                 case TreeType.Jungle: trunk = 10 + (int)(rng % 12); wood = (byte)BlockType.JungleWood; leaf = (byte)BlockType.JungleLeaves; break;
@@ -543,10 +584,13 @@ namespace LestingCraft
             int worldOriginX, int worldOriginZ)
         {
             // Three shape families keep the forest varied without adding new
-            // block IDs or another generation system.
+            // block IDs or another generation system. A crown is a union of
+            // small ellipsoidal lobes, not a stack of full horizontal disks:
+            // the latter produces rectangular shelves in a greedy mesh.
             int variant = (int)((rng >> 8) % 3);
-            int radius = variant == 1 ? 4 : 3;
-            int topLayer = variant == 2 ? 3 : 2;
+            int radiusX = variant == 1 ? 5 : (variant == 2 ? 3 : 4);
+            int radiusZ = variant == 1 ? 4 : (variant == 2 ? 3 : 4);
+            int radiusY = variant == 2 ? 4 : 3;
             int offsetX = (int)((rng >> 12) % 3) - 1;
             int offsetZ = (int)((rng >> 16) % 3) - 1;
             if (variant == 1)
@@ -556,49 +600,51 @@ namespace LestingCraft
                 if (offsetZ == 0) offsetZ = -1;
             }
 
-            // Two low branches give the crown a readable wooden structure.
-            // Their maximum reach is radius, inside the existing TreeMargin.
+            // Short, stepped branches connect the trunk to the lower lobes.
+            // They are wooden voxels, but remain inside the crown silhouette.
             int dirX = (rng & 1u) == 0 ? -1 : 1;
             int dirZ = ((rng >> 1) & 1u) == 0 ? -1 : 1;
-            int branchY = topAy - 2;
-            for (int step = 1; step <= radius; step++)
+            int branchY = topAy - 3;
+            for (int step = 1; step <= 3; step++)
             {
-                int by = branchY + (step == radius ? 1 : 0);
+                int by = branchY + (step / 2);
                 SetOakBranch(v, W2, D2, H2, ax + dirX * step, by, az, wood);
-            }
-            for (int step = 1; step <= radius - 1; step++)
-            {
-                int by = branchY + (step == radius - 1 ? 1 : 0);
                 SetOakBranch(v, W2, D2, H2, ax, by, az + dirZ * step, wood);
             }
 
-            // A wide lower skirt, a dense middle and a tapered top avoid the
-            // palm-like single layer. Lower layers stay centred on the trunk;
-            // upper layers shift slightly to make the silhouette asymmetric.
-            for (int dy = -3; dy <= topLayer; dy++)
-            {
-                int layerRadius = radius;
-                if (dy == -3 || dy == 1) layerRadius = radius - 1;
-                else if (dy == 2) layerRadius = radius - 2;
-                else if (dy == 3) layerRadius = 1;
-
-                int ox = dy >= -1 ? offsetX : 0;
-                int oz = dy >= -1 ? offsetZ : 0;
-                int radiusSq = layerRadius * layerRadius + 1;
-                for (int dx = -layerRadius; dx <= layerRadius; dx++)
-                    for (int dz = -layerRadius; dz <= layerRadius; dz++)
+            // Evaluate a main crown plus two offset lobes in 3D. The lower
+            // lobe overlaps the trunk top, while upper lobes create a broken,
+            // asymmetric silhouette with several readable levels.
+            int minY = topAy - 3;
+            int maxY = topAy + radiusY + 1;
+            for (int dy = minY - topAy; dy <= maxY - topAy; dy++)
+                for (int dx = -radiusX - 2; dx <= radiusX + 2; dx++)
+                    for (int dz = -radiusZ - 2; dz <= radiusZ + 2; dz++)
                     {
-                        int distance = dx * dx + dz * dz;
-                        if (distance > radiusSq) continue;
-                        float edge = (float)distance / radiusSq;
-                        float keep = lerp(0.98f, 0.60f, edge);
-                        if (dy == -3) keep *= 0.72f;
-                        if (dy == topLayer) keep *= 0.82f;
-                        if (variant == 1 && dx * offsetX + dz * offsetZ < 0) keep *= 0.90f;
-                        SetLeaf(v, W2, D2, H2, ax + ox + dx, topAy + dy, az + oz + dz,
+                        float mainD = Square((float)dx / radiusX) +
+                            Square((float)(dy - 0.5f) / radiusY) +
+                            Square((float)dz / radiusZ);
+                        float lobe1D = Square((float)(dx - offsetX - 2.0f) / 2.8f) +
+                            Square((float)(dy - 0.2f) / 2.2f) +
+                            Square((float)(dz - offsetZ + 1.0f) / 2.6f);
+                        float lobe2D = Square((float)(dx - offsetX + 2.0f) / 2.5f) +
+                            Square((float)(dy - 1.4f) / 2.1f) +
+                            Square((float)(dz - offsetZ - 1.0f) / 2.4f);
+                        float distance = min(mainD, min(lobe1D, lobe2D));
+                        if (distance > 1.0f) continue;
+
+                        // Dense heartwood of the crown, progressively thinner
+                        // at its edge. World-space noise makes individual
+                        // leaves irregular without changing the overall form.
+                        float edge = smoothstep(0.38f, 1.0f, distance);
+                        float keep = lerp(0.97f, 0.48f, edge);
+                        if (dy < -1) keep *= 0.82f;
+                        if (dy > radiusY - 1) keep *= 0.86f;
+                        SetLeaf(v, W2, D2, H2, ax + dx, topAy + dy, az + dz,
                             leaf, rng, keep, worldOriginX, worldOriginZ);
                     }
-            }
         }
+
+        static float Square(float value) => value * value;
     }
 }

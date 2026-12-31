@@ -77,6 +77,7 @@ namespace LestingCraft
                 if (d.opaque) f |= 1;
                 if (d.liquid) f |= 2;
                 if (d.leaf) f |= 4;
+                if (d.groundDetail) f |= 8;
                 _blockFlags[i] = f;
             }
 
@@ -279,6 +280,7 @@ namespace LestingCraft
                         blockFlags = _blockFlags,
                         chunkX = c.X,
                         chunkZ = c.Z,
+                        seed = Seed,
                         opaque = mbO,
                         leaf = mbL,
                         liquid = mbW
@@ -575,6 +577,9 @@ namespace LestingCraft
                     int h = Mathf.RoundToInt(Axis(p2, v) - Axis(p0, v));
                     int id = Mathf.RoundToInt(mb.uvs2[q].x);
                     int internalFace = Mathf.RoundToInt(mb.uvs2[q].y);
+                    // Crossed vegetation quads are not axis-aligned greedy
+                    // rectangles; keep them out of the rectangle duplicate audit.
+                    if (internalFace >= 2) continue;
                     writer.WriteLine($"Q,{c.X},{c.Z},{category},{id},{d},{sign},{bx},{by},{bz},{u},{v},{w},{h},{internalFace}");
                 }
             }

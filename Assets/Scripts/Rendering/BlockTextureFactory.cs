@@ -84,22 +84,58 @@ namespace LestingCraft
                         if (block == BlockType.GrassTuft || block == BlockType.Fern ||
                             block == BlockType.Reed || block == BlockType.Flower)
                         {
-                            // Vertical tapered blades with a genuinely transparent
-                            // background. These are small details, not full solid
-                            // cubes of green paint.
-                            int blades = block == BlockType.Reed ? 9 : (block == BlockType.Fern ? 7 : 5);
+                            // A plant texture is a mask, not a green cube. Each
+                            // blade has its own height, width, curvature and
+                            // taper; the crossed mesh supplies the volume.
+                            bool isFern = block == BlockType.Fern;
+                            bool isReed = block == BlockType.Reed;
+                            bool isFlower = block == BlockType.Flower;
+                            int blades = isReed ? 8 : (isFern ? 7 : (isFlower ? 5 : 9));
                             float blade = 0f;
+                            float flowerHead = 0f;
+                            float bladeShade = 0f;
                             for (int k = 0; k < blades; k++)
                             {
-                                float center = (k + 0.5f) / blades + n1 * 0.035f;
-                                float top = 0.48f + 0.42f * ((k * 37 + id * 17) % 100) / 100f;
-                                float width = (block == BlockType.Reed ? 0.018f : 0.035f) *
-                                    (0.8f + 0.4f * ((k * 13 + id) % 10) / 10f);
-                                float taper = width * (1f - v / top);
-                                if (v < top && Mathf.Abs(u - center) < taper) blade = 1f;
+                                float r0 = ((k * 37 + id * 17 + 11) % 101) / 100f;
+                                float r1 = ((k * 61 + id * 29 + 7) % 103) / 102f;
+                                float r2 = ((k * 83 + id * 13 + 19) % 107) / 106f;
+                                float center = (k + 0.5f) / blades + (r0 - 0.5f) * 0.075f;
+                                float top = isReed ? (0.78f + 0.21f * r0) :
+                                    (isFern ? (0.62f + 0.36f * r0) :
+                                    (isFlower ? (0.55f + 0.40f * r0) : (0.48f + 0.50f * r0)));
+                                float lean = (r1 - 0.5f) * (isFern ? 0.26f : (isReed ? 0.10f : 0.18f));
+                                float curve = v / max(top, 0.01f);
+                                float curvedCenter = center + lean * curve * curve;
+                                float baseWidth = isReed ? (0.018f + 0.014f * r1) :
+                                    (isFern ? (0.045f + 0.030f * r1) :
+                                    (isFlower ? (0.018f + 0.012f * r1) : (0.027f + 0.025f * r1)));
+                                float taper = 1f - 0.72f * Mathf.Clamp01(curve);
+                                float irregularEdge = (n3 + 1f) * 0.004f;
+                                if (v < top && Mathf.Abs(u - curvedCenter) < baseWidth * taper + irregularEdge)
+                                {
+                                    blade = 1f;
+                                    bladeShade = r2;
+                                }
+                                if (isFlower && v > top - 0.16f && v < top &&
+                                    Mathf.Abs(u - curvedCenter) < baseWidth * 1.8f)
+                                {
+                                    flowerHead = 1f;
+                                    blade = 1f;
+                                }
                             }
                             cutout = blade < 0.5f;
-                            col = tint * lerp(0.72f, 1.22f, (n2 + 1f) * 0.5f);
+                            float shade = clamp(0.82f + n2 * 0.24f + bladeShade * 0.16f, 0.62f, 1.22f);
+                            col = tint * shade;
+                            if (isFlower && flowerHead > 0.5f)
+                            {
+                                // Several restrained flower colours in one slice;
+                                // per-plant variation is added by the shader later.
+                                float colourIndex = bladeShade;
+                                Color petal = colourIndex < 0.33f ? new Color(0.92f, 0.32f, 0.48f) :
+                                    (colourIndex < 0.66f ? new Color(0.95f, 0.78f, 0.25f) : new Color(0.88f, 0.90f, 0.82f));
+                                col = Color.Lerp(col, petal * (0.90f + n2 * 0.12f), 0.88f);
+                            }
+                            if (isReed && v > 0.82f) col = Color.Lerp(col, new Color(0.48f, 0.34f, 0.16f), 0.35f);
                             col.a = cutout ? 0f : 1f;
                             nrm = AoNormal(ao, n3, rough);
                         }

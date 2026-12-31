@@ -65,9 +65,18 @@ Shader "LestingCraft/VoxelLeaves"
                 Varyings OUT;
                 float3 posOS = IN.positionOS;
                 float3 posWS = TransformObjectToWorld(posOS);
+                bool customDetail = IN.uv2.y >= 1.5;
+                bool groundDetail = customDetail ||
+                    (IN.uv2.x >= _CutoutMinSlice && IN.uv2.x <= _CutoutMaxSlice);
+                float detailHeight = groundDetail ? saturate(IN.uv.y) : 0.0;
                 float wind = sin(_Time.y * 1.6 + posWS.x * 0.35 + posWS.z * 0.35);
-                posWS.x += wind * _WindStrength * 0.5;
-                posWS.z += cos(_Time.y * 1.3 + posWS.z * 0.3) * _WindStrength * 0.5;
+                // Tree crowns keep a very small sway. Ground details bend from
+                // their base instead of translating the whole plant as a cube.
+                float treeSway = groundDetail ? 0.0 : wind * _WindStrength * 0.08;
+                float detailSway = wind * _WindStrength * 0.32 * detailHeight;
+                posWS.x += treeSway + detailSway;
+                posWS.z += cos(_Time.y * 1.3 + posWS.z * 0.3) *
+                    (_WindStrength * (groundDetail ? 0.24f : 0.06f) * (groundDetail ? detailHeight : 1.0));
                 OUT.positionWS = posWS;
                 OUT.positionHCS = TransformWorldToHClip(posWS);
                 OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
@@ -98,42 +107,38 @@ Shader "LestingCraft/VoxelLeaves"
                 // put an integer slice a fraction below its encoded value.
                 // Use the rounded ID for every slice test, not just sampling.
                 float sliceId = (float)slice;
+                bool customDetail = IN.faceFlag >= 1.5;
+                bool groundDetail = customDetail ||
+                    (sliceId >= _CutoutMinSlice && sliceId <= _CutoutMaxSlice);
+                bool internalFace = !groundDetail && IN.faceFlag > 0.5;
                 // Keep continuous greedy UVs for hardware mipmap selection.
-                // The mesher orients each face's U/V axes for the block texture.
+                // Crossed vegetation quads use their own 0..1 plant UVs.
                 float2 uvr = IN.uv;
                 float4 alb = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvr, slice);
                 float4 nrm = SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvr, slice);
-                bool internalFace = IN.faceFlag > 0.5;
-                // CI-only slice isolation: 24 hides ground details, 25 hides
-                // established tree crowns. Normal rendering uses mode 0.
-                if (_DiagnosticMode > 23.5 && _DiagnosticMode < 24.5 &&
-                    sliceId >= _CutoutMinSlice && sliceId <= _CutoutMaxSlice)
+                // CI-only isolation: 24 hides ground details, 25 hides trees.
+                if (_DiagnosticMode > 23.5 && _DiagnosticMode < 24.5 && groundDetail)
                     clip(-1);
-                if (_DiagnosticMode > 24.5 && _DiagnosticMode < 25.5 &&
-                    sliceId < _CutoutMinSlice)
+                if (_DiagnosticMode > 24.5 && _DiagnosticMode < 25.5 && !groundDetail)
                     clip(-1);
                 // Mode 26 is a constant-color, tree-only capture. It uses the
                 // rounded detail cutout so tree geometry can be inspected
                 // without lighting or alpha noise.
                 if (_DiagnosticMode > 25.5 && _DiagnosticMode < 26.5)
                 {
-                    if (sliceId >= _CutoutMinSlice && sliceId <= _CutoutMaxSlice)
-                        clip(-1);
+                    if (groundDetail) clip(-1);
                     return half4(1.0, 0.0, 1.0, 1.0);
                 }
                 // Tree-only slice visualization: hide ground details first,
                 // then show exactly which array slices remain visible.
                 if (_DiagnosticMode > 28.5 && _DiagnosticMode < 29.5)
                 {
-                    if (sliceId >= _CutoutMinSlice && sliceId <= _CutoutMaxSlice)
-                        clip(-1);
+                    if (groundDetail) clip(-1);
                     return half4(sliceId / 64.0, sliceId / 64.0, sliceId / 64.0, 1.0);
                 }
-                // Ground details use a side-view blade mask. Their top and
-                // bottom cube faces would turn that mask into horizontal
-                // stripes; the terrain face underneath remains visible.
-                bool groundDetail = sliceId >= _CutoutMinSlice && sliceId <= _CutoutMaxSlice;
-                if (groundDetail && abs(IN.normalWS.y) > 0.5)
+                // Old cube details are clipped on horizontal faces. Custom
+                // crossed quads are vertical and do not need this test.
+                if (!customDetail && groundDetail && abs(IN.normalWS.y) > 0.5)
                     clip(-1);
                 // Existing tree canopies keep their established solid-voxel
                 // path. Only the newly added grass/fern/reed/flower slices use
