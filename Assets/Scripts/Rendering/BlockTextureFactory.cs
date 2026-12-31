@@ -224,10 +224,10 @@ namespace LestingCraft
                         nrm = AoNormal(ao, n3, rough);
                     }
 
-                    float grain = 1f + fineGrain * 0.055f;
-                    col.r = clamp(col.r * grain, 0f, 1f);
-                    col.g = clamp(col.g * grain, 0f, 1f);
-                    col.b = clamp(col.b * grain, 0f, 1f);
+                    float fineGrainMultiplier = 1f + fineGrain * 0.055f;
+                    col.r = clamp(col.r * fineGrainMultiplier, 0f, 1f);
+                    col.g = clamp(col.g * fineGrainMultiplier, 0f, 1f);
+                    col.b = clamp(col.b * fineGrainMultiplier, 0f, 1f);
 
                     colors[y * TexSize + x] = ToColor32(col);
                     normals[y * TexSize + x] = ToColor32(nrm);

@@ -812,12 +812,7 @@ namespace LestingCraft
                 }
             }
             string line = System.FormattableString.Invariant(
-                $"generationBatchMs={LastGenerationBatchMilliseconds:F3};generationTotalMs={GenerationTotalMilliseconds:F3};generationBatches={GenerationBatchCount};" +
-                $"meshingBatchMs={LastMeshingBatchMilliseconds:F3};meshingTotalMs={MeshingTotalMilliseconds:F3};meshingBatches={MeshingBatchCount};" +
-                $"frameMs={frameMilliseconds:F3};chunks={_chunks.Count};opaqueDraws={opaqueDraws};leafDraws={leafDraws};waterDraws={waterDraws};" +
-                $"opaqueVertices={opaqueVertices};leafVertices={leafVertices};waterVertices={waterVertices};" +
-                $"opaqueTriangles={opaqueTriangles};leafTriangles={leafTriangles};waterTriangles={waterTriangles};" +
-                $"totalTriangles={opaqueTriangles + leafTriangles + waterTriangles}\n");
+                $"generationBatchMs={LastGenerationBatchMilliseconds:F3};generationTotalMs={GenerationTotalMilliseconds:F3};generationBatches={GenerationBatchCount};meshingBatchMs={LastMeshingBatchMilliseconds:F3};meshingTotalMs={MeshingTotalMilliseconds:F3};meshingBatches={MeshingBatchCount};frameMs={frameMilliseconds:F3};chunks={_chunks.Count};opaqueDraws={opaqueDraws};leafDraws={leafDraws};waterDraws={waterDraws};opaqueVertices={opaqueVertices};leafVertices={leafVertices};waterVertices={waterVertices};opaqueTriangles={opaqueTriangles};leafTriangles={leafTriangles};waterTriangles={waterTriangles};totalTriangles={opaqueTriangles + leafTriangles + waterTriangles}\n");
             System.IO.File.WriteAllText("performance_audit.txt", line);
         }
 
