@@ -136,13 +136,12 @@ namespace LestingCraft
             volume.profile = profile;
 
             // Post-processing overrides (URP 17.7: Add<T>() creates the override)
-            profile.Add<Bloom>();
-            profile.Add<Tonemapping>();
-            profile.Add<ColorAdjustments>();
-            profile.Add<Vignette>();
-            profile.Add<ChromaticAberration>();
+            var bloom = profile.Add<Bloom>();
+            var tonemapping = profile.Add<Tonemapping>();
+            var colorAdjustments = profile.Add<ColorAdjustments>();
+            var vignette = profile.Add<Vignette>();
+            var chromaticAberration = profile.Add<ChromaticAberration>();
 
-            var bloom = profile.Get<Bloom>();
             if (bloom != null)
             {
                 bloom.active = true;
@@ -150,13 +149,11 @@ namespace LestingCraft
                 bloom.intensity.value = 0.22f;
                 bloom.scatter.value = 0.7f;
             }
-            var tonemapping = profile.Get<Tonemapping>();
             if (tonemapping != null)
             {
                 tonemapping.active = true;
                 tonemapping.mode.value = TonemappingMode.ACES;
             }
-            var colorAdjustments = profile.Get<ColorAdjustments>();
             if (colorAdjustments != null)
             {
                 colorAdjustments.active = true;
@@ -164,7 +161,6 @@ namespace LestingCraft
                 colorAdjustments.saturation.value = 5.0f;
                 colorAdjustments.contrast.value = 2.0f;
             }
-            var vignette = profile.Get<Vignette>();
             if (vignette != null)
             {
                 vignette.active = true;
@@ -172,7 +168,6 @@ namespace LestingCraft
                 vignette.roundness.value = 0.35f;
                 vignette.smoothness.value = 0.4f;
             }
-            var chromaticAberration = profile.Get<ChromaticAberration>();
             if (chromaticAberration != null)
             {
                 chromaticAberration.active = true;
