@@ -497,7 +497,7 @@ namespace LestingCraft
                 case TreeType.Conifer: trunk = 8 + (int)(rng % 8); wood = (byte)BlockType.PineWood; leaf = (byte)BlockType.PineLeaves; break;
                 case TreeType.Sequoia: trunk = 45 + (int)(rng % 35); wood = (byte)BlockType.OakWood; leaf = (byte)BlockType.PineLeaves; break;
                 case TreeType.Birch: trunk = 6 + (int)(rng % 5); wood = (byte)BlockType.BirchWood; leaf = (byte)BlockType.BirchLeaves; break;
-                case TreeType.Oak: trunk = 5 + (int)((rng >> 4) % 3); wood = (byte)BlockType.OakWood;
+                case TreeType.Oak: trunk = 4 + (int)((rng >> 4) % 3); wood = (byte)BlockType.OakWood;
                     leaf = (biome == BiomeId.AutumnForest) ? (byte)BlockType.AutumnLeaves : (byte)BlockType.OakLeaves; break;
                 case TreeType.Acacia: trunk = 4 + (int)(rng % 3); wood = (byte)BlockType.AcaciaWood; leaf = (byte)BlockType.AcaciaLeaves; break;
                 case TreeType.Jungle: trunk = 10 + (int)(rng % 12); wood = (byte)BlockType.JungleWood; leaf = (byte)BlockType.JungleLeaves; break;
@@ -512,7 +512,7 @@ namespace LestingCraft
 
             if (t == TreeType.Oak)
             {
-                PlaceOak(v, W2, D2, H2, ax, az, topAy, wood, leaf, rng,
+                PlaceOak(v, W2, D2, H2, ax, az, topAy, ay, wood, leaf, rng,
                     worldOriginX, worldOriginZ);
                 return;
             }
@@ -593,7 +593,7 @@ namespace LestingCraft
         }
 
         static void PlaceOak(NativeArray<byte> v, int W2, int D2, int H2,
-            int ax, int az, int topAy, byte wood, byte leaf, uint rng,
+            int ax, int az, int topAy, int baseY, byte wood, byte leaf, uint rng,
             int worldOriginX, int worldOriginZ)
         {
             // Four shape families keep the forest varied without adding new
@@ -601,20 +601,20 @@ namespace LestingCraft
             // ellipsoidal lobes, not a stack of full horizontal disks: the
             // latter produces rectangular shelves in a greedy mesh.
             int variant = (int)((rng >> 8) % 4);
-            int radiusX = 5;
-            int radiusZ = 4;
+            int radiusX = 6;
+            int radiusZ = 5;
             int radiusY = 4;
             if (variant == 1)
             {
-                radiusX = 6; radiusZ = 5; radiusY = 3; // broad, low crown
+                radiusX = 7; radiusZ = 6; radiusY = 3; // broad, low crown
             }
             else if (variant == 2)
             {
-                radiusX = 4; radiusZ = 4; radiusY = 5; // tall, narrow crown
+                radiusX = 5; radiusZ = 5; radiusY = 5; // full, taller crown
             }
             else if (variant == 3)
             {
-                radiusX = 5; radiusZ = 5; radiusY = 4; // rounded asymmetric crown
+                radiusX = 6; radiusZ = 6; radiusY = 4; // rounded asymmetric crown
             }
             int offsetX = (int)((rng >> 12) % 5) - 2;
             int offsetZ = (int)((rng >> 16) % 5) - 2;
@@ -634,6 +634,9 @@ namespace LestingCraft
             // create a broken, asymmetric silhouette with several levels.
             // With the shorter oak trunk this leaves only a short visible stem.
             int minY = topAy - 3;
+            // Do not let the lowest foliage disappear into the terrain on a
+            // slope; keep a short, readable transition above the ground.
+            if (minY < baseY + 1) minY = baseY + 1;
             int maxY = topAy + radiusY + 1;
             int boundX = radiusX + 4;
             int boundZ = radiusZ + 4;

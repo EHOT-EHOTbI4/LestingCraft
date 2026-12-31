@@ -220,11 +220,11 @@ namespace LestingCraft
             float height = id == (byte)BlockType.Reed ? 0.96f :
                 (id == (byte)BlockType.Fern ? 0.80f :
                 (id == (byte)BlockType.Flower ? 0.66f :
-                (id == (byte)BlockType.Bush ? 0.58f : 0.72f)));
+                (id == (byte)BlockType.Bush ? 0.58f : 0.68f)));
             height *= 0.78f + 0.22f * ((float)((r >> 3) & 255u) / 255f);
             float width = id == (byte)BlockType.Fern ? 0.84f :
                 (id == (byte)BlockType.Reed ? 0.62f :
-                (id == (byte)BlockType.Bush ? 0.92f : 0.82f));
+                (id == (byte)BlockType.Bush ? 0.92f : 0.74f));
             width *= 0.80f + 0.20f * ((float)((r >> 11) & 255u) / 255f);
 
             float angle = (float)(r & 1023u) / 1024f * 6.2831855f;
@@ -235,7 +235,7 @@ namespace LestingCraft
             // A third plane on selected tufts and bushes adds volume without
             // creating separate GameObjects or unbounded vegetation geometry.
             int planes = id == (byte)BlockType.Fern || id == (byte)BlockType.Bush ||
-                (id == (byte)BlockType.GrassTuft && (r & 0x100000u) != 0) ? 3 : 2;
+                id == (byte)BlockType.GrassTuft ? 3 : 2;
             float variant = (float)((r >> 24) & 255u) / 255f;
 
             for (int plane = 0; plane < planes; plane++)

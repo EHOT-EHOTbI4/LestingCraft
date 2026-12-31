@@ -501,7 +501,7 @@ namespace LestingCraft
                 return;
             }
             File.WriteAllText("texture_audit.txt", "");
-            foreach (int slice in new[] { 9, 38, 39, 40, 41 })
+            foreach (int slice in new[] { 9, 38, 39, 40, 41, 43 })
             {
                 var pixels = array.GetPixels32(slice, 0);
                 int transparent = 0;
@@ -571,7 +571,7 @@ namespace LestingCraft
             leaf.SetFloat("_WindStrength", 0f);
             leaf.SetFloat("_DiagnosticMode", 26f);
             leaf.SetFloat("_CutoutMinSlice", (float)BlockType.GrassTuft);
-            leaf.SetFloat("_CutoutMaxSlice", (float)BlockType.Flower);
+            leaf.SetFloat("_CutoutMaxSlice", (float)BlockType.Bush);
 
             var sun = Object.FindAnyObjectByType<Light>();
             LightShadows oldSunShadows = sun != null ? sun.shadows : LightShadows.None;

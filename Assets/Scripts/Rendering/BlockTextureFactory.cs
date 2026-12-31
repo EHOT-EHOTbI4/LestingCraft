@@ -92,7 +92,7 @@ namespace LestingCraft
                             bool isReed = block == BlockType.Reed;
                             bool isFlower = block == BlockType.Flower;
                             bool isBush = block == BlockType.Bush;
-                            int blades = isReed ? 8 : (isFern ? 9 : (isFlower ? 6 : (isBush ? 15 : 10)));
+                            int blades = isReed ? 8 : (isFern ? 9 : (isFlower ? 6 : (isBush ? 15 : 14)));
                             float blade = 0f;
                             float flowerHead = 0f;
                             float flowerShade = 0f;
@@ -113,7 +113,7 @@ namespace LestingCraft
                                 float baseWidth = isReed ? (0.022f + 0.016f * r1) :
                                     (isFern ? (0.052f + 0.035f * r1) :
                                     (isFlower ? (0.022f + 0.014f * r1) :
-                                    (isBush ? (0.040f + 0.035f * r1) : (0.044f + 0.034f * r1))));
+                                    (isBush ? (0.040f + 0.035f * r1) : (0.032f + 0.022f * r1))));
                                 float taper = 1f - 0.62f * Mathf.Clamp01(curve);
                                 float irregularEdge = (n3 + 1f) * 0.005f;
                                 if (v < top && Mathf.Abs(u - curvedCenter) < baseWidth * taper + irregularEdge)
