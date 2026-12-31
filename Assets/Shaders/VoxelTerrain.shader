@@ -136,9 +136,9 @@ Shader "LestingCraft/VoxelTerrain"
                 // Sky and earth bounce fill shaded faces without flattening
                 // the directional sunlight or eliminating cast shadows.
                 float hemisphere = saturate(N.y * 0.5 + 0.5);
-                float3 skyFill = float3(0.58, 0.68, 0.82);
-                float3 groundFill = float3(0.30, 0.25, 0.20);
-                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 0.90;
+                float3 skyFill = float3(0.62, 0.72, 0.86);
+                float3 groundFill = float3(0.42, 0.36, 0.30);
+                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 1.10;
                 float3 viewDir = normalize(GetWorldSpaceViewDir(IN.positionWS));
                 float3 hVec = normalize(mainLight.direction + viewDir);
                 float spec = pow(saturate(dot(N, hVec)), lerp(8.0, 64.0, 1.0 - roughness)) * (1.0 - roughness);

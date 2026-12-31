@@ -15,7 +15,10 @@ Shader "LestingCraft/VoxelLeaves"
         {
             Name "ForwardLit"
             Tags { "LightMode"="UniversalForward" }
-            Cull Off
+            // Voxel leaves are solid volumes now; rendering backfaces through
+            // the canopy produces dark internal surfaces and z-fighting-like
+            // stripes. The mesher's winding matches the opaque terrain pass.
+            Cull Back
             ZWrite On
             HLSLPROGRAM
             #pragma vertex vert
@@ -156,14 +159,18 @@ Shader "LestingCraft/VoxelLeaves"
                 // retaining the direction of the sunlight.
                 half NdotL = dot(N, mainLight.direction);
                 half wrappedNdotL = saturate((NdotL + 0.35) / 1.35);
-                half3 diffuse = albedo * mainLight.color * mainLight.shadowAttenuation * wrappedNdotL;
+                // Dense voxel canopies otherwise shadow every internal layer
+                // to black. Retain shadow direction while keeping a readable
+                // translucent-fill floor in deep shade.
+                half leafShadow = lerp(0.45, 1.0, mainLight.shadowAttenuation);
+                half3 diffuse = albedo * mainLight.color * leafShadow * wrappedNdotL;
                 float hemisphere = saturate(N.y * 0.5 + 0.5);
                 float3 skyFill = float3(0.68, 0.78, 0.92);
                 float3 groundFill = float3(0.38, 0.32, 0.26);
                 half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere);
                 half backlit = pow(saturate(-NdotL), 1.5);
                 half3 transmitted = albedo * float3(0.35, 0.65, 0.25) *
-                    backlit * mainLight.shadowAttenuation * 0.35;
+                    backlit * leafShadow * 0.35;
 
                 half3 color = (diffuse + ambient + transmitted) * ao;
                 color = MixFog(color, IN.fogFactor);

@@ -116,9 +116,12 @@ namespace LestingCraft
             // values produce severe acne on large greedy-meshed faces.
             light.shadowBias = 0.05f;
             light.shadowNormalBias = 0.5f;
-            light.intensity = 1.75f;
-            light.color = new Color(1.0f, 0.96f, 0.90f);
-            lightGo.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+            light.intensity = 1.60f;
+            light.color = new Color(1.0f, 0.98f, 0.95f);
+            // Keep the sun behind the CI camera's right shoulder. This lights
+            // the +Z faces seen when looking toward -Z instead of leaving all
+            // camera-facing voxel sides in ambient-only darkness.
+            lightGo.transform.rotation = Quaternion.Euler(48f, -145f, 0f);
 
             // ---- Menu camera (golden-hour fly-through behind main menu) ----
             var menuCamGo = new GameObject("MenuCamera");
@@ -277,15 +280,18 @@ namespace LestingCraft
                     // own column; querying the spawn column can leave the camera
                     // inside foliage when a nearby tree overhangs that column.
                     int cameraX = (int)sx;
-                    int cameraZ = (int)sz + 8;
+                    // This offset has open terrain at the default seed and, if
+                    // a future seed puts a canopy there, GetSurfaceHeight still
+                    // lifts the camera above it rather than inside the leaves.
+                    int cameraZ = (int)sz - 8;
                     int cameraSurfaceY = chunks != null ? chunks.GetSurfaceHeight(cameraX, cameraZ) : 104;
-                    int targetSurfaceY = chunks != null ? chunks.GetSurfaceHeight((int)sx, (int)sz) : 104;
                     float feetY = cameraSurfaceY > 0 ? cameraSurfaceY : 104f;
-                    float targetY = targetSurfaceY > 0 ? targetSurfaceY : 104f;
                     Vector3 shotPos = new Vector3(sx, feetY, cameraZ);
                     gm.Player.transform.position = shotPos;
                     cam.transform.position = shotPos + new Vector3(0f, 1.62f, 0f);
-                    cam.transform.LookAt(new Vector3(sx, targetY + 2f, sz));
+                    // Look far ahead, not down at a point eight blocks away.
+                    // A small downward angle retains the horizon and skyline.
+                    cam.transform.LookAt(new Vector3(sx, feetY + 1.0f, sz - 32f));
                 }
             }
 
