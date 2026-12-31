@@ -34,6 +34,21 @@ namespace LestingCraft
             m.SetFloat(Shader.PropertyToID("_WaterSlice"), isLava ? (float)BlockType.Lava : (float)BlockType.Water);
             if (albedo != null) m.SetTexture(Shader.PropertyToID("_AlbedoArray"), albedo);
             if (normal != null) m.SetTexture(Shader.PropertyToID("_NormalArray"), normal);
+
+            // Selected textures from Unity's Shader Graph 17.7 Production
+            // Ready Shaders sample. Resources keeps them in standalone builds;
+            // the shader retains its procedural fallback if one is missing.
+            var ripple = Resources.Load<Texture2D>("Textures/Water/puddle_norm");
+            var foam = Resources.Load<Texture2D>("Textures/Water/foam_detail_tiling");
+            var foamMask = Resources.Load<Texture2D>("Textures/Water/foam_mask");
+            var caustics = Resources.Load<Texture2D>("Textures/Water/water_caustics");
+            if (ripple != null) m.SetTexture(Shader.PropertyToID("_WaterNormal"), ripple);
+            if (foam != null) m.SetTexture(Shader.PropertyToID("_FoamTexture"), foam);
+            if (foamMask != null) m.SetTexture(Shader.PropertyToID("_FoamMask"), foamMask);
+            if (caustics != null) m.SetTexture(Shader.PropertyToID("_CausticsTexture"), caustics);
+            bool useUnityWater = ripple != null && foam != null && foamMask != null && caustics != null;
+            m.SetFloat(Shader.PropertyToID("_UseWaterTextures"), useUnityWater && !isLava ? 1f : 0f);
+            m.SetColor(Shader.PropertyToID("_SkyColor"), new Color(0.48f, 0.66f, 0.82f, 1f));
             return m;
         }
 

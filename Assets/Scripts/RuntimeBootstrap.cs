@@ -109,14 +109,14 @@ namespace LestingCraft
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
             light.shadows = LightShadows.Soft;
-            light.shadowStrength = 0.60f;
+            light.shadowStrength = 0.45f;
             light.shadowResolution = LightShadowResolution.High;
             // Positive depth bias and a texel-scaled normal bias prevent the
             // voxel surfaces from shadowing themselves. Negative/near-zero
             // values produce severe acne on large greedy-meshed faces.
             light.shadowBias = 0.05f;
             light.shadowNormalBias = 0.5f;
-            light.intensity = 1.60f;
+            light.intensity = 1.25f;
             light.color = new Color(1.0f, 0.98f, 0.95f);
             // Keep the sun behind the CI camera's left shoulder. The capture
             // looks toward +X, so the visible -X faces receive direct light.
@@ -147,8 +147,8 @@ namespace LestingCraft
             if (bloom != null)
             {
                 bloom.active = true;
-                bloom.threshold.value = 1.15f;
-                bloom.intensity.value = 0.22f;
+                bloom.threshold.value = 1.0f;
+                bloom.intensity.value = 0.12f;
                 bloom.scatter.value = 0.7f;
             }
             if (tonemapping != null)
@@ -159,19 +159,19 @@ namespace LestingCraft
             if (colorAdjustments != null)
             {
                 colorAdjustments.active = true;
-                colorAdjustments.postExposure.value = 0.0f;
-                colorAdjustments.saturation.value = 5.0f;
-                colorAdjustments.contrast.value = 2.0f;
+                colorAdjustments.postExposure.value = -0.25f;
+                colorAdjustments.saturation.value = 1.15f;
+                colorAdjustments.contrast.value = 0.4f;
             }
             if (vignette != null)
             {
                 vignette.active = true;
-                vignette.intensity.value = 0.16f;
+                vignette.intensity.value = 0.10f;
             }
             if (chromaticAberration != null)
             {
                 chromaticAberration.active = true;
-                chromaticAberration.intensity.value = 0.04f;
+                chromaticAberration.intensity.value = 0.015f;
             }
 
             // ---- assign references ----
@@ -195,22 +195,37 @@ namespace LestingCraft
             menuCamGo.transform.LookAt(new Vector3(0, 30f, 0));
 
             // ---- skybox ----
-            var skyboxShader = Shader.Find("Universal Render Pipeline/Skybox/Gradient");
+            // Use the CC0 partly-cloudy panorama through a small URP skybox
+            // shader. The serialized fallback material keeps the shader alive
+            // in stripped standalone builds.
+            Material skyboxMat = null;
+            var skyboxShader = Shader.Find("LestingCraft/Skybox/PartlyCloudy");
             if (skyboxShader != null)
+                skyboxMat = new Material(skyboxShader) { name = "LC_PartlyCloudySkybox" };
+            else
             {
-                var skyboxMat = new Material(skyboxShader) { name = "LC_GradientSkybox" };
-                skyboxMat.SetColor("_Tint", new Color(0.24f, 0.47f, 0.78f));
-                skyboxMat.SetColor("_Bottom", new Color(0.82f, 0.86f, 0.88f));
+                var fallbackSky = Resources.Load<Material>("LC/Mat_Sky");
+                if (fallbackSky != null)
+                {
+                    skyboxMat = Object.Instantiate(fallbackSky);
+                    skyboxMat.name = "LC_PartlyCloudySkybox";
+                }
+            }
+            if (skyboxMat != null)
+            {
+                var skyTexture = Resources.Load<Texture2D>("Textures/Sky/partly_cloudy");
+                if (skyTexture != null) skyboxMat.SetTexture("_SkyTexture", skyTexture);
+                skyboxMat.SetColor("_HorizonColor", new Color(0.68f, 0.78f, 0.88f, 1f));
                 RenderSettings.skybox = skyboxMat;
             }
 
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.55f, 0.65f, 0.80f);
-            RenderSettings.ambientIntensity = 0.50f;
+            RenderSettings.ambientLight = new Color(0.45f, 0.55f, 0.68f);
+            RenderSettings.ambientIntensity = 0.45f;
             RenderSettings.fog = true;
             RenderSettings.fogColor = new Color(0.68f, 0.78f, 0.88f);
             RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogDensity = 0.0035f;
+            RenderSettings.fogDensity = 0.0025f;
         }
     }
 
@@ -226,17 +241,28 @@ namespace LestingCraft
             var gm = Object.FindAnyObjectByType<GameManager>();
             var chunks = gm != null ? gm.Chunks : null;
 
+            // The normal game spawn is unchanged. For the visual artifact only,
+            // stream around a real shoreline so water, sky and open terrain are
+            // all visible in the captured frame.
+            const float ciViewX = 400f;
+            const float ciViewZ = 32f;
+
             // Auto-start the game (skip menu).
             if (gm != null)
             {
                 gm.StartGame(gm.DefaultSeed);
+                if (gm.Player != null)
+                {
+                    gm.Player.Paused = true;
+                    gm.Player.transform.position = new Vector3(ciViewX, 68f, ciViewZ);
+                }
             }
 
-            // Wait for the world around the spawn to be fully meshed (meshes
+            // Wait for the world around the CI shoreline to be fully meshed (meshes
             // built + render objects created), not just generated. ChunkCount>0
             // is too weak — generation and meshing are separate steps.
-            int centerCX = ChunkManager.WorldXToChunk(Constants.ChunkWidth * 2f);
-            int centerCZ = ChunkManager.WorldZToChunk(Constants.ChunkDepth * 2f);
+            int centerCX = ChunkManager.WorldXToChunk(ciViewX);
+            int centerCZ = ChunkManager.WorldZToChunk(ciViewZ);
             float wait = 0f;
             const float timeout = 40f;
             while (wait < timeout)
@@ -263,9 +289,8 @@ namespace LestingCraft
                 }
             }
 
-            // Reposition to a clear eye-level view of the spawn. Pause the player
-            // first: its Update() would otherwise override the camera transform
-            // with mouse-look + walk physics.
+            // Frame the actual shoreline, not a camera heuristic at the forest
+            // spawn. Pause first so PlayerController cannot overwrite the view.
             float sx = Constants.ChunkWidth * 2f;
             float sz = Constants.ChunkDepth * 2f;
             if (gm != null && gm.Player != null)
@@ -274,23 +299,17 @@ namespace LestingCraft
                 var cam = gm.Player.ActiveCamera != null ? gm.Player.ActiveCamera : gm.Player.PlayerCamera;
                 if (cam != null)
                 {
-                    // Use a first-person eye-level view for the visual artifact.
-                    // GetSurfaceHeight includes tree tops, so query the camera's
-                    // own column; querying the spawn column can leave the camera
-                    // inside foliage when a nearby tree overhangs that column.
-                    // This offset has open terrain and a long eastward view
-                    // corridor at the default seed. GetSurfaceHeight still
-                    // protects the camera if a future seed puts foliage there.
-                    int cameraX = (int)sx - 8;
-                    int cameraZ = (int)sz - 5;
-                    int cameraSurfaceY = chunks != null ? chunks.GetSurfaceHeight(cameraX, cameraZ) : 104;
-                    float feetY = cameraSurfaceY > 0 ? cameraSurfaceY : 104f;
+                    int cameraX = (int)ciViewX;
+                    int cameraZ = (int)ciViewZ;
+                    int cameraSurfaceY = chunks != null ? chunks.GetSurfaceHeight(cameraX, cameraZ) : 67;
+                    float feetY = cameraSurfaceY > 0 ? cameraSurfaceY : 67f;
                     Vector3 shotPos = new Vector3(cameraX, feetY, cameraZ);
                     gm.Player.transform.position = shotPos;
-                    cam.transform.position = shotPos + new Vector3(0f, 1.62f, 0f);
-                    // Look far ahead, not down at a nearby point. The small
-                    // downward angle retains the horizon and skyline.
-                    cam.transform.LookAt(new Vector3(sx + 24f, feetY + 1.0f, cameraZ));
+                    // GetSurfaceHeight deliberately ignores liquid. Keep the
+                    // eye above the top water voxel as well as above the bank.
+                    float eyeY = Mathf.Max(feetY + 1.62f, Constants.SeaLevel + 2.2f);
+                    cam.transform.position = new Vector3(cameraX, eyeY, cameraZ);
+                    cam.transform.LookAt(new Vector3(ciViewX + 32f, Constants.SeaLevel + 1.0f, ciViewZ));
                 }
             }
 
@@ -321,6 +340,9 @@ namespace LestingCraft
                 var cam2 = (gm != null && gm.Player != null) ? gm.Player.ActiveCamera : null;
                 diag += "camPos=" + (cam2 != null ? cam2.transform.position.ToString() : "null") + "; ";
                 diag += "camFwd=" + (cam2 != null ? cam2.transform.forward.ToString() : "null") + "; ";
+                diag += "ciView=shoreline(" + ciViewX + "," + ciViewZ + "); ";
+                if (chunks != null)
+                    diag += "shoreWater=" + chunks.GetBlock((int)ciViewX + 16, Constants.SeaLevel, (int)ciViewZ) + "; ";
                 if (cam2 != null && chunks != null)
                 {
                     Vector3 cp = cam2.transform.position;

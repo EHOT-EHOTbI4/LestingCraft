@@ -99,6 +99,22 @@ namespace LestingCraft
             ColumnInfo c = field.GetHeight(wx, wz);
             int h = c.height;
 
+            // Lava belongs in deep volcanic basins, not in shallow root zones
+            // or across a biome boundary. Sample only when a lava column is
+            // actually possible, keeping the common terrain path inexpensive.
+            bool lavaColumn = c.water == (byte)BlockType.Lava && h < Constants.SeaLevel - 4;
+            if (lavaColumn)
+            {
+                ColumnInfo west = field.GetHeight(wx - 2, wz);
+                ColumnInfo east = field.GetHeight(wx + 2, wz);
+                ColumnInfo north = field.GetHeight(wx, wz - 2);
+                ColumnInfo south = field.GetHeight(wx, wz + 2);
+                lavaColumn = west.biome == c.biome && east.biome == c.biome &&
+                    north.biome == c.biome && south.biome == c.biome &&
+                    west.water == (byte)BlockType.Lava && east.water == (byte)BlockType.Lava &&
+                    north.water == (byte)BlockType.Lava && south.water == (byte)BlockType.Lava;
+            }
+
             byte top = c.surface;
             if (h >= Constants.SeaLevel - 2 && h <= Constants.SeaLevel + 1)
                 top = (c.biome == (int)BiomeId.TropicalBeach) ? (byte)BlockType.CoralSand : (byte)BlockType.Sand;
@@ -117,7 +133,10 @@ namespace LestingCraft
                 }
                 else if (y <= Constants.SeaLevel && c.water != 0 && h < Constants.SeaLevel)
                 {
-                    block = c.water;
+                    // Do not leave an unsafe lava column at a shore or biome
+                    // transition; the solid volcanic terrain remains intact.
+                    block = c.water == (byte)BlockType.Lava && !lavaColumn
+                        ? (byte)BlockType.Air : c.water;
                 }
                 voxels[HaloIndex(lx, y, lz, W2, D2)] = block;
             }
@@ -180,6 +199,25 @@ namespace LestingCraft
             v[xi + W2 * (zi + D2 * yi)] = b;
         }
 
+        static byte GetH(NativeArray<byte> v, int W2, int D2, int H2, int x, int y, int z)
+        {
+            if (x < -1 || x > W2 - 2 || z < -1 || z > D2 - 2 || y < 0 || y >= H2 - 2) return 0;
+            return v[(x + 1) + W2 * ((z + 1) + D2 * (y + 1))];
+        }
+
+        // A deterministic sparse-leaf mask opens the crown without introducing
+        // managed state or changing any block's collision category. Preserve a
+        // trunk where a crown would otherwise overwrite it.
+        static void SetLeaf(NativeArray<byte> v, int W2, int D2, int H2,
+            int x, int y, int z, byte leaf, byte wood, uint rng, float keepProbability)
+        {
+            if (GetH(v, W2, D2, H2, x, y, z) == wood) return;
+            uint h = MathUtil.Hash3(x, y, z, rng ^ 0x9e3779b9);
+            float noise = (float)(h >> 1) / 2147483647f;
+            if (noise > keepProbability) return;
+            SetH(v, W2, D2, H2, x, y, z, leaf);
+        }
+
         static void PlaceTree(NativeArray<byte> v, int W2, int D2, int H2, int lx, int lz, int baseY,
             TreeType t, uint rng, BiomeId biome)
         {
@@ -212,44 +250,76 @@ namespace LestingCraft
 
             if (t == TreeType.Bamboo)
             {
+                // Crossed, broken foliage rather than a solid 3x3x3 cube.
                 for (int dy = 0; dy < 3; dy++)
                     for (int dx = -1; dx <= 1; dx++)
                         for (int dz = -1; dz <= 1; dz++)
-                            SetH(v, W2, D2, H2, ax + dx, topAy - dy, az + dz, leaf);
+                        {
+                            bool stalk = dx == 0 || dz == 0;
+                            float keep = stalk ? 0.72f : 0.28f;
+                            SetLeaf(v, W2, D2, H2, ax + dx, topAy - dy, az + dz,
+                                leaf, wood, rng, keep);
+                        }
                 return;
             }
             if (t == TreeType.Palm)
             {
+                // Separate fronds leave daylight between the leaves.
                 for (int dx = -2; dx <= 2; dx++)
                     for (int dz = -2; dz <= 2; dz++)
-                        if (dx * dx + dz * dz <= 4) SetH(v, W2, D2, H2, ax + dx, topAy, az + dz, leaf);
+                    {
+                        int distance = dx * dx + dz * dz;
+                        if (distance > 4) continue;
+                        bool frond = dx == 0 || dz == 0 || abs(dx) == abs(dz);
+                        float keep = frond ? 0.82f : 0.30f;
+                        SetLeaf(v, W2, D2, H2, ax + dx, topAy, az + dz,
+                            leaf, wood, rng, keep);
+                    }
                 return;
             }
             if (t == TreeType.Conifer || t == TreeType.Sequoia)
             {
-                // A conifer is a continuous, tapered crown, not a stack of
-                // separated horizontal discs. The top is narrow and each
-                // successive layer grows wider, while adjacent layers overlap.
-                int layers = (t == TreeType.Sequoia) ? 14 : 9;
+                // Branch whorls with real gaps, rather than a continuous wall
+                // of leaf voxels. The radial spines keep the tree readable;
+                // irregular outer clusters soften its silhouette.
+                int layers = (t == TreeType.Sequoia) ? 10 : 5;
                 for (int i = 0; i < layers; i++)
                 {
                     int r = 1 + (i * 4) / (layers - 1);
                     if (r > 5) r = 5; // keep the complete crown inside TreeMargin
-                    int ly = topAy - i;
+                    int ly = topAy - i * 2;
                     for (int dx = -r; dx <= r; dx++)
                         for (int dz = -r; dz <= r; dz++)
-                            if (dx * dx + dz * dz <= r * r + 1) SetH(v, W2, D2, H2, ax + dx, ly, az + dz, leaf);
+                        {
+                            int distance = dx * dx + dz * dz;
+                            if (distance > r * r + 1) continue;
+                            bool spine = dx == 0 || dz == 0;
+                            bool diagonal = abs(dx) == abs(dz);
+                            float keep = spine ? 0.90f : (diagonal ? 0.66f : 0.42f);
+                            if (t == TreeType.Sequoia) keep += 0.10f;
+                            keep *= 1.0f - 0.16f * distance / (r * r + 1);
+                            SetLeaf(v, W2, D2, H2, ax + dx, ly, az + dz,
+                                leaf, wood, rng, keep);
+                        }
                 }
                 return;
             }
-            // Broadleaf crowns are rounded volumes rather than a few flat
-            // layers. Keep the same leaf block IDs and collision properties.
+            // Broadleaf crowns are irregular clusters with an open interior,
+            // not solid spherical blobs. Keep the same leaf block IDs and
+            // collision properties while allowing sky through the crown.
             int rad = (t == TreeType.Jungle) ? 3 : 2;
             for (int dy = -rad; dy <= rad; dy++)
                 for (int dx = -rad; dx <= rad; dx++)
                     for (int dz = -rad; dz <= rad; dz++)
-                        if (dx * dx + dy * dy + dz * dz <= rad * rad + 1)
-                            SetH(v, W2, D2, H2, ax + dx, topAy + dy, az + dz, leaf);
+                    {
+                        int distance = dx * dx + dy * dy + dz * dz;
+                        if (distance > rad * rad + 1) continue;
+                        bool outerCluster = distance >= (rad - 1) * (rad - 1);
+                        float keep = outerCluster ? 0.52f : 0.14f;
+                        if (t == TreeType.Jungle) keep += 0.08f;
+                        SetLeaf(v, W2, D2, H2, ax + dx, topAy + dy, az + dz,
+                            leaf, wood, rng, keep);
+                    }
         }
     }
 }

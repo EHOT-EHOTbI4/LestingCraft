@@ -40,6 +40,7 @@ namespace LestingCraft.Editor
         {
             EnsureDirectories();
             EnsureAITextures();
+            EnsureWaterAndSkyTextureSettings();
             EnsurePipelineAsset();
             EnsureScene();
             EnsureShaderMaterials();
@@ -77,6 +78,30 @@ namespace LestingCraft.Editor
                 if (importer == null) continue;
                 importer.isReadable = true;
                 importer.textureType = TextureImporterType.Default;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.mipmapEnabled = true;
+                importer.SaveAndReimport();
+            }
+        }
+
+        static void EnsureWaterAndSkyTextureSettings()
+        {
+            ConfigureTextureFolder("Assets/Resources/Textures/Water", false);
+            ConfigureTextureFolder("Assets/Resources/Textures/Sky", true);
+        }
+
+        static void ConfigureTextureFolder(string folder, bool sRGB)
+        {
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { folder });
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (importer == null) continue;
+                importer.isReadable = true;
+                importer.textureType = TextureImporterType.Default;
+                importer.sRGBTexture = sRGB;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
                 importer.mipmapEnabled = true;
                 importer.SaveAndReimport();
@@ -187,7 +212,8 @@ namespace LestingCraft.Editor
             {
                 "Assets/Shaders/VoxelTerrain.shader",
                 "Assets/Shaders/VoxelLeaves.shader",
-                "Assets/Shaders/VoxelWater.shader"
+                "Assets/Shaders/VoxelWater.shader",
+                "Assets/Shaders/SkyboxPartlyCloudy.shader"
             };
             var shaders = new List<Shader>();
             foreach (var path in paths)
@@ -258,6 +284,8 @@ namespace LestingCraft.Editor
                 "Assets/Shaders/VoxelLeaves.shader");
             CreateMaterialIfMissing("Assets/Resources/LC/Mat_VoxelWater.mat",
                 "Assets/Shaders/VoxelWater.shader");
+            CreateMaterialIfMissing("Assets/Resources/LC/Mat_Sky.mat",
+                "Assets/Shaders/SkyboxPartlyCloudy.shader");
         }
 
         static void CreateMaterialIfMissing(string matPath, string shaderPath)
