@@ -91,7 +91,7 @@ Shader "LestingCraft/VoxelTerrain"
             float LC_Noise2(float2 p)
             {
                 float2 i = floor(p);
-                float2 f = fract(p);
+                float2 f = frac(p);
                 f = f * f * (3.0 - 2.0 * f);
                 return lerp(lerp(LC_Hash12(i), LC_Hash12(i + float2(1, 0)), f.x),
                     lerp(LC_Hash12(i + float2(0, 1)), LC_Hash12(i + float2(1, 1)), f.x), f.y);

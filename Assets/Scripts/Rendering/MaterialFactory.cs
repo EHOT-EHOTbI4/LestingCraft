@@ -79,6 +79,12 @@ namespace LestingCraft
                 Debug.LogError($"[LestingCraft] Shader not found and no fallback material at Resources path '{fallbackResourcePath}'.");
                 return new Material(Shader.Find("Universal Render Pipeline/Lit"));
             }
+            if (!shader.isSupported)
+            {
+                System.IO.File.WriteAllText("shader_error.txt",
+                    $"Unsupported voxel shader: {shader.name} ({name})");
+                Debug.LogError($"[LestingCraft] Shader is not supported: {shader.name}");
+            }
             return new Material(shader) { name = name };
         }
 

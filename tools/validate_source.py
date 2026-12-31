@@ -59,6 +59,7 @@ check("float3 tint = float3(" not in manager_source, "ChunkManager uses an unsup
 for shader in ("VoxelTerrain.shader", "VoxelLeaves.shader", "VoxelWater.shader"):
     source = text("Assets/Shaders/" + shader)
     check("frac(IN.uv)" not in source, f"{shader} still applies frac() to continuous greedy UVs")
+    check("fract(" not in source, f"{shader} uses non-HLSL fract() instead of frac()")
 
 check("screenshot_overview.png" in workflow_source, "CI does not upload the overview screenshot")
 check("screenshot_water.png" in workflow_source, "CI does not upload the water screenshot")

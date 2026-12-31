@@ -124,7 +124,7 @@ jobs:
           }
 
           # Always dump runtime diagnostics before deciding the step result.
-          foreach ($file in @($stdout, $stderr, "build\StandaloneWindows64\screenshot_status.txt", "build\StandaloneWindows64\chunkmanager_error.txt", "build\StandaloneWindows64\texture_error.txt", "build\StandaloneWindows64\mesh_validation.txt", "build\StandaloneWindows64\mesh_upload_validation.txt", "build\StandaloneWindows64\mesh_geometry_validation.txt")) {
+          foreach ($file in @($stdout, $stderr, "build\StandaloneWindows64\screenshot_status.txt", "build\StandaloneWindows64\chunkmanager_error.txt", "build\StandaloneWindows64\texture_error.txt", "build\StandaloneWindows64\shader_error.txt", "build\StandaloneWindows64\mesh_validation.txt", "build\StandaloneWindows64\mesh_upload_validation.txt", "build\StandaloneWindows64\mesh_geometry_validation.txt")) {
             if (Test-Path $file) {
               Write-Host "::group::$file"
               Get-Content $file
@@ -134,7 +134,7 @@ jobs:
 
           # Runtime diagnostics are acceptance evidence, not optional noise.
           # Do not let a green job hide a failed mesh/texture/diagnostic pass.
-          foreach ($file in @("build\StandaloneWindows64\chunkmanager_error.txt", "build\StandaloneWindows64\texture_error.txt", "build\StandaloneWindows64\diagnostic_error.txt")) {
+          foreach ($file in @("build\StandaloneWindows64\chunkmanager_error.txt", "build\StandaloneWindows64\texture_error.txt", "build\StandaloneWindows64\shader_error.txt", "build\StandaloneWindows64\diagnostic_error.txt")) {
             if (Test-Path $file) {
               $errorFile = Get-Item $file
               if ($errorFile.Length -gt 0) {
@@ -178,6 +178,7 @@ jobs:
             build/StandaloneWindows64/screenshot_stderr.txt
             build/StandaloneWindows64/chunkmanager_error.txt
             build/StandaloneWindows64/texture_error.txt
+            build/StandaloneWindows64/shader_error.txt
             build/StandaloneWindows64/diagnostic_*.png
             build/StandaloneWindows64/diagnostic_error.txt
             build/StandaloneWindows64/texture_audit.txt
