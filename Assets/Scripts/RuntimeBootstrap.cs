@@ -380,6 +380,16 @@ namespace LestingCraft
 
                 chunks.LeafMaterial.SetFloat("_CutoutMinSlice", 38f);
                 chunks.LeafMaterial.SetFloat("_CutoutMaxSlice", 41f);
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 7f);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                CaptureFrame("diagnostic_leaf_constant_cutout.png");
+
+                chunks.LeafMaterial.SetFloat("_DiagnosticMode", 26f);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                CaptureFrame("diagnostic_tree_constant.png");
+
                 chunks.LeafMaterial.SetFloat("_DiagnosticMode", 0f);
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
@@ -401,6 +411,7 @@ namespace LestingCraft
                 chunks.LeafMaterial.SetFloat("_WindStrength", 0.35f);
                 yield return new WaitForEndOfFrame();
             }
+            DumpLeafTextureSlices(chunks.LeafMaterial);
 
             // 2. High overview: used to judge continents, biomes and clearings.
             cam.transform.position = new Vector3(viewX, Mathf.Max(190f, eyeY + 130f), viewZ + 72f);
@@ -441,6 +452,28 @@ namespace LestingCraft
                 "; res=" + Screen.width + "x" + Screen.height;
             File.WriteAllText("screenshot_status.txt", (mainCapture ? "OK " : "FAIL ") + diag);
             Application.Quit(mainCapture && overviewCapture ? 0 : 1);
+        }
+
+        static void DumpLeafTextureSlices(Material leafMaterial)
+        {
+            if (leafMaterial == null) return;
+            var array = leafMaterial.GetTexture("_AlbedoArray") as Texture2DArray;
+            if (array == null)
+            {
+                File.WriteAllText("texture_audit.txt", "FAIL missing albedo Texture2DArray");
+                return;
+            }
+            File.WriteAllText("texture_audit.txt", "");
+            foreach (int slice in new[] { 9, 38, 39, 40, 41 })
+            {
+                var pixels = array.GetPixels32(slice, 0);
+                int transparent = 0;
+                foreach (var p in pixels) if (p.a < 128) transparent++;
+                File.AppendAllText("texture_audit.txt",
+                    $"slice={slice},size={array.width}x{array.height},pixels={pixels.Length},transparent={transparent}\n");
+                File.WriteAllBytes($"diagnostic_slice{slice}.png",
+                    PngEncoder.EncodePNG(array.width, array.height, pixels));
+            }
         }
 
         static bool AreMeshed(ChunkManager chunks, int cx, int cz, int radius)

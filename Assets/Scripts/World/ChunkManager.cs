@@ -409,17 +409,35 @@ namespace LestingCraft
                     // still contains the exact source indices and normals.
                     var uploadedTris = mesh.GetTriangles(0);
                     var uploadedNormals = mesh.normals;
+                    var uploadedVertices = mesh.vertices;
+                    var uploadedUVs = mesh.uv;
+                    var uploadedUV2s = mesh.GetUVs(1);
                     int uploadTriMismatch = uploadedTris.Length != tris.Length ? 1 : 0;
                     int uploadNormalMismatch = uploadedNormals.Length != norms.Length ? 1 : 0;
+                    int uploadPositionMismatch = uploadedVertices.Length != verts.Length ? 1 : 0;
+                    int uploadUvMismatch = uploadedUVs.Length != uv.Length ? 1 : 0;
+                    int uploadUv2Mismatch = uploadedUV2s.Count != uv2.Length ? 1 : 0;
                     int uploadTriangleCount = Math.Min(uploadedTris.Length, tris.Length);
                     for (int i = 0; i < uploadTriangleCount; i++)
                         if (uploadedTris[i] != tris[i]) uploadTriMismatch++;
                     int uploadNormalCount = Math.Min(uploadedNormals.Length, norms.Length);
                     for (int i = 0; i < uploadNormalCount; i++)
                         if (uploadedNormals[i] != norms[i]) uploadNormalMismatch++;
+                    int uploadVertexCount = Math.Min(uploadedVertices.Length, verts.Length);
+                    for (int i = 0; i < uploadVertexCount; i++)
+                        if (uploadedVertices[i] != verts[i]) uploadPositionMismatch++;
+                    int uploadUvCount = Math.Min(uploadedUVs.Length, uv.Length);
+                    for (int i = 0; i < uploadUvCount; i++)
+                        if (uploadedUVs[i] != uv[i]) uploadUvMismatch++;
+                    int uploadUv2Count = Math.Min(uploadedUV2s.Count, uv2.Length);
+                    for (int i = 0; i < uploadUv2Count; i++)
+                        if (uploadedUV2s[i] != uv2[i]) uploadUv2Mismatch++;
                     string categoryName = mat != null ? mat.name : "null";
+                    string uv2Sample = vcount > 0
+                        ? $"{uv2[0].x},{uv2[0].y}/{uploadedUV2s.Count > 0 ? uploadedUV2s[0].x : -1},{uploadedUV2s.Count > 0 ? uploadedUV2s[0].y : -1}"
+                        : "empty";
                     System.IO.File.AppendAllText("mesh_upload_validation.txt",
-                        $"{c.X},{c.Z},{categoryName},v={vcount},i={tris.Length},uploadV={mesh.vertexCount},uploadI={uploadedTris.Length},triMismatch={uploadTriMismatch},normalMismatch={uploadNormalMismatch}\n");
+                        $"{c.X},{c.Z},{categoryName},v={vcount},i={tris.Length},uploadV={mesh.vertexCount},uploadI={uploadedTris.Length},triMismatch={uploadTriMismatch},normalMismatch={uploadNormalMismatch},positionMismatch={uploadPositionMismatch},uvMismatch={uploadUvMismatch},uv2Mismatch={uploadUv2Mismatch},uv2Sample={uv2Sample}\n");
                 }
             }
             mesh.RecalculateBounds();

@@ -108,6 +108,15 @@ Shader "LestingCraft/VoxelLeaves"
                 if (_DiagnosticMode > 24.5 && _DiagnosticMode < 25.5 &&
                     IN.slice < _CutoutMinSlice)
                     clip(-1);
+                // Mode 26 is a constant-color, tree-only capture. It keeps the
+                // detail cutout disabled for this diagnostic path so the tree
+                // geometry can be inspected without lighting or alpha noise.
+                if (_DiagnosticMode > 25.5 && _DiagnosticMode < 26.5)
+                {
+                    if (IN.slice >= _CutoutMinSlice && IN.slice <= _CutoutMaxSlice)
+                        clip(-1);
+                    return half4(1.0, 0.0, 1.0, 1.0);
+                }
                 // Existing tree canopies keep their established solid-voxel
                 // path. Only the newly added grass/fern/reed/flower slices use
                 // the procedural alpha mask, so their blades have open space.

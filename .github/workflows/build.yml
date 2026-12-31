@@ -180,6 +180,7 @@ jobs:
             build/StandaloneWindows64/texture_error.txt
             build/StandaloneWindows64/diagnostic_*.png
             build/StandaloneWindows64/diagnostic_error.txt
+            build/StandaloneWindows64/texture_audit.txt
             build/StandaloneWindows64/mesh_validation.txt
             build/StandaloneWindows64/mesh_upload_validation.txt
             build/StandaloneWindows64/mesh_geometry_validation.txt
