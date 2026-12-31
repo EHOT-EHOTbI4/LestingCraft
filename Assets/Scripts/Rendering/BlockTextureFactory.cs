@@ -90,9 +90,10 @@ namespace LestingCraft
                             bool isFern = block == BlockType.Fern;
                             bool isReed = block == BlockType.Reed;
                             bool isFlower = block == BlockType.Flower;
-                            int blades = isReed ? 8 : (isFern ? 7 : (isFlower ? 5 : 9));
+                            int blades = isReed ? 8 : (isFern ? 9 : (isFlower ? 6 : 12));
                             float blade = 0f;
                             float flowerHead = 0f;
+                            float flowerShade = 0f;
                             float bladeShade = 0f;
                             for (int k = 0; k < blades; k++)
                             {
@@ -101,14 +102,14 @@ namespace LestingCraft
                                 float r2 = ((k * 83 + id * 13 + 19) % 107) / 106f;
                                 float center = (k + 0.5f) / blades + (r0 - 0.5f) * 0.075f;
                                 float top = isReed ? (0.78f + 0.21f * r0) :
-                                    (isFern ? (0.62f + 0.36f * r0) :
-                                    (isFlower ? (0.55f + 0.40f * r0) : (0.48f + 0.50f * r0)));
-                                float lean = (r1 - 0.5f) * (isFern ? 0.26f : (isReed ? 0.10f : 0.18f));
+                                    (isFern ? (0.55f + 0.43f * r0) :
+                                    (isFlower ? (0.48f + 0.50f * r0) : (0.38f + 0.60f * r0)));
+                                float lean = (r1 - 0.5f) * (isFern ? 0.32f : (isReed ? 0.08f : 0.24f));
                                 float curve = v / max(top, 0.01f);
                                 float curvedCenter = center + lean * curve * curve;
-                                float baseWidth = isReed ? (0.018f + 0.014f * r1) :
-                                    (isFern ? (0.045f + 0.030f * r1) :
-                                    (isFlower ? (0.018f + 0.012f * r1) : (0.027f + 0.025f * r1)));
+                                float baseWidth = isReed ? (0.014f + 0.012f * r1) :
+                                    (isFern ? (0.032f + 0.025f * r1) :
+                                    (isFlower ? (0.014f + 0.010f * r1) : (0.018f + 0.018f * r1)));
                                 float taper = 1f - 0.72f * Mathf.Clamp01(curve);
                                 float irregularEdge = (n3 + 1f) * 0.004f;
                                 if (v < top && Mathf.Abs(u - curvedCenter) < baseWidth * taper + irregularEdge)
@@ -120,17 +121,20 @@ namespace LestingCraft
                                     Mathf.Abs(u - curvedCenter) < baseWidth * 1.8f)
                                 {
                                     flowerHead = 1f;
+                                    flowerShade = r2;
                                     blade = 1f;
                                 }
                             }
                             cutout = blade < 0.5f;
                             float shade = clamp(0.82f + n2 * 0.24f + bladeShade * 0.16f, 0.62f, 1.22f);
                             col = tint * shade;
+                            if (isFlower && flowerHead < 0.5f)
+                                col = new Color(0.20f, 0.48f, 0.16f) * shade;
                             if (isFlower && flowerHead > 0.5f)
                             {
                                 // Several restrained flower colours in one slice;
                                 // per-plant variation is added by the shader later.
-                                float colourIndex = bladeShade;
+                                float colourIndex = flowerShade;
                                 Color petal = colourIndex < 0.33f ? new Color(0.92f, 0.32f, 0.48f) :
                                     (colourIndex < 0.66f ? new Color(0.95f, 0.78f, 0.25f) : new Color(0.88f, 0.90f, 0.82f));
                                 col = Color.Lerp(col, petal * (0.90f + n2 * 0.12f), 0.88f);

@@ -316,7 +316,7 @@ namespace LestingCraft
     [BurstCompile]
     public struct PlaceTreesJob : IJob
     {
-        public const int TreeMargin = 6;
+        public const int TreeMargin = 8;
         public const float MaxTreeDensity = 0.08f;
         public const float MaxGroundCover = 0.30f;
 
@@ -571,11 +571,11 @@ namespace LestingCraft
         }
 
         static void SetOakBranch(NativeArray<byte> v, int W2, int D2, int H2,
-            int x, int y, int z, byte wood)
+            int x, int y, int z, byte wood, byte leaf)
         {
-            // Branches must not overwrite terrain, trunks or another tree's
-            // canopy. The crown is placed afterwards and only fills air.
-            if (GetH(v, W2, D2, H2, x, y, z) != (byte)BlockType.Air) return;
+            // Branches are placed after the crown and may replace only its
+            // leaves. Air outside the crown stays air, preventing bare posts.
+            if (GetH(v, W2, D2, H2, x, y, z) != leaf) return;
             SetH(v, W2, D2, H2, x, y, z, wood);
         }
 
@@ -598,18 +598,6 @@ namespace LestingCraft
                 // The broad variant always has a visible asymmetric shoulder.
                 if (offsetX == 0) offsetX = 1;
                 if (offsetZ == 0) offsetZ = -1;
-            }
-
-            // Short, stepped branches connect the trunk to the lower lobes.
-            // They are wooden voxels, but remain inside the crown silhouette.
-            int dirX = (rng & 1u) == 0 ? -1 : 1;
-            int dirZ = ((rng >> 1) & 1u) == 0 ? -1 : 1;
-            int branchY = topAy - 3;
-            for (int step = 1; step <= 3; step++)
-            {
-                int by = branchY + (step / 2);
-                SetOakBranch(v, W2, D2, H2, ax + dirX * step, by, az, wood);
-                SetOakBranch(v, W2, D2, H2, ax, by, az + dirZ * step, wood);
             }
 
             // Evaluate a main crown plus two offset lobes in 3D. The lower
@@ -637,12 +625,24 @@ namespace LestingCraft
                         // at its edge. World-space noise makes individual
                         // leaves irregular without changing the overall form.
                         float edge = smoothstep(0.38f, 1.0f, distance);
-                        float keep = lerp(0.97f, 0.48f, edge);
-                        if (dy < -1) keep *= 0.82f;
-                        if (dy > radiusY - 1) keep *= 0.86f;
+                        float keep = lerp(0.95f, 0.44f, edge);
+                        if (dy < -1) keep *= 0.80f;
+                        if (dy > radiusY - 1) keep *= 0.84f;
                         SetLeaf(v, W2, D2, H2, ax + dx, topAy + dy, az + dz,
                             leaf, rng, keep, worldOriginX, worldOriginZ);
                     }
+
+            // Short branches are now embedded in the existing crown. They
+            // replace selected leaf voxels instead of sticking out as bare wood.
+            int dirX = (rng & 1u) == 0 ? -1 : 1;
+            int dirZ = ((rng >> 1) & 1u) == 0 ? -1 : 1;
+            int branchY = topAy - 1;
+            for (int step = 1; step <= 3; step++)
+            {
+                int by = branchY + (step / 3);
+                SetOakBranch(v, W2, D2, H2, ax + dirX * step, by, az, wood, leaf);
+                SetOakBranch(v, W2, D2, H2, ax, by, az + dirZ * step, wood, leaf);
+            }
         }
 
         static float Square(float value) => value * value;

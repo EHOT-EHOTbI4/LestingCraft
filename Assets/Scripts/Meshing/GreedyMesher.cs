@@ -216,14 +216,14 @@ namespace LestingCraft
             // Every plant stays inside its own air voxel. The small base offset
             // prevents z-fighting with the terrain top; the top remains below
             // the next voxel plane, so sloped terrain cannot be pierced.
-            float baseY = y + 0.025f;
+            float baseY = y + 0.035f;
             float height = id == (byte)BlockType.Reed ? 0.96f :
-                (id == (byte)BlockType.Fern ? 0.88f :
-                (id == (byte)BlockType.Flower ? 0.72f : 0.76f));
-            height *= 0.88f + 0.12f * ((float)((r >> 3) & 255u) / 255f);
-            float width = id == (byte)BlockType.Fern ? 0.82f :
-                (id == (byte)BlockType.Reed ? 0.68f : 0.76f);
-            width *= 0.88f + 0.16f * ((float)((r >> 11) & 255u) / 255f);
+                (id == (byte)BlockType.Fern ? 0.76f :
+                (id == (byte)BlockType.Flower ? 0.62f : 0.62f));
+            height *= 0.72f + 0.28f * ((float)((r >> 3) & 255u) / 255f);
+            float width = id == (byte)BlockType.Fern ? 0.72f :
+                (id == (byte)BlockType.Reed ? 0.58f : 0.62f);
+            width *= 0.75f + 0.25f * ((float)((r >> 11) & 255u) / 255f);
 
             float angle = (float)(r & 1023u) / 1024f * 6.2831855f;
             float leanAngle = angle + 1.7f;
