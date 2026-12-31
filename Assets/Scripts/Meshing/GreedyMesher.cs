@@ -187,10 +187,23 @@ namespace LestingCraft
 
             // Keep UVs attached to the same world-space corners when only
             // the triangle winding is reversed; otherwise block textures flip.
-            mb.uvs.Add(float2(0, 0));
-            mb.uvs.Add(float2(w, 0));
-            mb.uvs.Add(float2(0, hh));
-            mb.uvs.Add(float2(w, hh));
+            if (abs(nrm.x) > 0.5f)
+            {
+                // X-facing quads use Y as their first geometric axis and Z as
+                // their second. Swap U/V so the texture's vertical blades stay
+                // vertical instead of becoming horizontal stripes.
+                mb.uvs.Add(float2(0, 0));
+                mb.uvs.Add(float2(0, w));
+                mb.uvs.Add(float2(hh, 0));
+                mb.uvs.Add(float2(hh, w));
+            }
+            else
+            {
+                mb.uvs.Add(float2(0, 0));
+                mb.uvs.Add(float2(w, 0));
+                mb.uvs.Add(float2(0, hh));
+                mb.uvs.Add(float2(w, hh));
+            }
             // uv2.y is retained as a diagnostic attribute. The production
             // mesher emits exposed surfaces only, not internal leaf backing.
             float2 slice = float2(id, internalFace ? 1f : 0f);
