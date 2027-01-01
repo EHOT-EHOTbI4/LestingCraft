@@ -62,8 +62,6 @@ namespace LestingCraft
             _recipeResult = _ui.Text(details.transform, "", Vector2.one * 0.5f, new Vector2(0f, -140f), new Vector2(400f, 40f), 14, UIFactory.AccentColor);
             _craftButton = _ui.Button(details.transform, "СОЗДАТЬ", Vector2.one * 0.5f, new Vector2(0f, -195f), new Vector2(230f, 48f), new Color(0.20f, 0.48f, 0.32f), CraftSelected);
             _craftButton.interactable = false;
-            _ui.Text(_craftingPanel, "Рецепты расходуют ресурсы только после успешного создания результата.",
-                new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(900f, 24f), 13, UIFactory.MutedColor);
             _craftingRoot.SetActive(false);
         }
 

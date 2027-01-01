@@ -10,7 +10,7 @@ namespace LestingCraft
     // Builds and manages the main menu, pause menu and HUD in code. All screens
     // are CanvasGroups under one root Canvas; nested ScreenSpaceOverlay canvases
     // are deliberately avoided because they do not compose reliably in players.
-    public class UIManager : MonoBehaviour
+    public partial class UIManager : MonoBehaviour
     {
         [Header("References")]
         public RectTransform CanvasRoot;
@@ -66,6 +66,7 @@ namespace LestingCraft
             BuildSprites();
             BuildMainMenu();
             BuildPauseMenu();
+            BuildSettingsMenu();
             BuildHUD();
             EnsureFont();
         }
@@ -160,28 +161,56 @@ namespace LestingCraft
             _mainMenuGroup = BuildGroup(_mainMenuRoot.transform);
             _mainMenuGroup.alpha = 1f;
 
-            var panel = MakePanel(_mainMenuGroup.transform, new Vector2(0.5f, 0.5f), new Vector2(560, 420));
-            _titleText = MakeText(panel.transform, "LESTINGCRAFT", new Vector2(0.5f, 0.88f), Vector2.zero,
-                46, Color.white, TextAlignment.Center);
-            _subtitleText = MakeText(panel.transform, "New Era", new Vector2(0.5f, 0.77f), Vector2.zero,
-                24, new Color(0.85f, 0.72f, 0.35f), TextAlignment.Center);
-            _seedLabel = MakeText(panel.transform, "World Seed", new Vector2(0.5f, 0.62f), Vector2.zero,
-                18, new Color(0.75f, 0.78f, 0.85f), TextAlignment.Center);
+            // AI-generated artwork is a Resources asset so it is included in
+            // standalone players without adding a scene dependency.
+            var backgroundGo = new GameObject("AI_MainMenuBackground", typeof(RectTransform), typeof(RawImage));
+            backgroundGo.transform.SetParent(_mainMenuGroup.transform, false);
+            var backgroundRect = (RectTransform)backgroundGo.transform;
+            backgroundRect.anchorMin = Vector2.zero; backgroundRect.anchorMax = Vector2.one;
+            backgroundRect.offsetMin = Vector2.zero; backgroundRect.offsetMax = Vector2.zero;
+            var background = backgroundGo.GetComponent<RawImage>();
+            background.texture = Resources.Load<Texture2D>("UI/MainMenuBackground");
+            background.color = background.texture != null ? Color.white : new Color(0.04f, 0.07f, 0.11f, 1f);
+            background.raycastTarget = false;
 
-            _seedInput = MakeInputField(panel.transform, new Vector2(0.5f, 0.5f), new Vector2(340, 48));
+            var shadeGo = new GameObject("MenuShade", typeof(RectTransform), typeof(Image));
+            shadeGo.transform.SetParent(_mainMenuGroup.transform, false);
+            var shadeRect = (RectTransform)shadeGo.transform;
+            shadeRect.anchorMin = Vector2.zero; shadeRect.anchorMax = Vector2.one;
+            shadeRect.offsetMin = Vector2.zero; shadeRect.offsetMax = Vector2.zero;
+            var shade = shadeGo.GetComponent<Image>();
+            shade.sprite = _roundedWhite;
+            shade.color = new Color(0.008f, 0.018f, 0.035f, 0.20f);
+            shade.raycastTarget = false;
+
+            var panel = MakePanel(_mainMenuGroup.transform, new Vector2(0f, 0.5f), new Vector2(500f, 620f));
+            panel.anchoredPosition = new Vector2(290f, 0f);
+            panel.GetComponent<Image>().color = new Color(0.018f, 0.035f, 0.055f, 0.82f);
+            _titleText = MakeText(panel.transform, "LESTINGCRAFT", new Vector2(0.5f, 0.90f), Vector2.zero,
+                40, Color.white, TextAlignment.Center);
+            _subtitleText = MakeText(panel.transform, "NEW ERA", new Vector2(0.5f, 0.80f), Vector2.zero,
+                22, UIFactory.AccentColor, TextAlignment.Center);
+            _seedLabel = MakeText(panel.transform, "С Id мира", new Vector2(0.5f, 0.68f), Vector2.zero,
+                16, UIFactory.MutedColor, TextAlignment.Center);
+
+            _seedInput = MakeInputField(panel.transform, new Vector2(0.5f, 0.57f), new Vector2(340f, 48f));
             _seedInput.text = GameManager.Instance != null ? GameManager.Instance.DefaultSeed.ToString() : "20240711";
-            _seedHint = MakeText(panel.transform, "Press Play to descend into the world",
-                new Vector2(0.5f, 0.34f), Vector2.zero, 14, new Color(0.6f, 0.65f, 0.75f), TextAlignment.Center);
+            _seedHint = MakeText(panel.transform, "", new Vector2(0.5f, 0.48f), Vector2.zero,
+                14, UIFactory.MutedColor, TextAlignment.Center);
+            _seedHint.gameObject.SetActive(false);
 
-            _playButton = MakeButton(panel.transform, "PLAY", new Vector2(0.5f, 0.23f), new Vector2(280, 52),
-                new Color(0.30f, 0.55f, 0.35f, 0.85f));
+            _playButton = MakeButton(panel.transform, "ИГРАТЬ", new Vector2(0.5f, 0.40f), new Vector2(340f, 50f),
+                new Color(0.20f, 0.48f, 0.32f, 0.92f));
             _playButton.onClick.AddListener(StartGameFromInput);
-            _continueButton = MakeButton(panel.transform, "CONTINUE", new Vector2(0.5f, 0.12f), new Vector2(280, 36),
-                new Color(0.25f, 0.40f, 0.46f, 0.85f));
+            _continueButton = MakeButton(panel.transform, "ПРОДОЛЖИТЬ", new Vector2(0.5f, 0.29f), new Vector2(340f, 44f),
+                new Color(0.20f, 0.36f, 0.42f, 0.90f));
             _continueButton.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.ContinueGame(); });
             _continueButton.gameObject.SetActive(GameManager.Instance != null && GameManager.Instance.HasSavedGame());
-            _quitButton = MakeButton(panel.transform, "QUIT", new Vector2(0.5f, 0.02f), new Vector2(280, 32),
-                new Color(0.4f, 0.42f, 0.5f, 0.7f));
+            var settingsButton = MakeButton(panel.transform, "НАСТРОЙКИ", new Vector2(0.5f, 0.18f), new Vector2(340f, 44f),
+                new Color(0.24f, 0.30f, 0.40f, 0.90f));
+            settingsButton.onClick.AddListener(() => ShowSettings(false));
+            _quitButton = MakeButton(panel.transform, "ВЫХОД", new Vector2(0.5f, 0.07f), new Vector2(340f, 38f),
+                new Color(0.34f, 0.25f, 0.30f, 0.88f));
             _quitButton.onClick.AddListener(() => Application.Quit());
         }
 
@@ -210,23 +239,29 @@ namespace LestingCraft
             _blurBackground.raycastTarget = false;
             _blurBackground.color = new Color(0.05f, 0.07f, 0.12f, 0.72f);
 
-            var panel = MakePanel(_pauseGroup.transform, new Vector2(0.5f, 0.5f), new Vector2(420, 340));
-            _pauseTitle = MakeText(panel.transform, "PAUSED", new Vector2(0.5f, 0.85f), Vector2.zero,
-                38, Color.white, TextAlignment.Center);
-            _resumeButton = MakeButton(panel.transform, "RESUME", new Vector2(0.5f, 0.64f), new Vector2(280, 50),
-                new Color(0.30f, 0.55f, 0.35f, 0.85f));
+            var panel = MakePanel(_pauseGroup.transform, new Vector2(0.5f, 0.5f), new Vector2(460f, 560f));
+            panel.GetComponent<Image>().color = new Color(0.018f, 0.035f, 0.055f, 0.86f);
+            _pauseTitle = MakeText(panel.transform, "ПАУЗА", new Vector2(0.5f, 0.91f), Vector2.zero,
+                36, Color.white, TextAlignment.Center);
+            MakeText(panel.transform, "ИГРА ПРИОСТАНОВЛЕНА", new Vector2(0.5f, 0.83f), Vector2.zero,
+                14, UIFactory.MutedColor, TextAlignment.Center);
+            _resumeButton = MakeButton(panel.transform, "ПРОДОЛЖИТЬ", new Vector2(0.5f, 0.70f), new Vector2(320f, 48f),
+                new Color(0.20f, 0.48f, 0.32f, 0.92f));
             _resumeButton.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.Resume(); });
-            _restartButton = MakeButton(panel.transform, "RESTART WORLD", new Vector2(0.5f, 0.48f), new Vector2(280, 50),
-                new Color(0.35f, 0.45f, 0.6f, 0.85f));
-            _restartButton.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.RestartWorld(); });
-            _quitMenuButton = MakeButton(panel.transform, "MAIN MENU", new Vector2(0.5f, 0.32f), new Vector2(280, 50),
-                new Color(0.4f, 0.42f, 0.5f, 0.7f));
-            _quitMenuButton.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.QuitToMenu(); });
-            var saveButton = MakeButton(panel.transform, "SAVE (F5)", new Vector2(0.5f, 0.16f), new Vector2(280, 36),
-                new Color(0.25f, 0.40f, 0.46f, 0.85f));
+            var settingsButton = MakeButton(panel.transform, "НАСТРОЙКИ", new Vector2(0.5f, 0.58f), new Vector2(320f, 44f),
+                new Color(0.24f, 0.30f, 0.40f, 0.90f));
+            settingsButton.onClick.AddListener(() => ShowSettings(true));
+            var saveButton = MakeButton(panel.transform, "СОХРАНИТЬ", new Vector2(0.5f, 0.46f), new Vector2(320f, 44f),
+                new Color(0.20f, 0.36f, 0.42f, 0.90f));
             saveButton.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.SaveGame(); });
-            var loadButton = MakeButton(panel.transform, "LOAD (F9)", new Vector2(0.5f, 0.04f), new Vector2(280, 32),
-                new Color(0.32f, 0.28f, 0.42f, 0.85f));
+            _restartButton = MakeButton(panel.transform, "НОВЫЙ МИР", new Vector2(0.5f, 0.34f), new Vector2(320f, 44f),
+                new Color(0.35f, 0.45f, 0.60f, 0.90f));
+            _restartButton.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.RestartWorld(); });
+            _quitMenuButton = MakeButton(panel.transform, "В ГЛАВНОЕ МЕНЮ", new Vector2(0.5f, 0.22f), new Vector2(320f, 44f),
+                new Color(0.34f, 0.25f, 0.30f, 0.90f));
+            _quitMenuButton.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.QuitToMenu(); });
+            var loadButton = MakeButton(panel.transform, "ЗАГРУЗИТЬ", new Vector2(0.5f, 0.10f), new Vector2(320f, 38f),
+                new Color(0.32f, 0.28f, 0.42f, 0.90f));
             loadButton.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.LoadGame(); });
         }
 
@@ -375,11 +410,15 @@ namespace LestingCraft
             r.sizeDelta = size;
             var img = go.GetComponent<Image>();
             img.sprite = _roundedWhite;
-            img.color = new Color(0.92f, 0.94f, 0.98f, 0.16f);
+            img.color = new Color(0.025f, 0.045f, 0.070f, 0.82f);
             img.raycastTarget = false;
             var shadow = go.GetComponent<Shadow>();
             shadow.effectColor = new Color(0, 0, 0, 0.45f);
             shadow.effectDistance = new Vector2(8f, 8f);
+            var outline = go.AddComponent<Outline>();
+            outline.effectColor = new Color(0.45f, 0.68f, 0.72f, 0.22f);
+            outline.effectDistance = new Vector2(1.5f, 1.5f);
+            outline.useGraphicAlpha = true;
             return r;
         }
 
@@ -507,6 +546,7 @@ namespace LestingCraft
 
         public void ShowMainMenu()
         {
+            ResetSettings();
             if (_continueButton != null)
                 _continueButton.gameObject.SetActive(GameManager.Instance != null && GameManager.Instance.HasSavedGame());
             SetGroupInteraction(_mainMenuGroup, true);
@@ -522,6 +562,7 @@ namespace LestingCraft
 
         public void ShowPauseMenu()
         {
+            ResetSettings();
             CaptureBlur();
             SetGroupInteraction(_mainMenuGroup, false);
             SetGroupInteraction(_pauseGroup, true);
@@ -542,6 +583,7 @@ namespace LestingCraft
 
         public void HideAll()
         {
+            ResetSettings();
             SetGroupInteraction(_mainMenuGroup, false);
             SetGroupInteraction(_pauseGroup, false);
             SetGroupInteraction(_hudGroup, true);
@@ -578,6 +620,7 @@ namespace LestingCraft
         // ---------- per-frame HUD ----------
         void Update()
         {
+            if (HandleSettingsInput()) return;
             if (Player == null || Chunks == null) return;
             if (GameManager.Instance != null && (GameManager.Instance.State != GameManager.GameState.Playing || GameManager.Instance.UIOpen)) return;
             UpdateHotbarInput();
@@ -632,8 +675,7 @@ namespace LestingCraft
                 $"Chunk: {cx},{cz} | loaded: {Chunks.ChunkCount}\n" +
                 $"Mode: {(Player.FlyMode ? "FLY" : "WALK")}\n" +
                 $"Block: {blockName}\n" +
-                $"Seed: {GameManager.Instance.ActiveSeed}\n" +
-                "F: walk/fly | F3: debug | Esc: pause";
+                $"Seed: {GameManager.Instance.ActiveSeed}";
         }
     }
 }

@@ -15,6 +15,8 @@ namespace LestingCraft
         public int EquipmentIndex;
         public Image Background;
         public Image Icon;
+        public Sprite EmptyIcon;
+        public Color EmptyIconColor = new Color(0.65f, 0.75f, 0.82f, 0.38f);
         public TMP_Text CountLabel;
         public TMP_Text DurabilityLabel;
 
@@ -30,8 +32,18 @@ namespace LestingCraft
             Background.color = selected ? new Color(0.34f, 0.55f, 0.42f, 0.98f) : UIFactory.SlotColor;
             if (Icon != null)
             {
-                Icon.enabled = !empty;
-                if (!empty) Icon.sprite = UI.Icons.Get(stack.Id);
+                if (empty && EmptyIcon != null)
+                {
+                    Icon.enabled = true;
+                    Icon.sprite = EmptyIcon;
+                    Icon.color = EmptyIconColor;
+                }
+                else
+                {
+                    Icon.enabled = !empty;
+                    Icon.color = Color.white;
+                    if (!empty) Icon.sprite = UI.Icons.Get(stack.Id);
+                }
             }
             if (CountLabel != null) CountLabel.text = !empty && stack.Count > 1 ? stack.Count.ToString() : "";
             if (DurabilityLabel != null)

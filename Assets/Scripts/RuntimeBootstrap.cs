@@ -317,6 +317,25 @@ namespace LestingCraft
                 yield break;
             }
 
+            bool uiCapturesOk = true;
+            var menuUI = Object.FindAnyObjectByType<UIManager>();
+            if (menuUI != null)
+            {
+                menuUI.ShowMainMenu();
+                yield return new WaitForSecondsRealtime(0.5f);
+                Canvas.ForceUpdateCanvases();
+                uiCapturesOk &= CaptureFrame("screenshot_main_menu.png");
+                menuUI.ShowSettings(false);
+                if (!menuUI.SettingsVisible) uiCapturesOk = false;
+                yield return new WaitForSecondsRealtime(0.3f);
+                Canvas.ForceUpdateCanvases();
+                uiCapturesOk &= CaptureFrame("screenshot_settings.png");
+                menuUI.HideSettings();
+                if (menuUI.SettingsVisible) uiCapturesOk = false;
+                yield return new WaitForSecondsRealtime(0.3f);
+            }
+            else uiCapturesOk = false;
+
             // A slightly larger CI-only streaming radius gives the overview a
             // meaningful landscape while normal gameplay keeps ViewDistance=6.
             gm.StartGame(gm.DefaultSeed);
@@ -347,9 +366,15 @@ namespace LestingCraft
                 Application.Quit(1);
                 yield break;
             }
-            bool uiCapturesOk = true;
             if (gameplayUI != null)
             {
+                gm.Pause();
+                yield return new WaitForSecondsRealtime(0.3f);
+                Canvas.ForceUpdateCanvases();
+                uiCapturesOk &= CaptureFrame("screenshot_pause.png");
+                gm.Resume();
+                yield return new WaitForSecondsRealtime(0.3f);
+
                 gameplayUI.OpenInventory();
                 Canvas.ForceUpdateCanvases();
                 yield return new WaitForEndOfFrame();

@@ -11,6 +11,8 @@ namespace LestingCraft
         readonly Dictionary<ItemId, Sprite> _items = new Dictionary<ItemId, Sprite>();
         readonly Dictionary<int, Sprite> _hearts = new Dictionary<int, Sprite>();
         readonly Dictionary<int, Sprite> _hunger = new Dictionary<int, Sprite>();
+        readonly Dictionary<int, Sprite> _armorSlots = new Dictionary<int, Sprite>();
+        Sprite _armorIcon;
         public readonly List<Texture2D> OwnedTextures = new List<Texture2D>();
         public readonly List<Sprite> OwnedSprites = new List<Sprite>();
 
@@ -44,40 +46,112 @@ namespace LestingCraft
             _hunger[half] = sprite; return sprite;
         }
 
+        public Sprite GetArmor()
+        {
+            if (_armorIcon != null) return _armorIcon;
+            _armorIcon = MakeArmorIcon(-1);
+            return _armorIcon;
+        }
+
+        public Sprite GetArmorSlot(int slot)
+        {
+            if (_armorSlots.TryGetValue(slot, out var cached)) return cached;
+            var sprite = MakeArmorIcon(slot);
+            _armorSlots[slot] = sprite;
+            return sprite;
+        }
+
         Sprite MakeStatusIcon(int half, bool heart)
         {
             var texture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
             texture.filterMode = FilterMode.Bilinear;
             var pixels = new Color32[64 * 64];
             for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(0, 0, 0, 0);
-            Color active = heart ? new Color(0.92f, 0.20f, 0.28f) : new Color(0.95f, 0.58f, 0.20f);
-            Color inactive = new Color(0.20f, 0.23f, 0.29f);
+            Color active = heart ? new Color(0.96f, 0.24f, 0.32f) : new Color(0.98f, 0.62f, 0.22f);
+            Color inactive = new Color(0.16f, 0.19f, 0.25f);
             if (heart)
             {
-                FillCircle(pixels, 20, 23, 14, inactive); FillCircle(pixels, 44, 23, 14, inactive);
-                FillPolygon(pixels, new[] { new Vector2(7, 27), new Vector2(57, 27), new Vector2(32, 58) }, inactive);
-                if (half >= 0)
+                // Texture2D's y coordinate grows upwards. The lobes therefore
+                // belong near the top and the point near the bottom; the old
+                // drawing had them reversed and displayed an upside-down heart.
+                Color outline = new Color(0.055f, 0.07f, 0.10f);
+                FillCircle(pixels, 20, 42, 16, outline); FillCircle(pixels, 44, 42, 16, outline);
+                FillPolygon(pixels, new[] { new Vector2(5, 39), new Vector2(59, 39), new Vector2(32, 5) }, outline);
+                FillCircle(pixels, 20, 43, 13, inactive); FillCircle(pixels, 44, 43, 13, inactive);
+                FillPolygon(pixels, new[] { new Vector2(8, 39), new Vector2(56, 39), new Vector2(32, 10) }, inactive);
+                if (half > 0)
                 {
-                    Color color = half == 2 ? active : inactive;
-                    if (half == 1)
+                    FillCircle(pixels, 20, 43, 13, active);
+                    if (half == 2)
                     {
-                        FillCircle(pixels, 20, 23, 14, color);
-                        FillPolygon(pixels, new[] { new Vector2(7, 27), new Vector2(32, 27), new Vector2(32, 58) }, color);
+                        FillCircle(pixels, 44, 43, 13, active);
+                        FillPolygon(pixels, new[] { new Vector2(8, 39), new Vector2(56, 39), new Vector2(32, 10) }, active);
                     }
-                    else { FillCircle(pixels, 20, 23, 14, color); FillCircle(pixels, 44, 23, 14, color); FillPolygon(pixels, new[] { new Vector2(7, 27), new Vector2(57, 27), new Vector2(32, 58) }, color); }
+                    else FillPolygon(pixels, new[] { new Vector2(8, 39), new Vector2(32, 39), new Vector2(32, 10) }, active);
+                    FillCircle(pixels, 16, 49, 3, Bright(active, 1.35f));
                 }
             }
             else
             {
-                FillCircle(pixels, 27, 25, 17, inactive);
-                FillRect(pixels, 36, 33, 22, 9, inactive);
-                FillCircle(pixels, 55, 39, 7, inactive); FillCircle(pixels, 55, 49, 7, inactive);
-                if (half >= 0)
+                // A compact drumstick keeps hunger readable without a caption.
+                FillCircle(pixels, 25, 25, 18, new Color(0.055f, 0.07f, 0.10f));
+                FillRect(pixels, 34, 32, 25, 12, new Color(0.055f, 0.07f, 0.10f));
+                FillCircle(pixels, 55, 38, 8, new Color(0.055f, 0.07f, 0.10f));
+                FillCircle(pixels, 55, 50, 8, new Color(0.055f, 0.07f, 0.10f));
+                Color color = half > 0 ? active : inactive;
+                FillCircle(pixels, 25, 25, 14, color);
+                FillRect(pixels, 34, 35, 20, 7, color);
+                FillCircle(pixels, 54, 38, 5, color); FillCircle(pixels, 54, 49, 5, color);
+                if (half == 1)
                 {
-                    Color color = half == 2 ? active : inactive;
-                    if (half == 1) { FillCircle(pixels, 20, 25, 17, color); FillRect(pixels, 27, 33, 12, 9, color); }
-                    else { FillCircle(pixels, 27, 25, 17, color); FillRect(pixels, 36, 33, 22, 9, color); FillCircle(pixels, 55, 39, 7, color); FillCircle(pixels, 55, 49, 7, color); }
+                    FillCircle(pixels, 36, 25, 15, inactive);
+                    FillRect(pixels, 34, 35, 20, 7, inactive);
+                    FillCircle(pixels, 54, 38, 5, inactive); FillCircle(pixels, 54, 49, 5, inactive);
                 }
+                if (half > 0) FillCircle(pixels, 20, 31, 4, Bright(active, 1.3f));
+            }
+            texture.SetPixels32(pixels); texture.Apply(); OwnedTextures.Add(texture);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f);
+            OwnedSprites.Add(sprite); return sprite;
+        }
+
+        Sprite MakeArmorIcon(int slot)
+        {
+            var texture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+            texture.filterMode = FilterMode.Bilinear;
+            var pixels = new Color32[64 * 64];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(0, 0, 0, 0);
+            Color edge = new Color(0.055f, 0.075f, 0.11f);
+            Color metal = slot < 0 ? new Color(0.48f, 0.72f, 0.68f) : new Color(0.52f, 0.62f, 0.70f);
+            if (slot < 0)
+            {
+                FillPolygon(pixels, new[] { new Vector2(32, 59), new Vector2(56, 49), new Vector2(51, 25), new Vector2(32, 6), new Vector2(13, 25), new Vector2(8, 49) }, edge);
+                FillPolygon(pixels, new[] { new Vector2(32, 53), new Vector2(50, 45), new Vector2(46, 27), new Vector2(32, 13), new Vector2(18, 27), new Vector2(14, 45) }, metal);
+                DrawLine(pixels, 32, 18, 32, 47, Bright(metal, 1.25f), 3);
+            }
+            else if (slot == 0)
+            {
+                FillPolygon(pixels, new[] { new Vector2(14, 45), new Vector2(23, 55), new Vector2(43, 55), new Vector2(52, 45), new Vector2(48, 29), new Vector2(18, 29) }, edge);
+                FillPolygon(pixels, new[] { new Vector2(18, 44), new Vector2(25, 50), new Vector2(41, 50), new Vector2(47, 44), new Vector2(44, 34), new Vector2(21, 34) }, metal);
+                FillRect(pixels, 14, 27, 38, 7, metal);
+            }
+            else if (slot == 1)
+            {
+                FillPolygon(pixels, new[] { new Vector2(18, 54), new Vector2(46, 54), new Vector2(55, 43), new Vector2(46, 35), new Vector2(46, 10), new Vector2(18, 10), new Vector2(18, 35), new Vector2(9, 43) }, edge);
+                FillPolygon(pixels, new[] { new Vector2(21, 49), new Vector2(43, 49), new Vector2(49, 42), new Vector2(41, 38), new Vector2(41, 16), new Vector2(23, 16), new Vector2(23, 38), new Vector2(15, 42) }, metal);
+                DrawLine(pixels, 32, 18, 32, 46, Bright(metal, 1.2f), 2);
+            }
+            else if (slot == 2)
+            {
+                FillPolygon(pixels, new[] { new Vector2(17, 54), new Vector2(47, 54), new Vector2(45, 28), new Vector2(38, 8), new Vector2(29, 8), new Vector2(29, 29), new Vector2(17, 29) }, edge);
+                FillPolygon(pixels, new[] { new Vector2(21, 49), new Vector2(43, 49), new Vector2(40, 29), new Vector2(35, 14), new Vector2(32, 14), new Vector2(32, 34), new Vector2(21, 34) }, metal);
+                FillPolygon(pixels, new[] { new Vector2(47, 54), new Vector2(35, 54), new Vector2(35, 29), new Vector2(41, 29), new Vector2(45, 10), new Vector2(52, 10), new Vector2(53, 29) }, metal);
+            }
+            else
+            {
+                FillPolygon(pixels, new[] { new Vector2(15, 48), new Vector2(29, 48), new Vector2(29, 20), new Vector2(48, 20), new Vector2(54, 10), new Vector2(15, 10) }, edge);
+                FillPolygon(pixels, new[] { new Vector2(20, 43), new Vector2(25, 43), new Vector2(25, 26), new Vector2(44, 26), new Vector2(48, 16), new Vector2(20, 16) }, metal);
+                FillRect(pixels, 20, 12, 28, 5, Bright(metal, 0.8f));
             }
             texture.SetPixels32(pixels); texture.Apply(); OwnedTextures.Add(texture);
             var sprite = Sprite.Create(texture, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f);
@@ -174,6 +248,7 @@ namespace LestingCraft
             for (int i = 0; i < OwnedSprites.Count; i++) if (OwnedSprites[i] != null) UnityEngine.Object.Destroy(OwnedSprites[i]);
             for (int i = 0; i < OwnedTextures.Count; i++) if (OwnedTextures[i] != null) UnityEngine.Object.Destroy(OwnedTextures[i]);
             OwnedSprites.Clear(); OwnedTextures.Clear(); _items.Clear(); _hearts.Clear(); _hunger.Clear();
+            _armorSlots.Clear(); _armorIcon = null;
         }
     }
 }

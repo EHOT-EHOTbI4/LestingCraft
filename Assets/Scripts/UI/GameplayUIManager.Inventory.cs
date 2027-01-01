@@ -32,18 +32,17 @@ namespace LestingCraft
                 CreateSlot(_inventoryPanel, i, false, 0, Vector2.one * 0.5f, new Vector2(-190f + (i - 4) * 60f, -225f));
 
             _ui.Text(_inventoryPanel, "ЭКИПИРОВКА", new Vector2(0.5f, 0.5f), new Vector2(350f, 220f), new Vector2(250f, 24f), 14, UIFactory.MutedColor);
-            string[] names = { "Голова", "Туловище", "Ноги", "Стопы" };
             for (int i = 0; i < Inventory.EquipmentCount; i++)
             {
-                CreateSlot(_inventoryPanel, 0, true, i, Vector2.one * 0.5f, new Vector2(350f, 155f - i * 70f));
-                _ui.Text(_inventoryPanel, names[i], new Vector2(0.5f, 0.5f), new Vector2(440f, 155f - i * 70f), new Vector2(120f, 24f), 14, UIFactory.TextColor);
+                var equipmentSlot = CreateSlot(_inventoryPanel, 0, true, i, Vector2.one * 0.5f, new Vector2(350f, 155f - i * 70f));
+                equipmentSlot.EmptyIcon = _icons.GetArmorSlot(i);
+                equipmentSlot.EmptyIconColor = new Color(0.65f, 0.75f, 0.82f, 0.42f);
+                equipmentSlot.Refresh();
             }
-            _ui.Button(_inventoryPanel, "КРАФТ (C)", new Vector2(0.5f, 0.5f), new Vector2(350f, -135f), new Vector2(230f, 44f), new Color(0.20f, 0.42f, 0.30f), OpenCrafting);
-            _ui.Button(_inventoryPanel, "НИКНЕЙМ (N)", new Vector2(0.5f, 0.5f), new Vector2(350f, -190f), new Vector2(230f, 44f), new Color(0.25f, 0.32f, 0.46f), OpenNickname);
-            _ui.Button(_inventoryPanel, "СОХРАНИТЬ (F5)", new Vector2(0.5f, 0.5f), new Vector2(350f, -245f), new Vector2(230f, 44f), new Color(0.20f, 0.38f, 0.42f), () => Game.SaveGame());
-            _ui.Button(_inventoryPanel, "ЗАГРУЗИТЬ (F9)", new Vector2(0.5f, 0.5f), new Vector2(350f, -300f), new Vector2(230f, 44f), new Color(0.32f, 0.28f, 0.42f), () => Game.LoadGame());
-            _ui.Text(_inventoryPanel, "ЛКМ — быстрое перемещение / выбор  ·  ПКМ — разделить стопку\nПеретаскивание — точная постановка, обмен и объединение  ·  Q — выбросить",
-                new Vector2(0.5f, 0f), new Vector2(-190f, 28f), new Vector2(570f, 48f), 13, UIFactory.MutedColor);
+            _ui.Button(_inventoryPanel, "КРАФТ", new Vector2(0.5f, 0.5f), new Vector2(350f, -135f), new Vector2(230f, 44f), new Color(0.20f, 0.42f, 0.30f), OpenCrafting);
+            _ui.Button(_inventoryPanel, "НИКНЕЙМ", new Vector2(0.5f, 0.5f), new Vector2(350f, -190f), new Vector2(230f, 44f), new Color(0.25f, 0.32f, 0.46f), OpenNickname);
+            _ui.Button(_inventoryPanel, "СОХРАНИТЬ", new Vector2(0.5f, 0.5f), new Vector2(350f, -245f), new Vector2(230f, 44f), new Color(0.20f, 0.38f, 0.42f), () => Game.SaveGame());
+            _ui.Button(_inventoryPanel, "ЗАГРУЗИТЬ", new Vector2(0.5f, 0.5f), new Vector2(350f, -300f), new Vector2(230f, 44f), new Color(0.32f, 0.28f, 0.42f), () => Game.LoadGame());
             _inventoryRoot.SetActive(false);
         }
 

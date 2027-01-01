@@ -64,6 +64,10 @@ namespace LestingCraft
 
         void Update()
         {
+            // Settings owns Escape while it is open; do not also resume or
+            // open the pause menu in the same frame.
+            if (UI != null && UI.SettingsVisible) return;
+            if (_suppressPauseFrame == Time.frameCount) return;
             if (State == GameState.Playing)
             {
                 // Gameplay panels own input while they are open. Closing a
