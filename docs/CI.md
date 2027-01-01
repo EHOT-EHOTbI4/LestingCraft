@@ -1,121 +1,83 @@
 # LestingCraft — CI/CD
 
-## Overview
+## Запуск workflow
 
-Every push to `main` triggers `.github/workflows/build.yml`, which:
+`.github/workflows/build.yml` выполняется при push в `main` и вручную через
+`workflow_dispatch`. Для одной ветки используется concurrency group, поэтому
+новый запуск может отменить предыдущий.
 
-1. Builds **StandaloneWindows64** via `game-ci/unity-builder@v4` on the
-   `unityci/editor:windows-6000.7.1f1-windows-il2cpp-4` image.
-2. Caches the `Library` directory to speed up subsequent builds.
-3. Launches the built exe in **screenshot mode** (`--lc-screenshot`) and
-   captures a **real in-game screenshot** (a frame read from the running game
-   via `Texture2D.ReadPixels`, NOT an AI-generated image).
-4. Uploads two artifacts:
-   - `LestingCraft-Screenshot` — the in-game screenshot PNG + status files.
-   - `LestingCraft-Windows` — the downloadable standalone exe build.
+Workflow выполняет следующие шаги:
 
-## Workflow file: `.github/workflows/build.yml`
+1. `tools/validate_source.py` проверяет инварианты исходников.
+2. Кэширует `Library` для ускорения последующих сборок.
+3. Настраивает Docker data root, если это требуется Unity container image.
+4. Собирает **StandaloneWindows64** через `game-ci/unity-builder@v4` с методом
+   `LestingCraft.Editor.CIBuild.BuildWindows`, `targetPlatform =
+   StandaloneWindows64`, `versioning = None` и `containerRegistryImageVersion = 4`.
+5. Запускает собранный exe с аргументом `--lc-screenshot`.
+6. Загружает Windows build и screenshot/diagnostic артефакты.
 
-Key settings:
+Для Unity нужны secrets `UNITY_EMAIL`, `UNITY_PASSWORD` и `UNITY_LICENSE`.
+Файл `Unity_lic.ulf` нельзя коммитить.
 
-| Setting | Value |
+## Screenshot step
+
+Workflow запускает `build\StandaloneWindows64\StandaloneWindows64.exe` в рабочем
+каталоге сборки и перенаправляет stdout/stderr в файлы. Ожидание процесса
+ограничено `WaitForExit(180000)`; при timeout процесс принудительно останавливается.
+
+Затем workflow выводит в лог diagnostic files и проверяет:
+
+- `chunkmanager_error.txt`, `texture_error.txt`, `shader_error.txt` и
+  `diagnostic_error.txt` не должны быть непустыми;
+- `screenshot_status.txt` должен существовать и начинаться с `OK `;
+- процесс не должен быть остановлен по timeout и должен вернуть код `0`;
+- `screenshot.png` должен быть создан.
+
+## Screenshot runner
+
+`ScreenshotRunner.ScreenshotRoutine()` в `RuntimeBootstrap.cs`:
+
+1. Ждёт один кадр, находит `GameManager`, `ChunkManager` и player.
+2. Запускает игру с `gm.DefaultSeed`, очищает фоновый world и временно использует
+   `ViewDistance = 7` для CI overview.
+3. Выбирает детерминированную точку через `FindSpawnPosition`.
+4. Ожидает meshing центральной области с радиусом `3` до `100` секунд и даёт
+   оставшимся nearby chunks время завершиться.
+5. Останавливает streaming и `Time.timeScale`, фиксирует камеру и скрывает UI.
+6. Снимает gameplay, overview и water кадры, а также diagnostic isolated frames
+   для освещения, листвы, текстур и дуба.
+7. Записывает `screenshot_status.txt`, mesh/render/performance audits и завершает
+   приложение с кодом результата.
+
+Кадры создаются из framebuffer работающей игры через `Texture2D.ReadPixels`;
+это не AI-generated изображения.
+
+## Diagnostic files
+
+| Файл | Содержимое |
 |---|---|
-| `targetPlatform` | `StandaloneWindows64` |
-| `containerRegistryImageVersion` | `4` |
-| `versioning` | `None` |
-| `buildMethod` | (default, IL2CPP) |
+| `screenshot_status.txt` | результат и параметры capture |
+| `screenshot_stdout.txt`, `screenshot_stderr.txt` | stdout/stderr процесса |
+| `chunkmanager_error.txt` | ошибка инициализации `ChunkManager` |
+| `texture_error.txt` | ошибка создания текстур |
+| `shader_error.txt` | ошибка shader |
+| `diagnostic_error.txt` | ошибка diagnostic capture |
+| `mesh_validation.txt` | инварианты source mesh |
+| `mesh_upload_validation.txt` | инварианты загруженного Unity mesh |
+| `mesh_geometry_validation.txt`, `mesh_quads.txt` | геометрия quad для offline audit |
+| `render_audit.txt` | renderer/chunk inventory |
+| `performance_audit.txt` | generation, meshing, draws и triangles |
+| `texture_audit.txt` | прозрачность selected texture slices |
 
-## Required GitHub secrets
+Файлы записываются в рабочий каталог exe и включаются в
+`LestingCraft-Screenshot`, если workflow их предусмотрел.
 
-The build needs a Unity license activated in CI:
+## Артефакты
 
-| Secret | Description |
-|---|---|
-| `UNITY_EMAIL` | Unity account email |
-| `UNITY_PASSWORD` | Unity account password |
-| `UNITY_LICENSE` | Contents of the `Unity_lic.ulf` license file |
+- `LestingCraft-Windows` — полный StandaloneWindows64 build.
+- `LestingCraft-Screenshot` — screenshots, status, diagnostics и audits.
 
-> The license file is a local secret — never commit it.
-
-## Screenshot capture process
-
-The screenshot step in the workflow:
-
-1. Locates the exe at `build\StandaloneWindows64\StandaloneWindows64.exe`.
-2. Starts the process with `-WorkingDirectory $exeDir` and
-   `--lc-screenshot` argument, redirecting stdout/stderr to files.
-3. `WaitForExit(120000)` with a `Stop-Process` fallback.
-4. Dumps diagnostics to the CI log:
-   - stdout / stderr
-   - `screenshot_status.txt` — status line + diagnostics
-   - `chunkmanager_error.txt` — error type + message + stack (if `ChunkManager.Awake` threw)
-   - `texture_error.txt` — texture state (if `SetPixels32` failed)
-5. Checks that `screenshot.png` exists; fails the step if missing.
-
-### Screenshot runner contract
-
-`ScreenshotRunner.ScreenshotRoutine()` in `RuntimeBootstrap.cs`:
-
-1. Waits one frame, starts the game with `gm.DefaultSeed`.
-2. Polls center chunk + 3×3 ring for `IsLoaded` + `Meshed` (0.5s interval,
-   40s timeout, break after 5s no progress).
-3. Pauses the player (`gm.Player.Paused = true`) to freeze the camera.
-4. Positions the camera, waits for render frames.
-5. Reads the framebuffer via `Texture2D.ReadPixels` and encodes to PNG via
-   `PngEncoder`.
-6. Writes `screenshot.png` and `screenshot_status.txt`
-   (`OK <w>x<h> <bytes> | <diag>`).
-7. Quits the application.
-
-### Diagnostics fields
-
-The `screenshot_status.txt` diagnostic string includes:
-
-| Field | Meaning |
-|---|---|
-| `camPos` | Camera position |
-| `camFwd` | Camera forward direction |
-| `spawnSurfY` | Surface Y at spawn (`-1` = no terrain found) |
-| `surfBlock` | Block type at spawn surface |
-| `chunkCount` | Number of chunks generated/loaded |
-| `updateFrames` | Number of `ChunkManager.Update` frames run |
-| `chunkGoActive` | Whether the chunk GameObject is active |
-| `playerPos` | Player position |
-| `res` | Screen resolution |
-
-## Known issue: shader stripping
-
-IL2CPP builds strip shaders that are not statically referenced by assets. The
-voxel shaders are only referenced at runtime via `Shader.Find`, which Unity
-cannot statically trace. To prevent stripping, `PipelineBootstrap` creates
-Material assets (`Assets/Resources/LC/Mat_Voxel*.mat`) referencing the shaders.
-These are included in the build, forcing Unity to keep the shaders.
-
-`MaterialFactory` also has a `Resources.Load<Material>` fallback: if
-`Shader.Find` returns null at runtime (shaders were stripped), it loads the
-pre-built material asset so the runtime keeps working regardless.
-
-## Diagnostics files
-
-| File | Written by | Contents |
-|---|---|---|
-| `screenshot_status.txt` | `ScreenshotRunner` | `OK <w>x<h> <bytes> \| <diag>` or `FAIL ...` |
-| `chunkmanager_error.txt` | `ChunkManager.Awake` catch block | Exception type + message + stack trace |
-| `texture_error.txt` | `BlockTextureFactory.FillSlice` catch block | Texture state (id, dimensions, mip, readable, format) + exception |
-
-These files are written to the exe working directory (`build/StandaloneWindows64/`)
-and dumped to the CI log by the workflow so runtime failures are visible.
-
-## Build time notes
-
-CI runs can take a long time in practice — the user reports runs of around
-**3 hours** each. This is due to Unity asset import, IL2CPP compilation, and
-the screenshot capture step. The `Library` cache helps with subsequent builds
-but does not eliminate the fundamental build cost.
-
-## Artifact list
-
-| Artifact | Contents |
-|---|---|
-| `LestingCraft-Screenshot` | `screenshot.png` (real in-game capture) + `screenshot_status.txt` |
-| `LestingCraft-Windows` | Full StandaloneWindows64 build directory (downloadable exe) |
+Зелёный CI подтверждает сборку и выполнение diagnostic runner. Метрики
+`frameMs` из screenshot mode не являются нормальным игровым FPS/GPU proof;
+для производительности нужен отдельный Windows profile без diagnostic overhead.

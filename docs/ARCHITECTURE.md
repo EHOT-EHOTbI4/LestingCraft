@@ -1,168 +1,110 @@
-# LestingCraft — Architecture
+# LestingCraft — архитектура
 
-## Overview
+## Обзор
 
-LestingCraft is a voxel sandbox game built on Unity 6 (6000.7.1f1) with URP 17.7.
-The world is a streaming grid of 16 × 256 × 16 voxel chunks, generated
-deterministically from a seed, meshed with greedy meshing via the Unity Job
-System / Burst, and rendered with URP Deferred shading.
+LestingCraft — воксельная песочница на Unity 6 (`6000.7.1f1`) и URP 17.7.
+Мир представляет собой потоковую сетку чанков `16 × 256 × 16`. Генерация и
+meshing выполнены на Unity Job System / Burst; материалы и текстуры создаются
+во время работы.
 
-## Core constants
+Основные константы находятся в `Assets/Scripts/Core/Constants.cs`:
 
-`Assets/Scripts/Core/Constants.cs`
+| Константа | Значение |
+|---|---:|
+| `ChunkWidth` | 16 |
+| `ChunkHeight` | 256 |
+| `ChunkDepth` | 16 |
+| `SeaLevel` | 66 |
+| `ViewDistance` | 6 |
 
-| Constant | Value | Meaning |
-|---|---|---|
-| `ChunkWidth` | 16 | chunk X size |
-| `ChunkHeight` | 256 | chunk Y size |
-| `ChunkDepth` | 16 | chunk Z size |
-| `SeaLevel` | 66 | water surface height |
-| `ViewDistance` | 6 | chunks loaded in each direction |
+## Генерация мира
 
-## World pipeline
+`Assets/Scripts/World/TerrainGenerator.cs` содержит:
 
-### Terrain generation (`TerrainGenerator.cs`)
+- `TerrainField` — чистое вычисление колонки по мировым координатам;
+- `GenerateChunkJob` — заполнение твердого тела, воды и `BiomeIds` в halo;
+- `PlaceTreesJob` — детерминированное placement деревьев и наземных деталей.
 
-Each chunk's voxel data is computed from value/fBm noise driven by
-Temperature / Humidity / Continentality / Erosion parameters. The height field:
+Высота формируется из continent/regional noise, ridged mountain noise,
+эрозионных каналов, озёрных масок и detail-полей. Domain warping применяется
+к координатам рельефа, а локальный detail вычисляется до выбора биома, чтобы
+не создавать скачок на его границе. Береговая ширина `beachWidth` используется
+согласованно для биома и песчаной полосы.
 
-```
-h = biome.heightBase + hNoise * biome.heightVariation   (clamped to [2, 224])
-```
+Водная поверхность имеет плоскость `SeaLevel`; последний водный воксель находится
+на `SeaLevel - 1`. Это важно для отсутствия вертикальных водных стенок и для
+согласованности с mesher.
 
-- y = 0 → Bedrock
-- y < h → solid block (biome surface)
-- y >= h → Air
-- h < SeaLevel → water fills down to SeaLevel
+## Чанки и потоковая загрузка
 
-### Blocks (`Block.cs`)
+`Chunk` хранит `NativeArray<byte> Voxels` и `BiomeIds` в halo-сетке. Реальный
+объём чанка находится внутри одноблочного halo.
 
-`BlockType` enum + `BlockDef` / `BlockDatabase` hold 37 block definitions with
-metadata (leaf flag, emissive, tint, texture id, etc.).
+`ChunkManager`:
 
-### Biomes (`BiomeDef.cs`)
+- enqueue visible chunks вокруг игрока;
+- выполняет generation и dependent tree pass;
+- синхронизирует кардинальные граничные halo-слои после генерации пачки;
+- помечает на пересборку только меши, halo которых изменился;
+- применяет edits игрока к реальному объёму и halo загруженных чанков;
+- unloads chunks за пределами hysteresis band.
 
-20 biomes with climate coordinates and tree archetypes, blended via Voronoi-style
-noise for smooth transitions.
-
-### Chunk (`Chunk.cs`)
-
-A 16 × 256 × 16 voxel chunk with a 1-block halo (`HaloWidth = W + 2`) for
-seamless neighbouring. Stores `NativeArray<byte> Voxels`, supports `GetBlock` /
-`SetBlock`, and has a `Meshed` flag.
-
-### ChunkManager (`ChunkManager.cs`)
-
-Streams chunks around the player at `ViewDistance = 6`. On `Awake` it
-initialises block flags and biomes (NativeArrays) and creates materials
-(`EnsureMaterials`). The `Update` method enqueues, generates, and meshes chunks.
-`UpdateFrameCount` is a diagnostic field used by the screenshot runner.
-
-`Awake` wraps `InitInternal` in a try/catch that writes `chunkmanager_error.txt`
-(type + message + stack) to the working directory if something throws, then
-rethrows. This makes runtime crashes visible in CI logs.
+Halo не является независимым вторым генератором: граничные значения берутся из
+реального объёма соседа. Это уменьшает риск устаревших водных и terrain граней
+при загрузке чанков.
 
 ## Meshing
 
-### GreedyMesher (`Assets/Scripts/Meshing/`)
+`Assets/Scripts/Meshing/GreedyMesher.cs` строит три `MeshBuffers`:
 
-Burst job that builds three mesh categories per chunk: opaque, leaf, and
-liquid. Proper face culling against neighbours.
+- `opaque` — твердые блоки;
+- `leaf` — листва и crossed ground details;
+- `liquid` — вода и лава.
 
-## Rendering
+Face culling учитывает соседние воксели через halo. Halo воксели не должны
+владеть собственной геометрией чанка, иначе соседи создают дублирующие грани.
+UV прикреплены к мировым углам greedy quad и не проходят через `frac()`.
 
-### BlockTextureFactory (`Assets/Scripts/Rendering/BlockTextureFactory.cs`)
+## Блоки и биомы
 
-Builds `Texture2DArray`s (16 × 16, 64 slices, RGBA32) for albedo and normal at
-runtime — no binary texture assets in the repo.
+`Assets/Scripts/Voxel/Block.cs` содержит `BlockType` и `BlockDatabase` с 44
+определениями. Метаданные включают solid/opaque/liquid/leaf/groundDetail флаги,
+roughness, AO, emissive и tint.
 
-Each block id maps to a texture slice. Slices 0..36 hold real block textures;
-slices 37..63 are fill slices (reuse the Stone definition). The `FillSlice`
-method looks up the block definition **by block type** (not by slice id) so
-fill slices don't index out of bounds.
+`Assets/Scripts/Biomes/BiomeDef.cs` содержит 22 `BiomeData`. Климатические
+координаты выбирают крупные территории; высота отдельно определяет океан,
+берег и высокогорье.
 
-Pixel data is written with `SetPixels32(Color32[], arrayElement, miplevel)`
-using `Color32[]` (exact 4-byte match for RGBA32), followed by `Apply()` to
-upload to the GPU.
+## Текстуры и материалы
 
-### MaterialFactory (`Assets/Scripts/Rendering/MaterialFactory.cs`)
+`BlockTextureFactory` создаёт procedural `Texture2DArray` для albedo и normal.
+Mip chain создаётся во время generation; текущие настройки — `FilterMode.Bilinear`
+и `anisoLevel = 4`. `MaterialFactory` создаёт материалы для terrain, leaves и
+water/lava. Shader assets сохраняются в проекте, чтобы IL2CPP не удалил их при
+runtime `Shader.Find`.
 
-Creates materials from the procedural Texture2DArrays. Uses `Shader.Find` to
-get the voxel shader, with a `Resources.Load<Material>` fallback if the shader
-was stripped from the IL2CPP build.
+## Освещение
 
-### Shaders (`Assets/Shaders/`)
+`RuntimeBootstrap` создаёт directional sun, global volume, camera и sky.
+Текущие настройки теней: soft shadows, `shadowStrength = 0.60`,
+`shadowBias = 0.08`, `shadowNormalBias = 0.65`.
 
-- `VoxelTerrain.shader` — opaque voxel terrain, samples albedo/normal arrays,
-  URP ForwardLit with fog, main light + additional lights.
-- `VoxelLeaves.shader` — leaf blocks with wind animation.
-- `VoxelWater.shader` — water/lava with shallow/deep color blending.
+`VoxelTerrain.shader` и `VoxelLeaves.shader` добавляют hemisphere ambient и
+shadow fill вместо простого увеличения яркости. `VoxelWater.shader` отвечает
+за водную/lava поверхность. Небо и облака не являются частью terrain generator
+и не были переписаны на этом этапе.
 
-All shaders target `RenderPipeline=UniversalPipeline`.
+## Bootstrap и CI
 
-## Shader stripping prevention
+`PipelineBootstrap` настраивает pipeline, сцену и materials при инициализации
+редактора. `RuntimeBootstrap` создаёт игровые объекты во время work.
 
-IL2CPP builds strip shaders that are not statically referenced by assets. Since
-the voxel shaders are only referenced at runtime via `Shader.Find`, the editor
-bootstrap creates Material assets (`Assets/Resources/LC/Mat_Voxel*.mat`) that
-reference the shaders. These material assets are included in the build, forcing
-Unity to keep the shaders.
+`.github/workflows/build.yml` выполняет:
 
-## Player & UI
+1. `tools/validate_source.py`;
+2. сборку Windows player;
+3. запуск `--lc-screenshot`;
+4. upload screenshots, build и текстовых audits.
 
-- `PlayerController.cs` — first-person walk/fly controller. `Update` overrides
-  the camera every frame (the screenshot runner sets `gm.Player.Paused = true`
-  first to freeze the view).
-- `BlockInteraction.cs` — raycast block break/place.
-- `GameManager.cs` — state machine (Menu / Playing / Paused).
-- `UIManager.cs` — glassmorphism UI (hotbar, health/stamina, debug overlay).
-
-## Bootstrap
-
-### PipelineBootstrap (`Assets/Editor/PipelineBootstrap.cs`)
-
-An `[InitializeOnLoad]` editor script that auto-configures the project on open
-(including batch-mode CI startup):
-
-1. Creates directories.
-2. Creates the URP pipeline asset (Deferred, soft cascaded shadows).
-3. Writes a minimal empty `Main.unity` scene to disk (bypassing
-   `EditorSceneManager.NewScene` which aborts in batch mode).
-4. Registers the scene in Build Settings.
-5. Creates Material assets referencing the three voxel shaders (prevents shader
-   stripping; materials placed under `Assets/Resources/LC/` so they're included
-   in the build and loadable at runtime via `Resources.Load`).
-
-### RuntimeBootstrap (`Assets/Scripts/RuntimeBootstrap.cs`)
-
-`[RuntimeInitializeOnLoadMethod]` creates all scene content at runtime when the
-scene loads: ChunkManager, Player + Camera, UI, GameManager, Sun light, Global
-Volume (Bloom / Tonemapping / ColorAdjustments / Vignette / Chromatic
-Aberration), gradient skybox.
-
-Also contains the `ScreenshotRunner` MonoBehaviour (see `docs/CI.md`).
-
-## Screenshot runner (`ScreenshotRunner`)
-
-Triggered by the `--lc-screenshot` command-line argument. The routine:
-
-1. `yield return null` (wait one frame).
-2. `gm.StartGame(gm.DefaultSeed)` — start the game.
-3. Poll the center chunk + 3×3 ring for `IsLoaded` + `Meshed` (0.5s interval,
-   40s timeout, break after 5s of no progress).
-4. `gm.Player.Paused = true` — freeze the camera.
-5. Position the camera at `(sx, 120, sz + 26)` looking at `(sx, 52, sz - 16)`.
-6. `WaitForSeconds(2.5f)` + `WaitForEndOfFrame` ×3 — let frames render.
-7. Write diagnostics to a string (camPos, camFwd, spawnSurfY, surfBlock,
-   chunkCount, updateFrames, chunkGoActive, playerPos, res).
-8. `Texture2D.ReadPixels` + `PngEncoder` — encode the framebuffer to PNG.
-9. Write `screenshot.png` + `screenshot_status.txt` (`OK <w>x<h> <bytes> | <diag>`).
-10. `Application.Quit()`.
-
-## PngEncoder
-
-Static class in `RuntimeBootstrap.cs`. `EncodePNG(int width, int height,
-Color32[] pixels)` — Color32[] one element per pixel, filter byte 0,
-`ZlibCompress` via `DeflateStream(..., leaveOpen: true)` + Adler32, `WriteChunk`
-with CRC32. Used because `ScreenCapture` / `EncodeToPNG` module assemblies are
-not referenced in the build.
+Подробный список реализованных функций, результатов и известных ограничений
+находится в [WORLD_GENERATION.md](WORLD_GENERATION.md).
