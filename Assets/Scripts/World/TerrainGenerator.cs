@@ -603,18 +603,18 @@ namespace LestingCraft
             int variant = (int)((rng >> 8) % 4);
             int radiusX = 6;
             int radiusZ = 5;
-            int radiusY = 5;
+            int radiusY = 4;
             if (variant == 1)
             {
-                radiusX = 7; radiusZ = 6; radiusY = 4; // broad, low crown
+                radiusX = 7; radiusZ = 6; radiusY = 3; // broad, low crown
             }
             else if (variant == 2)
             {
-                radiusX = 5; radiusZ = 5; radiusY = 6; // full, taller crown
+                radiusX = 5; radiusZ = 5; radiusY = 5; // full, taller crown
             }
             else if (variant == 3)
             {
-                radiusX = 6; radiusZ = 6; radiusY = 5; // rounded asymmetric crown
+                radiusX = 6; radiusZ = 6; radiusY = 4; // rounded asymmetric crown
             }
             int offsetX = (int)((rng >> 12) % 5) - 2;
             int offsetZ = (int)((rng >> 16) % 5) - 2;
@@ -665,12 +665,12 @@ namespace LestingCraft
                         // A dense heart and a thinner, irregular edge retain a
                         // volumetric crown without filling every outer voxel.
                         float edge = smoothstep(0.30f, 1.0f, distance);
-                        float keep = lerp(0.96f, 0.42f, edge);
+                        float keep = lerp(0.94f, 0.34f, edge);
                         if (variant == 1) keep += 0.03f;
                         if (variant == 2) keep -= 0.03f;
                         float crownDY = dy - crownShift;
-                        if (crownDY < -1) keep *= 0.78f;
-                        if (crownDY > radiusY - 1) keep *= 0.84f;
+                        if (crownDY < -1) keep *= 0.74f;
+                        if (crownDY > radiusY - 1) keep *= 0.82f;
                         keep = saturate(keep);
                         SetLeaf(v, W2, D2, H2, ax + dx, topAy + dy, az + dz,
                             leaf, rng, keep, worldOriginX, worldOriginZ);
