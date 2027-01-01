@@ -18,7 +18,7 @@ namespace LestingCraft
         TMP_FontAsset _font;
 
         public static readonly Color PanelColor = new Color(0.035f, 0.055f, 0.085f, 0.78f);
-        public static readonly Color SlotColor = new Color(0.10f, 0.14f, 0.20f, 0.74f);
+        public static readonly Color SlotColor = new Color(0.14f, 0.18f, 0.25f, 0.88f);
         public static readonly Color AccentColor = new Color(0.36f, 0.72f, 0.48f, 1f);
         public static readonly Color TextColor = new Color(0.91f, 0.94f, 0.98f, 1f);
         public static readonly Color MutedColor = new Color(0.60f, 0.67f, 0.76f, 1f);
@@ -140,6 +140,10 @@ namespace LestingCraft
             image.sprite = _slotSprite;
             image.color = SlotColor;
             image.raycastTarget = true;
+            var outline = rect.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.45f, 0.60f, 0.70f, 0.20f);
+            outline.effectDistance = new Vector2(1.5f, 1.5f);
+            outline.useGraphicAlpha = true;
             return image;
         }
 

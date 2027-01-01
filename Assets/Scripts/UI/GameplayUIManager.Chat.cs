@@ -17,13 +17,13 @@ namespace LestingCraft
             const float width = 640f;
             const float height = 250f;
             const float left = 24f;
-            const float bottom = 100f;
+            const float bottom = 150f;
             // Minecraft-style chat: a compact, translucent left-bottom panel,
             // without a modal dimmer, title bar or close button.
             _chatPanel = _ui.Panel(_chatRoot.transform, "ChatWindow",
                 new Vector2(0f, 0f),
                 new Vector2(left + width * 0.5f, bottom + height * 0.5f),
-                new Vector2(width, height), new Color(0.018f, 0.032f, 0.050f, 0.70f)).rectTransform;
+                new Vector2(width, height), new Color(0.018f, 0.032f, 0.050f, 0.64f)).rectTransform;
 
             _ui.Scroll(_chatPanel, "ChatHistory", Vector2.one * 0.5f, new Vector2(0f, 28f),
                 new Vector2(width - 28f, 154f), out _chatContent);

@@ -76,7 +76,10 @@ namespace LestingCraft
                 if (_hudRoot != null) _hudRoot.SetActive(false);
                 return;
             }
-            if (_hudRoot != null) _hudRoot.SetActive(true);
+            // Keep the HUD for Minecraft-like chat, but hide it behind the
+            // other modal panels so slots, help text and stats do not overlap.
+            bool chatVisible = _chatRoot != null && _chatRoot.activeSelf;
+            if (_hudRoot != null) _hudRoot.SetActive(!Game.UIOpen || chatVisible);
             if (Survival != null && Survival.Stats.IsDead) ShowDeath();
             HandleInput();
             RefreshHud();
