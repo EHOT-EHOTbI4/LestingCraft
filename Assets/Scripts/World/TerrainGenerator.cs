@@ -603,18 +603,18 @@ namespace LestingCraft
             int variant = (int)((rng >> 8) % 4);
             int radiusX = 6;
             int radiusZ = 5;
-            int radiusY = 4;
+            int radiusY = 5;
             if (variant == 1)
             {
-                radiusX = 7; radiusZ = 6; radiusY = 3; // broad, low crown
+                radiusX = 7; radiusZ = 6; radiusY = 4; // broad, low crown
             }
             else if (variant == 2)
             {
-                radiusX = 5; radiusZ = 5; radiusY = 5; // full, taller crown
+                radiusX = 5; radiusZ = 5; radiusY = 6; // full, taller crown
             }
             else if (variant == 3)
             {
-                radiusX = 6; radiusZ = 6; radiusY = 4; // rounded asymmetric crown
+                radiusX = 6; radiusZ = 6; radiusY = 5; // rounded asymmetric crown
             }
             int offsetX = (int)((rng >> 12) % 5) - 2;
             int offsetZ = (int)((rng >> 16) % 5) - 2;
@@ -630,15 +630,17 @@ namespace LestingCraft
                 offsetZ = -offsetZ;
             }
 
-            // The lower lobe overlaps the trunk top, while the upper lobes
-            // create a broken, asymmetric silhouette with several levels.
-            // The 6–8 block trunk leaves a readable transition instead of
-            // turning a broad crown into a shrub resting on the terrain.
-            int minY = topAy - 3;
-            // Do not let the lowest foliage disappear into the terrain on a
-            // slope; keep a short, readable transition above the ground.
+            // Keep the natural rounded bottom of the lobe union above the
+            // ground. The shift is derived from the actual crown shape, so
+            // taller variants do not get a flat clipped shelf or a crown
+            // buried in the terrain, while the 6–8 block trunk stays readable.
+            int trunkHeight = topAy - baseY + 1;
+            float desiredBottom = baseY + 2.0f + (trunkHeight - 6) * 0.75f;
+            float naturalBottom = min(0.4f - radiusY, -3.6f);
+            float crownShift = desiredBottom - (topAy + naturalBottom);
+            int minY = Mathf.FloorToInt(desiredBottom) - 1;
             if (minY < baseY + 1) minY = baseY + 1;
-            int maxY = topAy + radiusY + 1;
+            int maxY = topAy + radiusY + 4;
             int boundX = radiusX + 4;
             int boundZ = radiusZ + 4;
             for (int dy = minY - topAy; dy <= maxY - topAy; dy++)
@@ -646,16 +648,16 @@ namespace LestingCraft
                     for (int dz = -boundZ; dz <= boundZ; dz++)
                     {
                         float mainD = Square((float)dx / radiusX) +
-                            Square((float)(dy - 0.4f) / radiusY) +
+                            Square((float)(dy - 0.4f - crownShift) / radiusY) +
                             Square((float)dz / radiusZ);
                         float lowerD = Square((float)(dx - offsetX * 0.5f) / 3.4f) +
-                            Square((float)(dy + 1.5f) / 2.1f) +
+                            Square((float)(dy + 1.5f - crownShift) / 2.1f) +
                             Square((float)(dz - offsetZ * 0.5f) / 3.1f);
                         float lobe1D = Square((float)(dx - offsetX - 2.4f) / 3.0f) +
-                            Square((float)(dy - 0.1f) / 2.5f) +
+                            Square((float)(dy - 0.1f - crownShift) / 2.5f) +
                             Square((float)(dz - offsetZ + 1.2f) / 2.8f);
                         float lobe2D = Square((float)(dx - offsetX + 2.2f) / 2.9f) +
-                            Square((float)(dy - 1.7f) / 2.6f) +
+                            Square((float)(dy - 1.7f - crownShift) / 2.6f) +
                             Square((float)(dz - offsetZ - 1.4f) / 2.7f);
                         float distance = min(mainD, min(lowerD, min(lobe1D, lobe2D)));
                         if (distance > 1.0f) continue;
@@ -663,11 +665,12 @@ namespace LestingCraft
                         // A dense heart and a thinner, irregular edge retain a
                         // volumetric crown without filling every outer voxel.
                         float edge = smoothstep(0.30f, 1.0f, distance);
-                        float keep = lerp(0.98f, 0.58f, edge);
+                        float keep = lerp(0.96f, 0.42f, edge);
                         if (variant == 1) keep += 0.03f;
                         if (variant == 2) keep -= 0.03f;
-                        if (dy < -1) keep *= 0.90f;
-                        if (dy > radiusY - 1) keep *= 0.92f;
+                        float crownDY = dy - crownShift;
+                        if (crownDY < -1) keep *= 0.78f;
+                        if (crownDY > radiusY - 1) keep *= 0.84f;
                         keep = saturate(keep);
                         SetLeaf(v, W2, D2, H2, ax + dx, topAy + dy, az + dz,
                             leaf, rng, keep, worldOriginX, worldOriginZ);
@@ -680,7 +683,7 @@ namespace LestingCraft
             {
                 int dirX = ((rng >> (20 + branch * 2)) & 1u) == 0 ? -1 : 1;
                 int dirZ = ((rng >> (21 + branch * 2)) & 1u) == 0 ? -1 : 1;
-                int branchY = topAy - 2 + branch;
+                int branchY = Mathf.FloorToInt(desiredBottom) + branch;
                 int length = branch == 0 ? 4 : 3;
                 for (int step = 1; step <= length; step++)
                 {
