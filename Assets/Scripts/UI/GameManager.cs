@@ -35,6 +35,7 @@ namespace LestingCraft
         bool _worldReady;
         bool _hasStartedWorld;
         int _activeSeed;
+        int _suppressPauseFrame = -1;
 
         void Awake()
         {
@@ -67,7 +68,7 @@ namespace LestingCraft
             {
                 // Gameplay panels own input while they are open. Closing a
                 // panel must not also trigger the pause menu in the same frame.
-                if (UIOpen) return;
+                if (UIOpen || _suppressPauseFrame == Time.frameCount) return;
                 if (Input.GetKeyDown(KeyCode.Escape)) Pause();
                 CheckWorldReady();
             }
@@ -104,6 +105,8 @@ namespace LestingCraft
             }
         }
 
+        public void SuppressPauseForFrame() => _suppressPauseFrame = Time.frameCount;
+
         public void SetUIOpen(bool open)
         {
             UIOpen = open;
@@ -130,6 +133,7 @@ namespace LestingCraft
                 Player.ReleaseCursor();
             }
             SetCameraMode(true);
+            if (GameplayUI != null) GameplayUI.ClosePanels();
             if (UI != null) UI.ShowMainMenu();
         }
 

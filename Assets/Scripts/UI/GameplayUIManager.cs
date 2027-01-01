@@ -33,8 +33,11 @@ namespace LestingCraft
         GameObject _tooltip;
         TMP_Text _tooltipText;
 
-        void Start()
+        void Start() => EnsureInitialized();
+
+        public void EnsureInitialized()
         {
+            if (_built) return;
             if (CanvasRoot == null || Game == null) return;
             _ui = new UIFactory();
             _icons = new ItemIconFactory();
@@ -127,13 +130,15 @@ namespace LestingCraft
         static bool IsTyping()
         {
             if (EventSystem.current == null || EventSystem.current.currentSelectedGameObject == null) return false;
-            return EventSystem.current.currentSelectedGameObject.GetComponentInParent<TMP_InputField>() != null;
+            var input = EventSystem.current.currentSelectedGameObject.GetComponentInParent<TMP_InputField>();
+            return input != null && input.isActiveAndEnabled;
         }
 
         void OpenPanel(GameObject panel)
         {
             if (panel == null || Game == null) return;
             HideAllPanels();
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             panel.SetActive(true);
             Game.SetUIOpen(true);
             var audio = FindAnyObjectByType<GameAudio>();
@@ -143,8 +148,12 @@ namespace LestingCraft
         public void ClosePanels()
         {
             HideAllPanels();
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             if (Game != null && Game.State == GameManager.GameState.Playing && (Player == null || !Player.Dead))
+            {
+                Game.SuppressPauseForFrame();
                 Game.SetUIOpen(false);
+            }
             var audio = FindAnyObjectByType<GameAudio>();
             if (audio != null) audio.PlayUI("close");
         }
@@ -156,6 +165,9 @@ namespace LestingCraft
             if (_chatRoot != null) _chatRoot.SetActive(false);
             if (_nicknameRoot != null) _nicknameRoot.SetActive(false);
             if (_deathRoot != null) _deathRoot.SetActive(false);
+            _dragSource = null;
+            if (_dragIcon != null) _dragIcon.gameObject.SetActive(false);
+            HideTooltip();
         }
 
         public void OpenInventory()
@@ -188,7 +200,7 @@ namespace LestingCraft
         System.Collections.IEnumerator FocusInput(TMP_InputField input)
         {
             yield return null;
-            if (input != null)
+            if (input != null && input.isActiveAndEnabled)
             {
                 input.Select();
                 input.ActivateInputField();

@@ -238,6 +238,7 @@ namespace LestingCraft
             gameplayUI.Interaction = interact;
             gm.GameplayUI = gameplayUI;
             gameplayUIRoot.SetActive(true);
+            gameplayUI.EnsureInitialized();
 
             // initial menu camera position
             menuCamGo.transform.position = new Vector3(0, 60f, 50f);
@@ -318,6 +319,7 @@ namespace LestingCraft
             // hiding it for the world-only acceptance captures.
             yield return null;
             var gameplayUI = Object.FindAnyObjectByType<GameplayUIManager>();
+            if (gameplayUI != null) gameplayUI.EnsureInitialized();
             var uiFailures = gameplayUI != null ? gameplayUI.RuntimeSmokeTest() : new List<string> { "GameplayUIManager is missing" };
             File.WriteAllText("survival_ui_selftest.txt", uiFailures.Count == 0
                 ? "OK gameplay panels, slots, crafting grid and panel state transitions"
