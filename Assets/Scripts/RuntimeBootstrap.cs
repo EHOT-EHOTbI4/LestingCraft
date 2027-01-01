@@ -471,39 +471,52 @@ namespace LestingCraft
             bool oakCloseup = false;
             Vector3 oldClosePosition = cam.transform.position;
             Quaternion oldCloseRotation = cam.transform.rotation;
-            int oakX = Mathf.FloorToInt(viewX + 6.5f);
-            int oakZ = Mathf.FloorToInt(viewZ + 5.5f);
+            int expectedOakX = Mathf.FloorToInt(viewX) + 6;
+            int expectedOakZ = Mathf.FloorToInt(viewZ) + 6;
+            int oakX = expectedOakX;
+            int oakZ = expectedOakZ;
             int oakBase = -1;
             int oakTop = -1;
-            // This deterministic CI location contains an oak. Find its actual
+            // The deterministic CI map has an oak at (106,-96) for this view.
+            // Search a small neighbourhood as a safeguard, and find the actual
             // trunk instead of using GetSurfaceHeight, which also counts the
             // crown and would aim the diagnostic camera at the sky.
-            for (int y = Constants.SeaLevel + 2; y <= 110; y++)
-            {
-                if (chunks.GetBlock(oakX, y, oakZ) != (byte)BlockType.OakWood ||
-                    chunks.GetBlock(oakX, y - 1, oakZ) == (byte)BlockType.OakWood) continue;
-                int top = y;
-                while (top < 140 && chunks.GetBlock(oakX, top + 1, oakZ) == (byte)BlockType.OakWood)
-                    top++;
-                int trunkHeight = top - y + 1;
-                if (trunkHeight < 3 || trunkHeight > 5) continue;
-                bool hasOakLeaves = false;
-                for (int dy = -1; dy <= 3 && !hasOakLeaves; dy++)
-                    for (int dx = -1; dx <= 1 && !hasOakLeaves; dx++)
-                        for (int dz = -1; dz <= 1; dz++)
+            for (int radius = 0; radius <= 4 && oakBase < 0; radius++)
+                for (int ox = -radius; ox <= radius && oakBase < 0; ox++)
+                    for (int oz = -radius; oz <= radius && oakBase < 0; oz++)
+                    {
+                        if (radius > 0 && System.Math.Abs(ox) != radius && System.Math.Abs(oz) != radius) continue;
+                        int candidateX = expectedOakX + ox;
+                        int candidateZ = expectedOakZ + oz;
+                        for (int y = Constants.SeaLevel + 2; y <= 110; y++)
                         {
-                            byte b = chunks.GetBlock(oakX + dx, top + dy, oakZ + dz);
-                            if (b == (byte)BlockType.OakLeaves || b == (byte)BlockType.AutumnLeaves)
-                            {
-                                hasOakLeaves = true;
-                                break;
-                            }
+                            if (chunks.GetBlock(candidateX, y, candidateZ) != (byte)BlockType.OakWood ||
+                                chunks.GetBlock(candidateX, y - 1, candidateZ) == (byte)BlockType.OakWood) continue;
+                            int top = y;
+                            while (top < 140 && chunks.GetBlock(candidateX, top + 1, candidateZ) == (byte)BlockType.OakWood)
+                                top++;
+                            int trunkHeight = top - y + 1;
+                            if (trunkHeight < 3 || trunkHeight > 5) continue;
+                            bool hasOakLeaves = false;
+                            for (int dy = -1; dy <= 3 && !hasOakLeaves; dy++)
+                                for (int dx = -1; dx <= 1 && !hasOakLeaves; dx++)
+                                    for (int dz = -1; dz <= 1; dz++)
+                                    {
+                                        byte b = chunks.GetBlock(candidateX + dx, top + dy, candidateZ + dz);
+                                        if (b == (byte)BlockType.OakLeaves || b == (byte)BlockType.AutumnLeaves)
+                                        {
+                                            hasOakLeaves = true;
+                                            break;
+                                        }
+                                    }
+                            if (!hasOakLeaves) continue;
+                            oakX = candidateX;
+                            oakZ = candidateZ;
+                            oakBase = y;
+                            oakTop = top;
+                            break;
                         }
-                if (!hasOakLeaves) continue;
-                oakBase = y;
-                oakTop = top;
-                break;
-            }
+                    }
             if (oakBase > 0)
             {
                 Vector3 oakTarget = new Vector3(oakX + 0.5f, oakTop + 2f, oakZ + 0.5f);
