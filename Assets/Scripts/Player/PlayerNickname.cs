@@ -46,7 +46,7 @@ namespace LestingCraft
         public void SetDiagnosticHidden(bool hidden)
         {
             _diagnosticHidden = hidden;
-            if (_renderer != null) _renderer.enabled = false;
+            if (_renderer != null) _renderer.enabled = !hidden;
         }
 
         void Update()

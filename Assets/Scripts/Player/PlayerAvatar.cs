@@ -20,6 +20,7 @@ namespace LestingCraft
         ItemId _lastItem = ItemId.None;
         float _phase;
         float _hurtTimer;
+        float _landTimer;
         bool _diagnosticHidden;
 
         void Start()
@@ -29,12 +30,14 @@ namespace LestingCraft
             if (Survival == null) Survival = GetComponent<PlayerSurvival>();
             if (PlayerCamera == null && Player != null) PlayerCamera = Player.PlayerCamera;
             if (Survival != null) Survival.Stats.Damaged += OnDamaged;
+            if (Player != null) Player.Landed += OnLanded;
             BuildAvatar();
         }
 
         void OnDestroy()
         {
             if (Survival != null) Survival.Stats.Damaged -= OnDamaged;
+            if (Player != null) Player.Landed -= OnLanded;
         }
 
         void BuildAvatar()
@@ -153,6 +156,15 @@ namespace LestingCraft
                 _hurtTimer -= dt;
                 torsoZ = Mathf.Sin(_hurtTimer * 45f) * 0.18f;
             }
+            if (_landTimer > 0f)
+            {
+                _landTimer -= dt;
+                float crouch = Mathf.Sin(Mathf.Clamp01(_landTimer / 0.28f) * Mathf.PI);
+                leftLeg += crouch * 0.35f;
+                rightLeg -= crouch * 0.35f;
+                leftArm -= crouch * 0.25f;
+                rightArm -= crouch * 0.25f;
+            }
 
             SetPivot(_leftLeg, leftLeg, 0f, 0f, dt);
             SetPivot(_rightLeg, rightLeg, 0f, 0f, dt);
@@ -217,6 +229,11 @@ namespace LestingCraft
                 if (_heldMaterial.HasProperty("_Color")) _heldMaterial.SetColor("_Color", color);
                 if (_heldMaterial.HasProperty("_BaseColor")) _heldMaterial.SetColor("_BaseColor", color);
             }
+        }
+
+        void OnLanded(float impactSpeed)
+        {
+            _landTimer = impactSpeed > 12f ? 0.28f : 0.16f;
         }
 
         void OnDamaged(DamageSource source, float amount)

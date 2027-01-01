@@ -64,6 +64,7 @@ namespace LestingCraft
         private float _flySpeed = 14f;
         private float _placeTimer;
         private float _useTimer;
+        private float _stepTimer;
 
         void Awake()
         {
@@ -201,7 +202,10 @@ namespace LestingCraft
 
             _velocity.y -= Gravity * Time.deltaTime;
             if (Input.GetKeyDown(KeyCode.Space) && _grounded)
+            {
                 _velocity.y = JumpForce;
+                PlayAction("jump", 0.35f);
+            }
 
             Vector3 wishVel = wish * speed;
             _velocity.x = wishVel.x;
@@ -215,7 +219,27 @@ namespace LestingCraft
             float impactSpeed = Mathf.Max(0f, -_velocity.y);
             bool wasGrounded = _grounded;
             MoveWithCollision(Time.deltaTime);
-            if (!wasGrounded && _grounded && impactSpeed > 0f) Landed?.Invoke(impactSpeed);
+            if (!wasGrounded && _grounded && impactSpeed > 0f)
+            {
+                PlayAction("land", 0.45f);
+                Landed?.Invoke(impactSpeed);
+            }
+            if (_grounded && IsMoving)
+            {
+                _stepTimer -= Time.deltaTime;
+                if (_stepTimer <= 0f)
+                {
+                    _stepTimer = IsSprinting ? 0.24f : 0.36f;
+                    PlayAction("step", IsSprinting ? 0.32f : 0.22f);
+                }
+            }
+            else _stepTimer = 0f;
+        }
+
+        void PlayAction(string clip, float volume)
+        {
+            var audio = UnityEngine.Object.FindAnyObjectByType<GameAudio>();
+            if (audio != null) audio.Play(clip, volume, UnityEngine.Random.Range(0.92f, 1.08f));
         }
 
         // ---------- Fly mode ----------

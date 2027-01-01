@@ -14,16 +14,16 @@ namespace LestingCraft
         void BuildChatPanel()
         {
             _chatRoot = _ui.FullRoot(CanvasRoot, "LocalChatPanel").gameObject;
-            _chatPanel = _ui.Panel(_chatRoot.transform, "ChatWindow", new Vector2(0.5f, 0f), new Vector2(0f, 105f), new Vector2(760f, 320f), new Color(0.045f, 0.060f, 0.09f, 0.94f)).rectTransform;
+            _chatPanel = _ui.Panel(_chatRoot.transform, "ChatWindow", new Vector2(0.5f, 0f), new Vector2(0f, 180f), new Vector2(760f, 320f), new Color(0.045f, 0.060f, 0.09f, 0.94f)).rectTransform;
             _ui.Text(_chatPanel, "ЛОКАЛЬНЫЙ ЧАТ  ·  ОФЛАЙН", new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(600f, 28f), 16, UIFactory.AccentColor);
             _ui.Button(_chatPanel, "X", new Vector2(1f, 1f), new Vector2(-25f, -25f), new Vector2(36f, 36f), new Color(0.35f, 0.20f, 0.24f), ClosePanels);
             _ui.Scroll(_chatPanel, "ChatHistory", Vector2.one * 0.5f, new Vector2(0f, 35f), new Vector2(710f, 190f), out _chatContent);
             _chatScroll = _chatContent.parent.parent.GetComponent<ScrollRect>();
-            _chatInput = _ui.Input(_chatPanel, "", new Vector2(0.5f, 0f), new Vector2(-75f, -125f), new Vector2(520f, 42f), ChatSystem.MaxMessageLength, "Сообщение локальному чату");
+            _chatInput = _ui.Input(_chatPanel, "", new Vector2(0.5f, 0f), new Vector2(-75f, 45f), new Vector2(520f, 42f), ChatSystem.MaxMessageLength, "Сообщение локальному чату");
             _chatInput.onSubmit.AddListener(OnChatSubmit);
-            _ui.Button(_chatPanel, "Отправить", new Vector2(0.5f, 0f), new Vector2(275f, -125f), new Vector2(150f, 42f), new Color(0.20f, 0.42f, 0.30f), SendChat);
+            _ui.Button(_chatPanel, "Отправить", new Vector2(0.5f, 0f), new Vector2(275f, 45f), new Vector2(150f, 42f), new Color(0.20f, 0.42f, 0.30f), SendChat);
             _ui.Text(_chatPanel, "Сообщения видны только вам и системе. Сетевой multiplayer пока не подключён.",
-                new Vector2(0.5f, 0f), new Vector2(0f, -158f), new Vector2(700f, 20f), 12, UIFactory.MutedColor);
+                new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(700f, 20f), 12, UIFactory.MutedColor);
             _chatRoot.SetActive(false);
         }
 
@@ -56,8 +56,10 @@ namespace LestingCraft
                 string value = "[" + message.Timestamp.ToString("HH:mm") + "] " + message.Sender + ": " + message.Text;
                 var text = _ui.Text(_chatContent, value, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(680f, 42f), 14,
                     message.Kind == ChatMessageKind.System ? UIFactory.AccentColor : UIFactory.TextColor, TextAlignmentOptions.Left);
+                text.overflowMode = TextOverflowModes.Overflow;
+                text.enableWordWrapping = true;
                 var layout = text.gameObject.AddComponent<LayoutElement>();
-                layout.preferredHeight = 42f;
+                layout.preferredHeight = Mathf.Max(42f, 18f * Mathf.CeilToInt(value.Length / 82f));
             }
             Canvas.ForceUpdateCanvases();
             if (_chatScroll != null) _chatScroll.verticalNormalizedPosition = 0f;
@@ -106,7 +108,7 @@ namespace LestingCraft
             dim.raycastTarget = true;
             var panel = _ui.Panel(_deathRoot.transform, "DeathWindow", Vector2.one * 0.5f, Vector2.zero, new Vector2(500f, 310f), new Color(0.10f, 0.055f, 0.075f, 0.98f));
             _ui.Text(panel.transform, "ВЫ ПОГИБЛИ", Vector2.one * 0.5f, new Vector2(0f, 90f), new Vector2(420f, 48f), 32, new Color(0.95f, 0.35f, 0.35f));
-            _ui.Text(panel.transform, "Мир сохранён. Можно вернуться к возрождению.",
+            _ui.Text(panel.transform, "Мир остаётся загруженным. Можно возродиться или вернуться в меню.",
                 Vector2.one * 0.5f, new Vector2(0f, 30f), new Vector2(420f, 50f), 16, UIFactory.MutedColor);
             _ui.Button(panel.transform, "ВОЗРОДИТЬСЯ", Vector2.one * 0.5f, new Vector2(0f, -55f), new Vector2(260f, 50f), new Color(0.25f, 0.48f, 0.32f), RespawnPlayer);
             _ui.Button(panel.transform, "В ГЛАВНОЕ МЕНЮ", Vector2.one * 0.5f, new Vector2(0f, -120f), new Vector2(260f, 42f), new Color(0.30f, 0.25f, 0.32f), () => Game.QuitToMenu());

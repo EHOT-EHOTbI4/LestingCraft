@@ -13,6 +13,10 @@ namespace LestingCraft
         string _recipeQuery = "";
         string _recipeCategory = "";
         string _selectedRecipeId;
+        readonly Image[] _craftGridIcons = new Image[9];
+        readonly TMP_Text[] _craftGridCounts = new TMP_Text[9];
+        Image _craftResultIcon;
+        TMP_Text _craftResultCount;
 
         void BuildCraftingPanel()
         {
@@ -33,10 +37,29 @@ namespace LestingCraft
             _ui.Button(_craftingPanel, "БРОНЯ", new Vector2(0.5f, 0.5f), new Vector2(20f, 190f), new Vector2(120f, 38f), new Color(0.38f, 0.30f, 0.25f), () => SetRecipeCategory("Броня"));
             _ui.Scroll(_craftingPanel, "RecipeList", Vector2.one * 0.5f, new Vector2(-265f, -35f), new Vector2(500f, 390f), out _recipeContent);
             var details = _ui.Panel(_craftingPanel, "RecipeDetails", Vector2.one * 0.5f, new Vector2(285f, -25f), new Vector2(450f, 500f), new Color(0.08f, 0.10f, 0.15f, 0.96f));
+            _ui.Text(details.transform, "СЕТКА РЕЦЕПТА", Vector2.one * 0.5f, new Vector2(-120f, 118f), new Vector2(180f, 18f), 12, UIFactory.MutedColor);
+            _ui.Text(details.transform, "РЕЗУЛЬТАТ", Vector2.one * 0.5f, new Vector2(130f, 118f), new Vector2(120f, 18f), 12, UIFactory.MutedColor);
+            for (int i = 0; i < 9; i++)
+            {
+                int column = i % 3;
+                int row = i / 3;
+                var cell = _ui.Image(details.transform, "RecipeGrid" + i, _ui.WhiteSprite, Vector2.one * 0.5f,
+                    new Vector2(-120f + (column - 1) * 48f, 79f - row * 48f), new Vector2(42f, 42f), UIFactory.SlotColor);
+                _craftGridIcons[i] = _ui.Image(cell.transform, "Ingredient", _icons.Get(ItemId.None), Vector2.one * 0.5f,
+                    Vector2.zero, new Vector2(34f, 34f), Color.white);
+                _craftGridCounts[i] = _ui.Text(cell.transform, "", new Vector2(1f, 0f), new Vector2(-3f, 3f),
+                    new Vector2(24f, 16f), 11, Color.white, TextAlignmentOptions.Right);
+            }
+            var resultCell = _ui.Image(details.transform, "RecipeResultCell", _ui.WhiteSprite, Vector2.one * 0.5f,
+                new Vector2(130f, 72f), new Vector2(56f, 56f), UIFactory.SlotColor);
+            _craftResultIcon = _ui.Image(resultCell.transform, "Result", _icons.Get(ItemId.None), Vector2.one * 0.5f,
+                Vector2.zero, new Vector2(46f, 46f), Color.white);
+            _craftResultCount = _ui.Text(resultCell.transform, "", new Vector2(1f, 0f), new Vector2(-5f, 5f),
+                new Vector2(34f, 20f), 13, Color.white, TextAlignmentOptions.Right);
             _recipeTitle = _ui.Text(details.transform, "Выберите рецепт", Vector2.one * 0.5f, new Vector2(0f, 205f), new Vector2(400f, 42f), 23, UIFactory.TextColor);
             _recipeDescription = _ui.Text(details.transform, "", Vector2.one * 0.5f, new Vector2(0f, 155f), new Vector2(400f, 50f), 15, UIFactory.MutedColor);
-            _recipeIngredients = _ui.Text(details.transform, "", Vector2.one * 0.5f, new Vector2(0f, 35f), new Vector2(400f, 190f), 16, UIFactory.TextColor, TextAlignmentOptions.Left);
-            _recipeResult = _ui.Text(details.transform, "", Vector2.one * 0.5f, new Vector2(0f, -105f), new Vector2(400f, 70f), 15, UIFactory.AccentColor);
+            _recipeIngredients = _ui.Text(details.transform, "", Vector2.one * 0.5f, new Vector2(0f, -75f), new Vector2(400f, 70f), 14, UIFactory.TextColor, TextAlignmentOptions.Left);
+            _recipeResult = _ui.Text(details.transform, "", Vector2.one * 0.5f, new Vector2(0f, -140f), new Vector2(400f, 40f), 14, UIFactory.AccentColor);
             _craftButton = _ui.Button(details.transform, "СОЗДАТЬ", Vector2.one * 0.5f, new Vector2(0f, -195f), new Vector2(230f, 48f), new Color(0.20f, 0.48f, 0.32f), CraftSelected);
             _craftButton.interactable = false;
             _ui.Text(_craftingPanel, "Рецепты расходуют ресурсы только после успешного создания результата.",
@@ -91,11 +114,13 @@ namespace LestingCraft
             var recipe = Game.Crafting.GetRecipe(_selectedRecipeId);
             if (recipe == null)
             {
+                RefreshCraftingGrid(null);
                 _recipeTitle.text = "Выберите рецепт";
                 _recipeDescription.text = ""; _recipeIngredients.text = ""; _recipeResult.text = "";
                 if (_craftButton != null) _craftButton.interactable = false;
                 return;
             }
+            RefreshCraftingGrid(recipe);
             _recipeTitle.text = ItemDatabase.Get(recipe.Result).name + " ×" + recipe.ResultCount;
             _recipeDescription.text = recipe.Name + "\nКатегория: " + recipe.Category;
             var missing = Game.Crafting.GetMissing(recipe);
@@ -109,6 +134,31 @@ namespace LestingCraft
             bool can = Game.Crafting.CanCraft(recipe, out string reason);
             _recipeResult.text = can ? "Ресурсы и место в инвентаре готовы." : reason;
             if (_craftButton != null) _craftButton.interactable = can;
+        }
+
+        void RefreshCraftingGrid(CraftingRecipe recipe)
+        {
+            if (_craftGridIcons[0] == null || _icons == null) return;
+            for (int i = 0; i < _craftGridIcons.Length; i++)
+            {
+                bool hasIngredient = recipe != null && i < recipe.Ingredients.Length;
+                ItemId id = hasIngredient ? recipe.Ingredients[i].Id : ItemId.None;
+                int count = hasIngredient ? recipe.Ingredients[i].Count : 0;
+                _craftGridIcons[i].enabled = hasIngredient;
+                if (hasIngredient) _craftGridIcons[i].sprite = _icons.Get(id);
+                _craftGridCounts[i].text = hasIngredient ? count.ToString() : "";
+                bool available = hasIngredient && Inventory != null && Inventory.CountItem(id) >= count;
+                _craftGridCounts[i].color = !hasIngredient ? UIFactory.MutedColor :
+                    available ? UIFactory.AccentColor : new Color(1f, 0.42f, 0.32f, 1f);
+            }
+            bool hasResult = recipe != null;
+            _craftResultIcon.enabled = hasResult;
+            if (hasResult)
+            {
+                _craftResultIcon.sprite = _icons.Get(recipe.Result);
+                _craftResultCount.text = recipe.ResultCount.ToString();
+            }
+            else _craftResultCount.text = "";
         }
 
         void CraftSelected()

@@ -77,7 +77,12 @@ namespace LestingCraft
             Manager = manager;
             transform.position = position;
             _velocity = velocity;
-            if (_material != null) _material.color = ItemDatabase.Get(Stack.Id).color;
+            if (_material != null)
+            {
+                Color color = ItemDatabase.Get(Stack.Id).color;
+                if (_material.HasProperty("_Color")) _material.SetColor("_Color", color);
+                if (_material.HasProperty("_BaseColor")) _material.SetColor("_BaseColor", color);
+            }
         }
 
         void Update()
@@ -120,7 +125,12 @@ namespace LestingCraft
             else if (remainder.Count != Stack.Count)
             {
                 Stack = remainder;
-                if (_material != null) _material.color = ItemDatabase.Get(Stack.Id).color;
+                if (_material != null)
+                {
+                    Color color = ItemDatabase.Get(Stack.Id).color;
+                    if (_material.HasProperty("_Color")) _material.SetColor("_Color", color);
+                    if (_material.HasProperty("_BaseColor")) _material.SetColor("_BaseColor", color);
+                }
             }
         }
 

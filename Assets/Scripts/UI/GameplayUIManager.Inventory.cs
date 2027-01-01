@@ -97,7 +97,13 @@ namespace LestingCraft
                 if (source.EquipmentIndex == target.EquipmentIndex) return;
                 var first = Inventory.GetEquipment(source.EquipmentIndex).Clone();
                 var second = Inventory.GetEquipment(target.EquipmentIndex).Clone();
-                if (ItemDatabase.Get(first.Id).equipmentSlot != ItemDatabase.Get(second.Id).equipmentSlot && !first.IsEmpty && !second.IsEmpty)
+                var firstDef = ItemDatabase.Get(first.Id);
+                var secondDef = ItemDatabase.Get(second.Id);
+                var sourceSlot = (EquipmentSlot)(source.EquipmentIndex + 1);
+                var targetSlot = (EquipmentSlot)(target.EquipmentIndex + 1);
+                bool firstFitsTarget = first.IsEmpty || (firstDef.category == ItemCategory.Armor && firstDef.equipmentSlot == targetSlot);
+                bool secondFitsSource = second.IsEmpty || (secondDef.category == ItemCategory.Armor && secondDef.equipmentSlot == sourceSlot);
+                if (!firstFitsTarget || !secondFitsSource)
                 {
                     OnStatus("Предмет не подходит в этот слот экипировки");
                     return;

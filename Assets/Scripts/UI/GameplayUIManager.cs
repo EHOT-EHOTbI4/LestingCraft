@@ -98,7 +98,9 @@ namespace LestingCraft
             if (_deathRoot != null && _deathRoot.activeSelf) return;
             if (IsTyping())
             {
-                if (Input.GetKeyDown(KeyCode.Escape)) ClosePanels();
+                if (Input.GetKeyDown(KeyCode.Escape) ||
+                    (_chatRoot != null && _chatRoot.activeSelf && Input.GetKeyDown(KeyCode.T)) ||
+                    (_nicknameRoot != null && _nicknameRoot.activeSelf && Input.GetKeyDown(KeyCode.N))) ClosePanels();
                 return;
             }
             if (Game.UIOpen)
@@ -215,17 +217,17 @@ namespace LestingCraft
             var hotbar = _ui.Panel(_hudRoot.transform, "Hotbar", new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(570f, 70f), new Color(0.055f, 0.07f, 0.10f, 0.88f));
             for (int i = 0; i < Inventory.HotbarSize; i++)
                 CreateSlot(hotbar.transform, i, false, 0, new Vector2(0.5f, 0.5f), new Vector2((i - 4) * 60f, 0f));
-            _selectedLabel = _ui.Text(_hudRoot.transform, "", new Vector2(0.5f, 0f), new Vector2(0f, 102f), new Vector2(440f, 28f), 17, UIFactory.TextColor);
+            _selectedLabel = _ui.Text(_hudRoot.transform, "", new Vector2(0.5f, 0f), new Vector2(0f, 160f), new Vector2(440f, 28f), 17, UIFactory.TextColor);
             _hearts = new Image[10];
             _hungerIcons = new Image[10];
-            _ui.Text(_hudRoot.transform, "ЗДОРОВЬЕ", new Vector2(0f, 0f), new Vector2(104f, 68f), new Vector2(130f, 20f), 12, UIFactory.MutedColor, TextAlignmentOptions.Left);
-            _ui.Text(_hudRoot.transform, "ГОЛОД", new Vector2(1f, 0f), new Vector2(-102f, 68f), new Vector2(130f, 20f), 12, UIFactory.MutedColor, TextAlignmentOptions.Right);
+            _ui.Text(_hudRoot.transform, "ЗДОРОВЬЕ", new Vector2(0f, 0f), new Vector2(104f, 132f), new Vector2(130f, 20f), 12, UIFactory.MutedColor, TextAlignmentOptions.Left);
+            _ui.Text(_hudRoot.transform, "ГОЛОД", new Vector2(1f, 0f), new Vector2(-102f, 132f), new Vector2(130f, 20f), 12, UIFactory.MutedColor, TextAlignmentOptions.Right);
             for (int i = 0; i < 10; i++)
             {
-                _hearts[i] = _ui.Image(_hudRoot.transform, "Heart" + i, _icons.GetHeart(2), new Vector2(0f, 0f), new Vector2(22f + i * 29f, 35f), new Vector2(26f, 26f), Color.white);
-                _hungerIcons[i] = _ui.Image(_hudRoot.transform, "Hunger" + i, _icons.GetHunger(2), new Vector2(1f, 0f), new Vector2(-22f - i * 29f, 35f), new Vector2(26f, 26f), Color.white);
+                _hearts[i] = _ui.Image(_hudRoot.transform, "Heart" + i, _icons.GetHeart(2), new Vector2(0f, 0f), new Vector2(22f + i * 29f, 105f), new Vector2(26f, 26f), Color.white);
+                _hungerIcons[i] = _ui.Image(_hudRoot.transform, "Hunger" + i, _icons.GetHunger(2), new Vector2(1f, 0f), new Vector2(-22f - i * 29f, 105f), new Vector2(26f, 26f), Color.white);
             }
-            _armorLabel = _ui.Text(_hudRoot.transform, "", new Vector2(0f, 0f), new Vector2(110f, 94f), new Vector2(220f, 22f), 13, UIFactory.MutedColor, TextAlignmentOptions.Left);
+            _armorLabel = _ui.Text(_hudRoot.transform, "", new Vector2(0f, 0f), new Vector2(110f, 72f), new Vector2(220f, 22f), 13, UIFactory.MutedColor, TextAlignmentOptions.Left);
             _ui.Text(_hudRoot.transform, "E инвентарь  ·  C крафт  ·  T локальный чат  ·  N ник  ·  V камера  ·  F5 сохранить",
                 new Vector2(0f, 1f), new Vector2(20f, -18f), new Vector2(720f, 24f), 13, UIFactory.MutedColor, TextAlignmentOptions.Left);
             _statusText = _ui.Text(_hudRoot.transform, "", new Vector2(0.5f, 0.5f), new Vector2(0f, 155f), new Vector2(560f, 30f), 16, UIFactory.AccentColor);
@@ -272,7 +274,10 @@ namespace LestingCraft
                 var equipment = Inventory.GetEquipmentSnapshot();
                 int armor = 0;
                 for (int i = 0; i < equipment.Length; i++) if (equipment[i] != null && !equipment[i].IsEmpty) armor += ItemDatabase.Get(equipment[i].Id).armorValue;
-                _armorLabel.text = "Броня: " + armor + "  ·  Голод: " + Mathf.CeilToInt(Survival.Stats.Hunger) + "/20";
+                bool critical = Survival.Stats.CriticalHunger;
+                _armorLabel.text = "Броня: " + armor + "  ·  Голод: " + Mathf.CeilToInt(Survival.Stats.Hunger) + "/20" +
+                    (critical ? "  ·  КРИТИЧЕСКИ" : "");
+                _armorLabel.color = critical ? new Color(1f, 0.42f, 0.32f, 1f) : UIFactory.MutedColor;
             }
         }
 

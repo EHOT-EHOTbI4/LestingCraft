@@ -101,11 +101,11 @@ namespace LestingCraft
         {
             var inventory = new Inventory();
             inventory.Add(B(BlockType.OakWood), 7);
-            inventory.Add(ItemId.StonePickaxe);
+            inventory.Add(ItemId.StonePickaxe, 1);
             inventory.SelectedIndex = 0;
             Check(errors, inventory.Equip(1, 0) == false, "non-armor should not enter equipment");
             inventory.Clear();
-            inventory.Add(ItemId.WovenCap);
+            inventory.Add(ItemId.WovenCap, 1);
             Check(errors, inventory.Equip(0, 0), "armor should equip");
             Check(errors, inventory.GetEquipment(0).Id == ItemId.WovenCap && inventory.GetSlot(0).IsEmpty, "equip should move armor");
             var data = InventorySaveData.FromInventory(inventory);
