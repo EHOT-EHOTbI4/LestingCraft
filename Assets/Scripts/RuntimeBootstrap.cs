@@ -359,6 +359,20 @@ namespace LestingCraft
                 ? opaqueForLight.GetFloat("_DiagnosticMode") : 0f;
             float oldLeafLightMode = leafForLight != null && leafForLight.HasProperty("_DiagnosticMode")
                 ? leafForLight.GetFloat("_DiagnosticMode") : 0f;
+
+            // Isolate terrain albedo before lighting and before the biome tint.
+            // Leaves are constant-colored so they cannot hide the ground with
+            // their own texture or lighting in this diagnostic frame.
+            if (opaqueForLight != null) opaqueForLight.SetFloat("_DiagnosticMode", 1f);
+            if (leafForLight != null) leafForLight.SetFloat("_DiagnosticMode", 7f);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            CaptureFrame("diagnostic_terrain_albedo.png", chunks, cam);
+            if (opaqueForLight != null) opaqueForLight.SetFloat("_DiagnosticMode", oldOpaqueLightMode);
+            if (leafForLight != null) leafForLight.SetFloat("_DiagnosticMode", oldLeafLightMode);
+            yield return new WaitForEndOfFrame();
+
             if (opaqueForLight != null) opaqueForLight.SetFloat("_DiagnosticMode", 4f);
             if (leafForLight != null) leafForLight.SetFloat("_DiagnosticMode", 4f);
             yield return new WaitForEndOfFrame();
