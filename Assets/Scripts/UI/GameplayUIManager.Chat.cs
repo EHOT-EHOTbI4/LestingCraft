@@ -14,16 +14,28 @@ namespace LestingCraft
         void BuildChatPanel()
         {
             _chatRoot = _ui.FullRoot(CanvasRoot, "LocalChatPanel").gameObject;
-            _chatPanel = _ui.Panel(_chatRoot.transform, "ChatWindow", new Vector2(0.5f, 0f), new Vector2(0f, 180f), new Vector2(760f, 320f), new Color(0.045f, 0.060f, 0.09f, 0.94f)).rectTransform;
-            _ui.Text(_chatPanel, "ЛОКАЛЬНЫЙ ЧАТ  ·  ОФЛАЙН", new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(600f, 28f), 16, UIFactory.AccentColor);
-            _ui.Button(_chatPanel, "X", new Vector2(1f, 1f), new Vector2(-25f, -25f), new Vector2(36f, 36f), new Color(0.35f, 0.20f, 0.24f), ClosePanels);
-            _ui.Scroll(_chatPanel, "ChatHistory", Vector2.one * 0.5f, new Vector2(0f, 35f), new Vector2(710f, 190f), out _chatContent);
+            const float width = 640f;
+            const float height = 250f;
+            const float left = 24f;
+            const float bottom = 100f;
+            // Minecraft-style chat: a compact, translucent left-bottom panel,
+            // without a modal dimmer, title bar or close button.
+            _chatPanel = _ui.Panel(_chatRoot.transform, "ChatWindow",
+                new Vector2(0f, 0f),
+                new Vector2(left + width * 0.5f, bottom + height * 0.5f),
+                new Vector2(width, height), new Color(0.018f, 0.032f, 0.050f, 0.70f)).rectTransform;
+
+            _ui.Scroll(_chatPanel, "ChatHistory", Vector2.one * 0.5f, new Vector2(0f, 28f),
+                new Vector2(width - 28f, 154f), out _chatContent);
             _chatScroll = _chatContent.parent.parent.GetComponent<ScrollRect>();
-            _chatInput = _ui.Input(_chatPanel, "", new Vector2(0.5f, 0f), new Vector2(-75f, 45f), new Vector2(520f, 42f), ChatSystem.MaxMessageLength, "Сообщение локальному чату");
+            if (_chatScroll.viewport != null)
+            {
+                var viewportImage = _chatScroll.viewport.GetComponent<Image>();
+                if (viewportImage != null) viewportImage.color = new Color(0.02f, 0.035f, 0.05f, 0.16f);
+            }
+            _chatInput = _ui.Input(_chatPanel, "", Vector2.one * 0.5f, new Vector2(0f, -91f),
+                new Vector2(width - 28f, 42f), ChatSystem.MaxMessageLength, "> Сообщение...");
             _chatInput.onSubmit.AddListener(OnChatSubmit);
-            _ui.Button(_chatPanel, "Отправить", new Vector2(0.5f, 0f), new Vector2(275f, 45f), new Vector2(150f, 42f), new Color(0.20f, 0.42f, 0.30f), SendChat);
-            _ui.Text(_chatPanel, "Сообщения видны только вам и системе. Сетевой multiplayer пока не подключён.",
-                new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(700f, 20f), 12, UIFactory.MutedColor);
             _chatRoot.SetActive(false);
         }
 
@@ -53,12 +65,14 @@ namespace LestingCraft
             for (int i = 0; i < history.Count; i++)
             {
                 var message = history[i];
-                string value = "[" + message.Timestamp.ToString("HH:mm") + "] " + message.Sender + ": " + message.Text;
-                var text = _ui.Text(_chatContent, value, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(680f, 42f), 14,
+                string value = message.Kind == ChatMessageKind.System
+                    ? message.Text
+                    : "<" + message.Sender + "> " + message.Text;
+                var text = _ui.Text(_chatContent, value, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(580f, 24f), 14,
                     message.Kind == ChatMessageKind.System ? UIFactory.AccentColor : UIFactory.TextColor, TextAlignmentOptions.Left);
                 text.overflowMode = TextOverflowModes.Overflow;
                 var layout = text.gameObject.AddComponent<LayoutElement>();
-                layout.preferredHeight = Mathf.Max(42f, 18f * Mathf.CeilToInt(value.Length / 82f));
+                layout.preferredHeight = Mathf.Max(24f, 18f * Mathf.CeilToInt(value.Length / 92f));
             }
             Canvas.ForceUpdateCanvases();
             if (_chatScroll != null) _chatScroll.verticalNormalizedPosition = 0f;
@@ -67,7 +81,7 @@ namespace LestingCraft
         void BuildNicknamePanel()
         {
             _nicknameRoot = _ui.FullRoot(CanvasRoot, "NicknamePanel").gameObject;
-            var dim = _ui.Image(_nicknameRoot.transform, "Dim", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0f, 0f, 0f, 0.55f));
+            var dim = _ui.Image(_nicknameRoot.transform, "Dim", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0f, 0f, 0f, 0.32f));
             var dimRect = (RectTransform)dim.transform;
             dimRect.anchorMin = Vector2.zero; dimRect.anchorMax = Vector2.one; dimRect.offsetMin = Vector2.zero; dimRect.offsetMax = Vector2.zero;
             dim.raycastTarget = true;
@@ -101,11 +115,11 @@ namespace LestingCraft
         void BuildDeathPanel()
         {
             _deathRoot = _ui.FullRoot(CanvasRoot, "DeathPanel").gameObject;
-            var dim = _ui.Image(_deathRoot.transform, "Dim", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0.16f, 0.015f, 0.025f, 0.82f));
+            var dim = _ui.Image(_deathRoot.transform, "Dim", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0.16f, 0.015f, 0.025f, 0.42f));
             var dimRect = (RectTransform)dim.transform;
             dimRect.anchorMin = Vector2.zero; dimRect.anchorMax = Vector2.one; dimRect.offsetMin = Vector2.zero; dimRect.offsetMax = Vector2.zero;
             dim.raycastTarget = true;
-            var panel = _ui.Panel(_deathRoot.transform, "DeathWindow", Vector2.one * 0.5f, Vector2.zero, new Vector2(500f, 310f), new Color(0.10f, 0.055f, 0.075f, 0.98f));
+            var panel = _ui.Panel(_deathRoot.transform, "DeathWindow", Vector2.one * 0.5f, Vector2.zero, new Vector2(500f, 310f), new Color(0.08f, 0.045f, 0.065f, 0.80f));
             _ui.Text(panel.transform, "ВЫ ПОГИБЛИ", Vector2.one * 0.5f, new Vector2(0f, 90f), new Vector2(420f, 48f), 32, new Color(0.95f, 0.35f, 0.35f));
             _ui.Text(panel.transform, "Мир остаётся загруженным. Можно возродиться или вернуться в меню.",
                 Vector2.one * 0.5f, new Vector2(0f, 30f), new Vector2(420f, 50f), 16, UIFactory.MutedColor);

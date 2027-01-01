@@ -226,7 +226,7 @@ namespace LestingCraft
         void BuildHUD()
         {
             _hudRoot = _ui.FullRoot(CanvasRoot, "GameplayHUD").gameObject;
-            var hotbar = _ui.Panel(_hudRoot.transform, "Hotbar", new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(570f, 70f), new Color(0.055f, 0.07f, 0.10f, 0.88f));
+            var hotbar = _ui.Panel(_hudRoot.transform, "Hotbar", new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(570f, 70f), new Color(0.035f, 0.055f, 0.085f, 0.72f));
             for (int i = 0; i < Inventory.HotbarSize; i++)
                 CreateSlot(hotbar.transform, i, false, 0, new Vector2(0.5f, 0.5f), new Vector2((i - 4) * 60f, 0f));
             _selectedLabel = _ui.Text(_hudRoot.transform, "", new Vector2(0.5f, 0f), new Vector2(0f, 160f), new Vector2(440f, 28f), 17, UIFactory.TextColor);
@@ -295,7 +295,7 @@ namespace LestingCraft
 
         void BuildTooltipAndDrag()
         {
-            _tooltip = _ui.Panel(CanvasRoot, "ItemTooltip", Vector2.one * 0.5f, Vector2.zero, new Vector2(360f, 150f), new Color(0.04f, 0.05f, 0.08f, 0.98f)).gameObject;
+            _tooltip = _ui.Panel(CanvasRoot, "ItemTooltip", Vector2.one * 0.5f, Vector2.zero, new Vector2(360f, 150f), new Color(0.035f, 0.05f, 0.08f, 0.86f)).gameObject;
             _tooltip.GetComponent<Image>().raycastTarget = false;
             _tooltipText = _ui.Text(_tooltip.transform, "", Vector2.one * 0.5f, Vector2.zero, new Vector2(330f, 125f), 15, UIFactory.TextColor, TextAlignmentOptions.Left);
             _tooltip.SetActive(false);

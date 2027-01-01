@@ -21,7 +21,7 @@ namespace LestingCraft
         void BuildCraftingPanel()
         {
             _craftingRoot = _ui.FullRoot(CanvasRoot, "CraftingPanel").gameObject;
-            var dim = _ui.Image(_craftingRoot.transform, "Dim", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0f, 0f, 0f, 0.62f));
+            var dim = _ui.Image(_craftingRoot.transform, "Dim", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0f, 0f, 0f, 0.34f));
             var dimRect = (RectTransform)dim.transform;
             dimRect.anchorMin = Vector2.zero; dimRect.anchorMax = Vector2.one; dimRect.offsetMin = Vector2.zero; dimRect.offsetMax = Vector2.zero;
             dim.raycastTarget = true;
@@ -36,7 +36,7 @@ namespace LestingCraft
             _ui.Button(_craftingPanel, "СТРОИТЕЛЬСТВО", new Vector2(0.5f, 0.5f), new Vector2(-150f, 190f), new Vector2(170f, 38f), new Color(0.32f, 0.38f, 0.25f), () => SetRecipeCategory("Строительство"));
             _ui.Button(_craftingPanel, "БРОНЯ", new Vector2(0.5f, 0.5f), new Vector2(20f, 190f), new Vector2(120f, 38f), new Color(0.38f, 0.30f, 0.25f), () => SetRecipeCategory("Броня"));
             _ui.Scroll(_craftingPanel, "RecipeList", Vector2.one * 0.5f, new Vector2(-265f, -35f), new Vector2(500f, 390f), out _recipeContent);
-            var details = _ui.Panel(_craftingPanel, "RecipeDetails", Vector2.one * 0.5f, new Vector2(285f, -25f), new Vector2(450f, 500f), new Color(0.08f, 0.10f, 0.15f, 0.96f));
+            var details = _ui.Panel(_craftingPanel, "RecipeDetails", Vector2.one * 0.5f, new Vector2(285f, -25f), new Vector2(450f, 500f), new Color(0.055f, 0.08f, 0.12f, 0.78f));
             _ui.Text(details.transform, "СЕТКА РЕЦЕПТА", Vector2.one * 0.5f, new Vector2(-120f, 118f), new Vector2(180f, 18f), 12, UIFactory.MutedColor);
             _ui.Text(details.transform, "РЕЗУЛЬТАТ", Vector2.one * 0.5f, new Vector2(130f, 118f), new Vector2(120f, 18f), 12, UIFactory.MutedColor);
             for (int i = 0; i < 9; i++)

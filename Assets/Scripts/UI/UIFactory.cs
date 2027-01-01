@@ -17,8 +17,8 @@ namespace LestingCraft
         Sprite _panelSprite, _slotSprite, _whiteSprite;
         TMP_FontAsset _font;
 
-        public static readonly Color PanelColor = new Color(0.055f, 0.070f, 0.105f, 0.97f);
-        public static readonly Color SlotColor = new Color(0.12f, 0.15f, 0.21f, 0.96f);
+        public static readonly Color PanelColor = new Color(0.035f, 0.055f, 0.085f, 0.78f);
+        public static readonly Color SlotColor = new Color(0.10f, 0.14f, 0.20f, 0.74f);
         public static readonly Color AccentColor = new Color(0.36f, 0.72f, 0.48f, 1f);
         public static readonly Color TextColor = new Color(0.91f, 0.94f, 0.98f, 1f);
         public static readonly Color MutedColor = new Color(0.60f, 0.67f, 0.76f, 1f);
@@ -124,8 +124,12 @@ namespace LestingCraft
             image.color = color ?? PanelColor;
             image.raycastTarget = true;
             var shadow = rect.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
-            shadow.effectDistance = new Vector2(7f, 7f);
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.28f);
+            shadow.effectDistance = new Vector2(4f, 4f);
+            var outline = rect.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.55f, 0.72f, 0.80f, 0.14f);
+            outline.effectDistance = new Vector2(1.5f, 1.5f);
+            outline.useGraphicAlpha = true;
             return image;
         }
 
@@ -166,6 +170,7 @@ namespace LestingCraft
         public Button Button(Transform parent, string label, Vector2 anchor, Vector2 position, Vector2 size,
             Color color, UnityAction action)
         {
+            color = new Color(color.r, color.g, color.b, Mathf.Min(color.a, 0.82f));
             var rect = Rect(parent, "Button_" + label, anchor, position, size);
             var image = rect.gameObject.AddComponent<Image>();
             image.sprite = _slotSprite; image.color = color; image.raycastTarget = true;
@@ -193,7 +198,7 @@ namespace LestingCraft
         {
             var rect = Rect(parent, "Input", anchor, position, size);
             var image = rect.gameObject.AddComponent<Image>();
-            image.sprite = _slotSprite; image.color = new Color(0.08f, 0.10f, 0.15f, 0.98f); image.raycastTarget = true;
+            image.sprite = _slotSprite; image.color = new Color(0.06f, 0.09f, 0.14f, 0.78f); image.raycastTarget = true;
             var input = rect.gameObject.AddComponent<TMP_InputField>();
             var textRect = Rect(rect.transform, "InputText", Vector2.one * 0.5f, Vector2.zero, size - new Vector2(20f, 8f));
             var text = textRect.gameObject.AddComponent<TextMeshProUGUI>();
@@ -229,7 +234,7 @@ namespace LestingCraft
             var mask = viewport.gameObject.AddComponent<Mask>();
             mask.showMaskGraphic = false;
             var viewportImage = viewport.gameObject.AddComponent<Image>();
-            viewportImage.color = new Color(0.04f, 0.05f, 0.08f, 0.45f);
+            viewportImage.color = new Color(0.04f, 0.05f, 0.08f, 0.22f);
             viewportImage.raycastTarget = true;
             content = Rect(viewport.transform, "Content", new Vector2(0.5f, 1f), Vector2.zero, new Vector2(size.x - 12f, 10f));
             content.anchorMin = new Vector2(0f, 1f); content.anchorMax = new Vector2(1f, 1f);
