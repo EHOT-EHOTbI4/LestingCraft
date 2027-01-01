@@ -331,8 +331,9 @@ namespace LestingCraft
             // overlay in this root, but hide the old hotbar and fake stat bars.
             if (_hotbarRoot != null) _hotbarRoot.gameObject.SetActive(false);
             if (_selectedBlockLabel != null) _selectedBlockLabel.gameObject.SetActive(false);
-            if (_healthBar != null && _healthBar.transform.parent != null)
-                _healthBar.transform.parent.gameObject.SetActive(false);
+            // Hide the complete legacy stats block, including stamina. Hiding
+            // only Health leaves a blue bar visible behind survival HUD icons.
+            stats.SetActive(false);
         }
 
         Image MakeBar(Transform parent, string label, float y, Color color)
