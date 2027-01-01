@@ -22,9 +22,8 @@ namespace LestingCraft
         bool _built;
 
         GameObject _hudRoot, _inventoryRoot, _craftingRoot, _chatRoot, _nicknameRoot, _deathRoot;
-        Image[] _hearts, _hungerIcons;
-        Image _armorIcon;
-        TMP_Text _selectedLabel, _statusText, _armorLabel;
+        Image[] _hearts, _hungerIcons, _saturationIcons, _armorIcons;
+        TMP_Text _selectedLabel, _statusText;
         Image _damageOverlay;
         float _statusTimer, _damageFlash;
 
@@ -256,17 +255,20 @@ namespace LestingCraft
             _selectedLabel = _ui.Text(_hudRoot.transform, "", new Vector2(0.5f, 0f), new Vector2(0f, 160f), new Vector2(440f, 28f), 17, UIFactory.TextColor);
             _selectedLabel.gameObject.SetActive(false);
             _ui.Image(_hudRoot.transform, "HealthBacking", _ui.WhiteSprite, new Vector2(0f, 0f), new Vector2(164f, 108f), new Vector2(310f, 42f), new Color(0.018f, 0.032f, 0.050f, 0.48f));
-            _ui.Image(_hudRoot.transform, "HungerBacking", _ui.WhiteSprite, new Vector2(1f, 0f), new Vector2(-164f, 108f), new Vector2(310f, 42f), new Color(0.018f, 0.032f, 0.050f, 0.48f));
+            _ui.Image(_hudRoot.transform, "HungerBacking", _ui.WhiteSprite, new Vector2(1f, 0f), new Vector2(-164f, 108f), new Vector2(310f, 68f), new Color(0.018f, 0.032f, 0.050f, 0.48f));
             _hearts = new Image[10];
             _hungerIcons = new Image[10];
+            _saturationIcons = new Image[10];
             for (int i = 0; i < 10; i++)
             {
-                _hearts[i] = _ui.Image(_hudRoot.transform, "Heart" + i, _icons.GetHeart(2), new Vector2(0f, 0f), new Vector2(24f + i * 29f, 108f), new Vector2(25f, 25f), Color.white);
-                _hungerIcons[i] = _ui.Image(_hudRoot.transform, "Hunger" + i, _icons.GetHunger(2), new Vector2(1f, 0f), new Vector2(-24f - i * 29f, 108f), new Vector2(25f, 25f), Color.white);
+                _hearts[i] = _ui.Image(_hudRoot.transform, "Heart" + i, _icons.GetHeart(2), new Vector2(0f, 0f), new Vector2(34f + i * 29f, 108f), new Vector2(25f, 25f), Color.white);
+                _hungerIcons[i] = _ui.Image(_hudRoot.transform, "Hunger" + i, _icons.GetHunger(2), new Vector2(1f, 0f), new Vector2(-34f - i * 29f, 93f), new Vector2(25f, 25f), Color.white);
+                _saturationIcons[i] = _ui.Image(_hudRoot.transform, "Saturation" + i, _icons.GetSaturation(), new Vector2(1f, 0f), new Vector2(-34f - i * 29f, 124f), new Vector2(14f, 14f), Color.white);
             }
-            _ui.Image(_hudRoot.transform, "ArmorBacking", _ui.WhiteSprite, new Vector2(0f, 0f), new Vector2(68f, 67f), new Vector2(116f, 34f), new Color(0.018f, 0.032f, 0.050f, 0.42f));
-            _armorIcon = _ui.Image(_hudRoot.transform, "ArmorIcon", _icons.GetArmor(), new Vector2(0f, 0f), new Vector2(25f, 67f), new Vector2(27f, 27f), Color.white);
-            _armorLabel = _ui.Text(_hudRoot.transform, "", new Vector2(0f, 0f), new Vector2(61f, 67f), new Vector2(48f, 22f), 14, UIFactory.TextColor, TextAlignmentOptions.Left);
+            _ui.Image(_hudRoot.transform, "ArmorBacking", _ui.WhiteSprite, new Vector2(0f, 0f), new Vector2(68f, 67f), new Vector2(146f, 34f), new Color(0.018f, 0.032f, 0.050f, 0.42f));
+            _armorIcons = new Image[Inventory.EquipmentCount];
+            for (int i = 0; i < _armorIcons.Length; i++)
+                _armorIcons[i] = _ui.Image(_hudRoot.transform, "ArmorIcon" + i, _icons.GetArmorSlot(i), new Vector2(0f, 0f), new Vector2(20f + i * 32f, 67f), new Vector2(27f, 27f), Color.white);
             _statusText = _ui.Text(_hudRoot.transform, "", new Vector2(0.5f, 0.5f), new Vector2(0f, 155f), new Vector2(560f, 30f), 16, UIFactory.AccentColor);
             _damageOverlay = _ui.Image(_hudRoot.transform, "DamageFlash", null, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0.65f, 0.03f, 0.05f, 0f));
             var damageRect = (RectTransform)_damageOverlay.transform;
@@ -308,17 +310,22 @@ namespace LestingCraft
                     _hungerIcons[i].color = critical ? new Color(1f, 0.48f, 0.38f, 1f) : Color.white;
                 }
             }
+            float saturation = Survival.Stats.Saturation;
+            for (int i = 0; i < _saturationIcons.Length; i++)
+            {
+                float amount = saturation - i * 2f;
+                _saturationIcons[i].color = amount >= 2f ? Color.white :
+                    amount >= 1f ? new Color(1f, 1f, 1f, 0.55f) : new Color(0.40f, 0.46f, 0.52f, 0.55f);
+            }
+
             // The selected item is already visible in the hotbar. Keeping its
             // old caption hidden avoids another line of text above the HUD.
             if (_selectedLabel != null) _selectedLabel.text = "";
-            if (_armorLabel != null)
+            var equipment = Inventory.GetEquipmentSnapshot();
+            for (int i = 0; i < _armorIcons.Length; i++)
             {
-                var equipment = Inventory.GetEquipmentSnapshot();
-                int armor = 0;
-                for (int i = 0; i < equipment.Length; i++) if (equipment[i] != null && !equipment[i].IsEmpty) armor += ItemDatabase.Get(equipment[i].Id).armorValue;
-                _armorLabel.text = armor.ToString();
-                _armorLabel.color = armor > 0 ? UIFactory.TextColor : UIFactory.MutedColor;
-                if (_armorIcon != null) _armorIcon.color = armor > 0 ? Color.white : new Color(0.65f, 0.72f, 0.78f, 0.65f);
+                bool equipped = i < equipment.Length && equipment[i] != null && !equipment[i].IsEmpty;
+                _armorIcons[i].color = equipped ? Color.white : new Color(0.65f, 0.72f, 0.78f, 0.42f);
             }
         }
 
@@ -426,6 +433,11 @@ namespace LestingCraft
             }
             int expectedSlots = Inventory.SlotCount + Inventory.HotbarSize + Inventory.EquipmentCount;
             if (_slotViews.Count != expectedSlots) errors.Add("Unexpected slot view count: " + _slotViews.Count);
+            if (_hearts == null || _hearts.Length != 10 || _hungerIcons == null || _hungerIcons.Length != 10 ||
+                _saturationIcons == null || _saturationIcons.Length != 10)
+                errors.Add("Survival status icon rows are incomplete");
+            if (_armorIcons == null || _armorIcons.Length != Inventory.EquipmentCount)
+                errors.Add("Armor equipment icons are incomplete");
             if (_hudRoot == null || _inventoryRoot == null || _craftingRoot == null ||
                 _chatRoot == null || _nicknameRoot == null || _deathRoot == null) errors.Add("A gameplay panel is missing");
             if (_chatInput == null || _nicknameInput == null || _chatScroll == null) errors.Add("Chat or nickname input is missing");

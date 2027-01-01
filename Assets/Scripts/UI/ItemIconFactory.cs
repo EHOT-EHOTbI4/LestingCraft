@@ -13,6 +13,7 @@ namespace LestingCraft
         readonly Dictionary<int, Sprite> _hunger = new Dictionary<int, Sprite>();
         readonly Dictionary<int, Sprite> _armorSlots = new Dictionary<int, Sprite>();
         Sprite _armorIcon;
+        Sprite _saturationIcon;
         public readonly List<Texture2D> OwnedTextures = new List<Texture2D>();
         public readonly List<Sprite> OwnedSprites = new List<Sprite>();
 
@@ -44,6 +45,25 @@ namespace LestingCraft
             if (_hunger.TryGetValue(half, out var cached)) return cached;
             var sprite = MakeStatusIcon(half, false);
             _hunger[half] = sprite; return sprite;
+        }
+
+        public Sprite GetSaturation()
+        {
+            if (_saturationIcon != null) return _saturationIcon;
+            var texture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+            texture.filterMode = FilterMode.Bilinear;
+            var pixels = new Color32[64 * 64];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(0, 0, 0, 0);
+            // A small leaf distinguishes saturation from the drumstick hunger
+            // icons without introducing another line of HUD text.
+            Color edge = new Color(0.12f, 0.20f, 0.16f);
+            FillPolygon(pixels, new[] { new Vector2(32, 4), new Vector2(12, 20), new Vector2(10, 40), new Vector2(22, 55), new Vector2(32, 60), new Vector2(42, 55), new Vector2(54, 40), new Vector2(52, 20) }, edge);
+            FillPolygon(pixels, new[] { new Vector2(32, 10), new Vector2(17, 23), new Vector2(16, 39), new Vector2(25, 50), new Vector2(32, 54), new Vector2(39, 50), new Vector2(48, 39), new Vector2(47, 23) }, new Color(0.78f, 0.94f, 0.66f));
+            DrawLine(pixels, 32, 13, 32, 51, new Color(0.38f, 0.62f, 0.34f), 3);
+            texture.SetPixels32(pixels); texture.Apply(); OwnedTextures.Add(texture);
+            _saturationIcon = Sprite.Create(texture, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f);
+            OwnedSprites.Add(_saturationIcon);
+            return _saturationIcon;
         }
 
         public Sprite GetArmor()
@@ -248,7 +268,7 @@ namespace LestingCraft
             for (int i = 0; i < OwnedSprites.Count; i++) if (OwnedSprites[i] != null) UnityEngine.Object.Destroy(OwnedSprites[i]);
             for (int i = 0; i < OwnedTextures.Count; i++) if (OwnedTextures[i] != null) UnityEngine.Object.Destroy(OwnedTextures[i]);
             OwnedSprites.Clear(); OwnedTextures.Clear(); _items.Clear(); _hearts.Clear(); _hunger.Clear();
-            _armorSlots.Clear(); _armorIcon = null;
+            _armorSlots.Clear(); _armorIcon = null; _saturationIcon = null;
         }
     }
 }
