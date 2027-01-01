@@ -638,7 +638,7 @@ namespace LestingCraft
             float desiredBottom = baseY + 2.0f + (trunkHeight - 6) * 0.75f;
             float naturalBottom = min(0.4f - radiusY, -3.6f);
             float crownShift = desiredBottom - (topAy + naturalBottom);
-            int minY = Mathf.FloorToInt(desiredBottom) - 1;
+            int minY = (int)floor(desiredBottom) - 1;
             if (minY < baseY + 1) minY = baseY + 1;
             int maxY = topAy + radiusY + 4;
             int boundX = radiusX + 4;
@@ -683,7 +683,7 @@ namespace LestingCraft
             {
                 int dirX = ((rng >> (20 + branch * 2)) & 1u) == 0 ? -1 : 1;
                 int dirZ = ((rng >> (21 + branch * 2)) & 1u) == 0 ? -1 : 1;
-                int branchY = Mathf.FloorToInt(desiredBottom) + branch;
+                int branchY = (int)floor(desiredBottom) + branch;
                 int length = branch == 0 ? 4 : 3;
                 for (int step = 1; step <= length; step++)
                 {
