@@ -235,6 +235,7 @@ namespace LestingCraft
             gameplayUI.Game = gm;
             gameplayUI.Player = player;
             gameplayUI.Interaction = interact;
+            gm.GameplayUI = gameplayUI;
             gameplayUIRoot.SetActive(true);
 
             // initial menu camera position

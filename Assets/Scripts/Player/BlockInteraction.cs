@@ -91,9 +91,15 @@ namespace LestingCraft
         void Update()
         {
             if (World == null || _cam == null || _inventory == null) return;
-            if (Player != null && (Player.Paused || Player.Dead)) return;
-            if (GameManager.Instance == null || GameManager.Instance.State != GameManager.GameState.Playing || GameManager.Instance.UIOpen) return;
-            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+            bool blocked = Player != null && (Player.Paused || Player.Dead) ||
+                GameManager.Instance == null || GameManager.Instance.State != GameManager.GameState.Playing || GameManager.Instance.UIOpen ||
+                (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject());
+            if (blocked)
+            {
+                StopMining();
+                HideInteractionPreview();
+                return;
+            }
 
             for (int i = 0; i < Inventory.HotbarSize; i++)
                 if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + i))) SelectSlot(i);
@@ -351,6 +357,12 @@ namespace LestingCraft
             return true;
         }
 
+        void HideInteractionPreview()
+        {
+            if (_highlightLine != null) _highlightLine.enabled = false;
+            if (_ghost != null) _ghost.SetActive(false);
+        }
+
         void UpdateHighlightAndGhost()
         {
             if (_highlightLine != null)
@@ -464,8 +476,10 @@ namespace LestingCraft
 
         static Material CreateMaterial(Color color, bool transparent)
         {
-            Shader shader = Shader.Find("Sprites/Default");
+            Shader shader = transparent ? Resources.Load<Shader>("Shaders/InteractionTransparent") : null;
+            if (shader == null && transparent) shader = Shader.Find("LestingCraft/InteractionTransparent");
             if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
             if (shader == null) shader = Shader.Find("Unlit/Color");
             if (shader == null) shader = Shader.Find("Diffuse");
             if (shader == null) return null;

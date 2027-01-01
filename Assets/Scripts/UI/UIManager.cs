@@ -22,7 +22,7 @@ namespace LestingCraft
 
         TMP_Text _titleText, _subtitleText, _seedLabel, _seedHint;
         TMP_InputField _seedInput;
-        Button _playButton, _quitButton;
+        Button _playButton, _quitButton, _continueButton;
 
         TMP_Text _pauseTitle;
         Button _resumeButton, _restartButton, _quitMenuButton;
@@ -182,12 +182,10 @@ namespace LestingCraft
             _playButton = MakeButton(panel.transform, "PLAY", new Vector2(0.5f, 0.23f), new Vector2(280, 52),
                 new Color(0.30f, 0.55f, 0.35f, 0.85f));
             _playButton.onClick.AddListener(StartGameFromInput);
-            if (GameManager.Instance != null && GameManager.Instance.HasSavedGame())
-            {
-                var continueButton = MakeButton(panel.transform, "CONTINUE", new Vector2(0.5f, 0.12f), new Vector2(280, 36),
-                    new Color(0.25f, 0.40f, 0.46f, 0.85f));
-                continueButton.onClick.AddListener(() => GameManager.Instance.ContinueGame());
-            }
+            _continueButton = MakeButton(panel.transform, "CONTINUE", new Vector2(0.5f, 0.12f), new Vector2(280, 36),
+                new Color(0.25f, 0.40f, 0.46f, 0.85f));
+            _continueButton.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.ContinueGame(); });
+            _continueButton.gameObject.SetActive(GameManager.Instance != null && GameManager.Instance.HasSavedGame());
             _quitButton = MakeButton(panel.transform, "QUIT", new Vector2(0.5f, 0.02f), new Vector2(280, 32),
                 new Color(0.4f, 0.42f, 0.5f, 0.7f));
             _quitButton.onClick.AddListener(() => Application.Quit());
@@ -514,6 +512,8 @@ namespace LestingCraft
 
         public void ShowMainMenu()
         {
+            if (_continueButton != null)
+                _continueButton.gameObject.SetActive(GameManager.Instance != null && GameManager.Instance.HasSavedGame());
             SetGroupInteraction(_mainMenuGroup, true);
             SetGroupInteraction(_pauseGroup, false);
             SetGroupInteraction(_hudGroup, false);

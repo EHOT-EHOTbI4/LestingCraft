@@ -20,6 +20,7 @@ namespace LestingCraft
         public ChunkManager Chunks;
         public PlayerController Player;
         public UIManager UI;
+        public GameplayUIManager GameplayUI { get; set; }
         public Camera MenuCamera;
 
         public Inventory Inventory { get; private set; }
@@ -156,6 +157,7 @@ namespace LestingCraft
 
             SetCameraMode(false);
             if (UI != null) UI.HideAll();
+            if (GameplayUI != null) GameplayUI.ClosePanels();
             Player.Paused = false;
             Player.ReacquireCursor();
             Player.TeleportToSpawn();
