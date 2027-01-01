@@ -40,7 +40,6 @@ Shader "LestingCraft/VoxelTerrain"
                 float3 normalOS   : NORMAL;
                 float2 uv         : TEXCOORD0;
                 float2 uv2        : TEXCOORD1;
-                float3 color      : COLOR;
             };
 
             struct Varyings
@@ -51,7 +50,6 @@ Shader "LestingCraft/VoxelTerrain"
                 float2 uv          : TEXCOORD2;
                 float  slice       : TEXCOORD3;
                 float  fogFactor   : TEXCOORD4;
-                float3 biomeColor  : TEXCOORD5;
             };
 
             Varyings vert(Attributes IN)
@@ -64,7 +62,6 @@ Shader "LestingCraft/VoxelTerrain"
                 OUT.uv = IN.uv;
                 OUT.slice = IN.uv2.x;
                 OUT.fogFactor = ComputeFogFactor(OUT.positionHCS.z);
-                OUT.biomeColor = IN.color;
                 return OUT;
             }
 
@@ -160,13 +157,10 @@ Shader "LestingCraft/VoxelTerrain"
                 if (_DiagnosticMode > 9.5 && _DiagnosticMode < 10.5) return half4(ao, ao, ao, 1.0);
                 if (_DiagnosticMode > 10.5 && _DiagnosticMode < 11.5) return half4(-N * 0.5 + 0.5, 1.0);
 
-                // Biome colors are subtle vertex tints, interpolated across
-                // existing faces. A white fallback keeps older/fallback meshes
-                // readable if a color channel was not uploaded.
-                float3 biomeTint = IN.biomeColor;
-                if (biomeTint.r + biomeTint.g + biomeTint.b < 0.001f)
-                    biomeTint = float3(1.0f, 1.0f, 1.0f);
-                albedo *= biomeTint;
+                // Do not interpolate discrete biome colors across large greedy
+                // faces: it creates dark triangular patches on terrain. The
+                // continuous world-space variation below supplies variation
+                // without depending on mesh vertex colors.
 
                 // Low-frequency world-space variation breaks up the visible
                 // tiling without frac()-ing greedy UVs or destroying mipmaps.

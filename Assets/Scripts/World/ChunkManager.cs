@@ -372,7 +372,6 @@ namespace LestingCraft
                     if (target.BiomeIds[targetIndex] != source.BiomeIds[sourceIndex])
                     {
                         target.BiomeIds[targetIndex] = source.BiomeIds[sourceIndex];
-                        target.BiomeColors = null;
                         changed = true;
                     }
                 }
@@ -400,7 +399,6 @@ namespace LestingCraft
                     if (target.BiomeIds[targetIndex] != source.BiomeIds[sourceIndex])
                     {
                         target.BiomeIds[targetIndex] = source.BiomeIds[sourceIndex];
-                        target.BiomeColors = null;
                         changed = true;
                     }
                 }
@@ -485,38 +483,9 @@ namespace LestingCraft
             return false;
         }
 
-        Color[] EnsureBiomeColors(Chunk c)
-        {
-            int colorCount = c.HaloWidth * c.HaloDepth;
-            if (c.BiomeColors != null && c.BiomeColors.Length == colorCount) return c.BiomeColors;
-
-            // Generation stores the biome ID in the same halo layout as the
-            // voxels. Reusing it avoids a second, expensive terrain-field pass
-            // for every chunk during meshing.
-            var colors = new Color[colorCount];
-            for (int z = -1; z <= Constants.ChunkDepth; z++)
-            for (int x = -1; x <= Constants.ChunkWidth; x++)
-            {
-                int index = (x + 1) + c.HaloWidth * (z + 1);
-                float3 tint = new float3(1f, 1f, 1f);
-                if (c.BiomeIds.IsCreated)
-                {
-                    byte biome = c.BiomeIds[index];
-                    if (biome < _biomes.Length) tint = _biomes[biome].tint;
-                }
-                colors[index] = new Color(
-                    Mathf.Lerp(1f, tint.x, 0.18f),
-                    Mathf.Lerp(1f, tint.y, 0.18f),
-                    Mathf.Lerp(1f, tint.z, 0.18f), 1f);
-            }
-            c.BiomeColors = colors;
-            return colors;
-        }
-
         void BuildMesh(Chunk c, MeshBuffers mb, Material mat, ref Mesh mesh, MeshRenderer renderer)
         {
             if (EnableMeshDiagnostics) ValidateMeshBuffers(c, mb, mat != null ? mat.name : "null");
-            Color[] biomeColors = EnsureBiomeColors(c);
             if (mesh == null)
                 mesh = new Mesh { name = $"LC_{c.X}_{c.Z}" };
             // A single chunk can exceed 65k vertices; UInt16 indices silently
@@ -531,24 +500,17 @@ namespace LestingCraft
                 var norms = new Vector3[vcount];
                 var uv = new Vector2[vcount];
                 var uv2 = new Vector2[vcount];
-                var colors = new Color[vcount];
                 for (int i = 0; i < vcount; i++)
                 {
                     verts[i] = new Vector3(mb.positions[i].x, mb.positions[i].y, mb.positions[i].z);
                     norms[i] = new Vector3(mb.normals[i].x, mb.normals[i].y, mb.normals[i].z);
                     uv[i] = mb.uvs[i];
                     uv2[i] = mb.uvs2[i];
-                    int lx = Mathf.Clamp(Mathf.FloorToInt(mb.positions[i].x), -1, Constants.ChunkWidth);
-                    int lz = Mathf.Clamp(Mathf.FloorToInt(mb.positions[i].z), -1, Constants.ChunkDepth);
-                    colors[i] = biomeColors[(lx + 1) + c.HaloWidth * (lz + 1)];
                 }
                 mesh.SetVertices(verts);
                 mesh.SetNormals(norms);
                 mesh.SetUVs(0, uv);
                 mesh.SetUVs(1, uv2);
-                // Per-vertex biome tint interpolates across existing greedy
-                // faces, softening transitions without changing their geometry.
-                mesh.SetColors(colors);
 
                 var tris = new int[mb.indices.Length];
                 for (int i = 0; i < tris.Length; i++) tris[i] = mb.indices[i];
