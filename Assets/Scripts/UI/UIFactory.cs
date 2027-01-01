@@ -56,19 +56,9 @@ namespace LestingCraft
             {
                 FontDiagnostic += "projectError=" + e.GetType().Name + ":" + e.Message + ";";
             }
-            // TMP Settings is a second reference to the same baked asset, not
-            // a reason to create a font at runtime.
-            try
-            {
-                var settingsFont = TMP_Settings.defaultFontAsset;
-                FontDiagnostic += "settingsFont=" + (settingsFont != null) + ";";
-                if (IsFontUsable(settingsFont)) return settingsFont;
-                FontDiagnostic += "settingsStatus=" + FontStatus(settingsFont) + ";";
-            }
-            catch (System.Exception e)
-            {
-                FontDiagnostic += "settingsError=" + e.GetType().Name + ":" + e.Message + ";";
-            }
+            // TMP Settings and the source TTF are deliberately not runtime
+            // fallbacks: a missing baked asset is a build error, not a reason
+            // to initialize FontEngine in the player.
             return null;
         }
 

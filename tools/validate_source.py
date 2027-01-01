@@ -23,6 +23,8 @@ terrain_source = text("Assets/Scripts/World/TerrainGenerator.cs")
 chunk_source = text("Assets/Scripts/World/Chunk.cs")
 manager_source = text("Assets/Scripts/World/ChunkManager.cs")
 workflow_source = text(".github/workflows/build.yml")
+ui_factory_source = text("Assets/Scripts/UI/UIFactory.cs")
+runtime_bootstrap_source = text("Assets/Scripts/RuntimeBootstrap.cs")
 
 # Every enum ID must have exactly one database entry and the database count
 # must cover the complete contiguous range used by the texture array/mesher.
@@ -64,6 +66,17 @@ for shader in ("VoxelTerrain.shader", "VoxelLeaves.shader", "VoxelWater.shader")
 check("screenshot_overview.png" in workflow_source, "CI does not upload the overview screenshot")
 check("screenshot_water.png" in workflow_source, "CI does not upload the water screenshot")
 check("WaitForExit(180000)" in workflow_source, "CI screenshot timeout was not updated")
+
+# The player loads the editor-baked static TMP asset. It must not silently
+# fall back to TMP Settings or create a font through FontEngine at runtime.
+check("Resources.Load<TMP_FontAsset>" in ui_factory_source and "Fonts/DejaVuSansSDF" in ui_factory_source,
+      "Runtime does not load the baked DejaVuSansSDF asset")
+check("TMP_Settings.defaultFontAsset" not in ui_factory_source,
+      "Runtime UI font still depends on TMP_Settings.defaultFontAsset")
+check("TMP_FontAsset.CreateFontAsset" not in ui_factory_source,
+      "Runtime UI font still creates a TMP font asset")
+check("FontEngine.InitializeFontEngine" not in runtime_bootstrap_source,
+      "Runtime bootstrap initializes FontEngine")
 
 if errors:
     print("Source invariant checks failed:", file=sys.stderr)
