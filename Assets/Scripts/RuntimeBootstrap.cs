@@ -496,7 +496,7 @@ namespace LestingCraft
                             while (top < 140 && chunks.GetBlock(candidateX, top + 1, candidateZ) == (byte)BlockType.OakWood)
                                 top++;
                             int trunkHeight = top - y + 1;
-                            if (trunkHeight < 3 || trunkHeight > 5) continue;
+                            if (trunkHeight < 6 || trunkHeight > 8) continue;
                             bool hasOakLeaves = false;
                             for (int dy = -1; dy <= 3 && !hasOakLeaves; dy++)
                                 for (int dx = -1; dx <= 1 && !hasOakLeaves; dx++)
@@ -519,12 +519,12 @@ namespace LestingCraft
                     }
             if (oakBase > 0)
             {
-                Vector3 oakTarget = new Vector3(oakX + 0.5f, oakTop + 2f, oakZ + 0.5f);
+                Vector3 oakTarget = new Vector3(oakX + 0.5f, oakTop + 1f, oakZ + 0.5f);
                 float closeX = viewX - 5f;
                 float closeZ = viewZ + 17f;
                 float closeSurface = chunks.GetSurfaceHeight(
                     Mathf.FloorToInt(closeX), Mathf.FloorToInt(closeZ));
-                float closeY = Mathf.Max(oakTarget.y + 4f, closeSurface + 3f);
+                float closeY = Mathf.Max(oakTop - 1f, closeSurface + 3f);
                 cam.transform.position = new Vector3(closeX, closeY, closeZ);
                 cam.transform.LookAt(oakTarget);
                 yield return new WaitForEndOfFrame();
