@@ -388,7 +388,7 @@ namespace LestingCraft
             if (_hudRoot == null || _inventoryRoot == null || _craftingRoot == null ||
                 _chatRoot == null || _nicknameRoot == null || _deathRoot == null) errors.Add("A gameplay panel is missing");
             if (_chatInput == null || _nicknameInput == null || _chatScroll == null) errors.Add("Chat or nickname input is missing");
-            if (_ui == null || !_ui.HasFont) errors.Add("UI font is missing");
+            if (_ui == null || !_ui.HasFont) errors.Add("UI font is missing (" + UIFactory.FontDiagnostic + ")");
             if (_selectedLabel != null && _selectedLabel.font == null) errors.Add("HUD text font is missing");
             if (_recipeTitle != null && _recipeTitle.font == null) errors.Add("Crafting text font is missing");
             if (_chatInput != null && _chatInput.textComponent != null && _chatInput.textComponent.font == null)

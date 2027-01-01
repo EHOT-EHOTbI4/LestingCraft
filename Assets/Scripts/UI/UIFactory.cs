@@ -31,16 +31,21 @@ namespace LestingCraft
             _font = LoadDefaultFont();
         }
 
+        public static string FontDiagnostic { get; private set; } = "";
+
         public static TMP_FontAsset LoadDefaultFont()
         {
+            FontDiagnostic = "";
             // Use the project font first: it is included in Resources and has
             // Cyrillic glyphs even when TMP Settings is absent in a player.
             try
             {
                 var projectFont = Resources.Load<Font>("Fonts/DejaVuSans");
+                FontDiagnostic += "projectFont=" + (projectFont != null) + ";";
                 if (projectFont != null)
                 {
                     var projectAsset = TMP_FontAsset.CreateFontAsset(projectFont);
+                    FontDiagnostic += "projectTmp=" + (projectAsset != null) + ";";
                     if (projectAsset != null)
                     {
                         projectAsset.atlasPopulationMode = AtlasPopulationMode.Dynamic;
@@ -48,26 +53,38 @@ namespace LestingCraft
                     }
                 }
             }
-            catch (System.Exception) { }
+            catch (System.Exception e)
+            {
+                FontDiagnostic += "projectError=" + e.GetType().Name + ":" + e.Message + ";";
+            }
             // TMP Settings is optional in a standalone player. Accessing its
             // defaultFontAsset without settings can throw before fallback code.
             try
             {
                 var font = TMP_Settings.defaultFontAsset;
+                FontDiagnostic += "settingsFont=" + (font != null) + ";";
                 if (font != null) return font;
             }
-            catch (System.Exception) { }
+            catch (System.Exception e)
+            {
+                FontDiagnostic += "settingsError=" + e.GetType().Name + ":" + e.Message + ";";
+            }
             try
             {
                 var font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+                FontDiagnostic += "builtinFont=" + (font != null) + ";";
                 if (font != null)
                 {
                     var asset = TMP_FontAsset.CreateFontAsset(font);
+                    FontDiagnostic += "builtinTmp=" + (asset != null) + ";";
                     if (asset != null) asset.atlasPopulationMode = AtlasPopulationMode.Dynamic;
                     return asset;
                 }
             }
-            catch (System.Exception) { }
+            catch (System.Exception e)
+            {
+                FontDiagnostic += "builtinError=" + e.GetType().Name + ":" + e.Message + ";";
+            }
             return null;
         }
 

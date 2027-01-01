@@ -39,6 +39,7 @@ namespace LestingCraft.Editor
         public static void EnsureProject()
         {
             EnsureDirectories();
+            EnsureFontImportSettings();
             EnsureAITextures();
             EnsureWaterAndSkyTextureSettings();
             EnsurePipelineAsset();
@@ -64,6 +65,24 @@ namespace LestingCraft.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(PipelineAssetPath));
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             Directory.CreateDirectory(Path.GetDirectoryName("Assets/Resources/LC/Mat_VoxelTerrain.mat"));
+        }
+
+        static void EnsureFontImportSettings()
+        {
+            const string fontPath = "Assets/Resources/Fonts/DejaVuSans.ttf";
+            AssetDatabase.ImportAsset(fontPath, ImportAssetOptions.ForceSynchronousImport);
+            var importer = AssetImporter.GetAtPath(fontPath) as TrueTypeFontImporter;
+            if (importer == null)
+                throw new InvalidOperationException("TrueType font importer is unavailable for " + fontPath);
+            // TMP can create a dynamic font asset at runtime only when the
+            // source font data is embedded in the imported Font asset.
+            importer.includeFontData = true;
+            importer.fontTextureCase = FontTextureCase.Dynamic;
+            importer.fontRenderingMode = FontRenderingMode.Smooth;
+            importer.SaveAndReimport();
+            AssetDatabase.ImportAsset(fontPath, ImportAssetOptions.ForceSynchronousImport);
+            if (AssetDatabase.LoadAssetAtPath<Font>(fontPath) == null)
+                throw new InvalidOperationException("Font asset was not imported: " + fontPath);
         }
 
         static void EnsureAITextures()
