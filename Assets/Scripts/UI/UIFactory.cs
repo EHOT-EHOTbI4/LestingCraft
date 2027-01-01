@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
+using Unity.Scripting.LifecycleManagement;
 using TMPro;
 
 namespace LestingCraft
 {
     // Shared runtime UI construction helpers. All visuals are generated locally;
     // no external font, texture or UI prefab is required by the survival stage.
+    [NoAutoStaticsCleanup]
     public sealed class UIFactory
     {
         public readonly List<Texture2D> OwnedTextures = new List<Texture2D>();

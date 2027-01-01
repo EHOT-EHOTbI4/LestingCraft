@@ -181,7 +181,17 @@ namespace LestingCraft.Editor
                 settings.name = "TMP Settings";
                 AssetDatabase.CreateAsset(settings, TmpSettingsPath);
             }
-            if (fontAsset != null) settings.defaultFontAsset = fontAsset;
+            if (fontAsset != null)
+            {
+                // defaultFontAsset is static in this Unity version. Write the
+                // serialized field on the actual asset so the player loads it.
+                var serialized = new SerializedObject(settings);
+                var defaultFont = serialized.FindProperty("m_defaultFontAsset");
+                if (defaultFont == null)
+                    throw new InvalidOperationException("TMP Settings defaultFontAsset field was not found");
+                defaultFont.objectReferenceValue = fontAsset;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
             AssetDatabase.ImportAsset(TmpSettingsPath, ImportAssetOptions.ForceSynchronousImport);
