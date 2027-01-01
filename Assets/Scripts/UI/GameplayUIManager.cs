@@ -397,12 +397,13 @@ namespace LestingCraft
 
         public string RuntimeStateDiagnostic()
         {
-            return "state=" + (Game != null ? Game.State.ToString() : "null") +
+            return "frame=" + Time.frameCount +
+                ",state=" + (Game != null ? Game.State.ToString() : "null") +
                 ",uiOpen=" + (Game != null && Game.UIOpen) +
-                ",hud=" + (_hudRoot != null && _hudRoot.activeSelf) +
-                ",inventory=" + (_inventoryRoot != null && _inventoryRoot.activeSelf) +
-                ",crafting=" + (_craftingRoot != null && _craftingRoot.activeSelf) +
-                ",chat=" + (_chatRoot != null && _chatRoot.activeSelf) +
+                ",hud=" + (_hudRoot != null && _hudRoot.activeInHierarchy) +
+                ",inventory=" + (_inventoryRoot != null && _inventoryRoot.activeInHierarchy) +
+                ",crafting=" + (_craftingRoot != null && _craftingRoot.activeInHierarchy) +
+                ",chat=" + (_chatRoot != null && _chatRoot.activeInHierarchy) +
                 ",built=" + _built;
         }
 

@@ -28,7 +28,14 @@ namespace LestingCraft
             if (Object.FindAnyObjectByType<GameManager>() != null) return;
 
             bool screenshotMode = HasScreenshotArg();
-            if (screenshotMode) ChunkManager.EnableMeshDiagnostics = true;
+            if (screenshotMode)
+            {
+                ChunkManager.EnableMeshDiagnostics = true;
+                // CI launches the player without a focused console window.
+                // Without this, Unity can throttle rendering and retain an old
+                // canvas frame even though the UI state has already changed.
+                Application.runInBackground = true;
+            }
             BuildSceneContent();
 
             // ---- CI screenshot mode ----
