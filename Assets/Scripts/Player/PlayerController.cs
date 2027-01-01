@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using Unity.Mathematics;
 using static Unity.Mathematics.math;
@@ -26,6 +27,7 @@ namespace LestingCraft
         public float PlayerRadius = 0.35f;
         public float PlayerHeight = 1.8f;
         public float MouseSensitivity = 0.0024f;
+        public float ThirdPersonDistance = 4f;
 
         [Header("Fly")]
         public float FlySpeed = 14f;
@@ -38,6 +40,17 @@ namespace LestingCraft
 
         public bool FlyMode { get; private set; }
         public bool Paused { get; set; }
+        public bool Dead { get; set; }
+        public bool ThirdPerson { get; private set; }
+        public bool IsGrounded => _grounded;
+        public float VerticalVelocity => _velocity.y;
+        public bool IsMoving { get; private set; }
+        public bool IsSprinting { get; private set; }
+        public bool IsMining { get; set; }
+        public bool IsPlacing { get; private set; }
+        public bool IsUsingItem { get; private set; }
+        public float Yaw => _yaw;
+        public event Action<float> Landed;
         public float CurrentFlySpeed => FlyMode ? _flySpeed : FlySpeed;
         public Camera ActiveCamera => _cam;
 
@@ -49,6 +62,8 @@ namespace LestingCraft
         private bool _grounded;
         private float _bobPhase;
         private float _flySpeed = 14f;
+        private float _placeTimer;
+        private float _useTimer;
 
         void Awake()
         {
@@ -69,11 +84,23 @@ namespace LestingCraft
 
         void Update()
         {
-            if (Paused || _cam == null) return;
+            if (_placeTimer > 0f)
+            {
+                _placeTimer -= Time.deltaTime;
+                if (_placeTimer <= 0f) IsPlacing = false;
+            }
+            if (_useTimer > 0f)
+            {
+                _useTimer -= Time.deltaTime;
+                if (_useTimer <= 0f) IsUsingItem = false;
+            }
+            if (Paused || Dead || _cam == null) return;
             if (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing) return;
 
             if (Input.GetKeyDown(KeyCode.F))
                 ToggleMode();
+            if (Input.GetKeyDown(KeyCode.V))
+                ToggleCameraMode();
 
             // Mouse look is local to the player, so it works in both modes and
             // cannot be overwritten by a menu camera or a parent transform.
@@ -82,21 +109,67 @@ namespace LestingCraft
             _yaw += dx * 57.29578f;
             _pitch -= dy * 57.29578f;
             _pitch = Mathf.Clamp(_pitch, -89f, 89f);
-            _cam.transform.localRotation = Quaternion.Euler(_pitch, _yaw, 0);
 
             if (FlyMode)
                 HandleFly();
             else
                 HandleWalk();
+            UpdateCamera();
         }
 
-        void ToggleMode()
+        public void TriggerPlace() { IsPlacing = true; _placeTimer = 0.22f; }
+        public void TriggerUse() { IsUsingItem = true; _useTimer = 0.35f; }
+        public void ToggleCameraMode() => ThirdPerson = !ThirdPerson;
+
+        void UpdateCamera()
         {
-            FlyMode = !FlyMode;
+            if (!ThirdPerson)
+            {
+                _cam.transform.localRotation = Quaternion.Euler(_pitch, _yaw, 0);
+                return;
+            }
+            Vector3 target = transform.position + Vector3.up * (EyeHeight + 0.35f);
+            float yaw = _yaw * Mathf.Deg2Rad;
+            float pitch = _pitch * Mathf.Deg2Rad;
+            Vector3 view = new Vector3(
+                Mathf.Sin(yaw) * Mathf.Cos(pitch),
+                -Mathf.Sin(pitch),
+                Mathf.Cos(yaw) * Mathf.Cos(pitch)).normalized;
+            Vector3 desired = target - view * ThirdPersonDistance;
+            desired = ResolveCameraCollision(target, desired);
+            _cam.transform.position = desired;
+            Vector3 look = target - desired;
+            if (look.sqrMagnitude > 0.001f) _cam.transform.rotation = Quaternion.LookRotation(look.normalized, Vector3.up);
+        }
+
+        Vector3 ResolveCameraCollision(Vector3 target, Vector3 desired)
+        {
+            if (_world == null) return desired;
+            Vector3 safe = target;
+            for (int i = 1; i <= 20; i++)
+            {
+                Vector3 sample = Vector3.Lerp(target, desired, i / 20f);
+                int x = Mathf.FloorToInt(sample.x);
+                int y = Mathf.FloorToInt(sample.y);
+                int z = Mathf.FloorToInt(sample.z);
+                byte block = _world.GetBlock(x, y, z);
+                if (block != 0 && BlockDatabase.Get(block).solid) break;
+                safe = sample;
+            }
+            return safe;
+        }
+
+        void ToggleMode() => SetFlyMode(!FlyMode);
+
+        public void SetFlyMode(bool fly)
+        {
+            if (FlyMode == fly) return;
+            FlyMode = fly;
             _velocity = Vector3.zero;
             _grounded = false;
-            if (FlyMode)
-                _flySpeed = FlySpeed;
+            IsMoving = false;
+            IsSprinting = false;
+            if (FlyMode) _flySpeed = FlySpeed;
         }
 
         // ---------- Walk mode ----------
@@ -115,7 +188,9 @@ namespace LestingCraft
             if (Input.GetKey(KeyCode.A)) wish -= right;
             wish = wish.normalized;
 
-            float speed = Input.GetKey(KeyCode.LeftShift) ? SprintSpeed : WalkSpeed;
+            IsMoving = wish.sqrMagnitude > 0.001f;
+            IsSprinting = IsMoving && Input.GetKey(KeyCode.LeftShift);
+            float speed = IsSprinting ? SprintSpeed : WalkSpeed;
 
             _velocity.y -= Gravity * Time.deltaTime;
             if (Input.GetKeyDown(KeyCode.Space) && _grounded)
@@ -130,7 +205,10 @@ namespace LestingCraft
             else
                 _bobPhase = lerp(_bobPhase, 0, Time.deltaTime * 8f);
 
+            float impactSpeed = Mathf.Max(0f, -_velocity.y);
+            bool wasGrounded = _grounded;
             MoveWithCollision(Time.deltaTime);
+            if (!wasGrounded && _grounded && impactSpeed > 0f) Landed?.Invoke(impactSpeed);
         }
 
         // ---------- Fly mode ----------
@@ -154,8 +232,10 @@ namespace LestingCraft
             if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.LeftControl)) wish -= Vector3.up;
 
             wish = wish.normalized;
+            IsMoving = wish.sqrMagnitude > 0.001f;
+            IsSprinting = false;
             transform.position += wish * _flySpeed * Time.deltaTime;
-            _cam.transform.localPosition = new Vector3(0, EyeHeight, 0);
+            if (!ThirdPerson) _cam.transform.localPosition = new Vector3(0, EyeHeight, 0);
         }
 
         // ---------- Axis-separated voxel collision ----------
@@ -186,7 +266,7 @@ namespace LestingCraft
 
             float bob = BobAmplitude * Mathf.Sin(_bobPhase * 2f);
             float sway = BobAmplitude * 0.5f * Mathf.Sin(_bobPhase);
-            _cam.transform.localPosition = new Vector3(sway, EyeHeight + bob, 0);
+            if (!ThirdPerson) _cam.transform.localPosition = new Vector3(sway, EyeHeight + bob, 0);
         }
 
         // feetPos is the bottom center of the player's AABB.
@@ -261,6 +341,16 @@ namespace LestingCraft
             transform.position = new Vector3(x, y, z);
             _velocity = Vector3.zero;
             _grounded = false;
+            if (_cam != null) _cam.transform.localPosition = new Vector3(0, EyeHeight, 0);
+        }
+
+        public void TeleportTo(Vector3 position)
+        {
+            transform.position = position;
+            _velocity = Vector3.zero;
+            _grounded = false;
+            IsMoving = false;
+            IsSprinting = false;
             if (_cam != null) _cam.transform.localPosition = new Vector3(0, EyeHeight, 0);
         }
     }

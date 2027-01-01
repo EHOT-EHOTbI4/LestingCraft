@@ -22,6 +22,12 @@ namespace LestingCraft
         public UIManager UI;
         public Camera MenuCamera;
 
+        public Inventory Inventory { get; private set; }
+        public CraftingSystem Crafting { get; private set; }
+        public ChatSystem Chat { get; private set; }
+        public SaveSystem Save { get; set; }
+        public bool UIOpen { get; private set; }
+
         public enum GameState { Menu, Playing, Paused }
         public GameState State { get; private set; }
 
@@ -37,6 +43,9 @@ namespace LestingCraft
                 return;
             }
             Instance = this;
+            Inventory = new Inventory();
+            Crafting = new CraftingSystem(Inventory);
+            Chat = new ChatSystem();
             DontDestroyOnLoad(gameObject);
         }
 
@@ -55,6 +64,9 @@ namespace LestingCraft
         {
             if (State == GameState.Playing)
             {
+                // Gameplay panels own input while they are open. Closing a
+                // panel must not also trigger the pause menu in the same frame.
+                if (UIOpen) return;
                 if (Input.GetKeyDown(KeyCode.Escape)) Pause();
                 CheckWorldReady();
             }
@@ -91,8 +103,25 @@ namespace LestingCraft
             }
         }
 
+        public void SetUIOpen(bool open)
+        {
+            UIOpen = open;
+            if (Player == null) return;
+            if (open)
+            {
+                Player.Paused = true;
+                Player.ReleaseCursor();
+            }
+            else if (State == GameState.Playing && !Player.Dead)
+            {
+                Player.Paused = false;
+                Player.ReacquireCursor();
+            }
+        }
+
         void EnterMenu()
         {
+            UIOpen = false;
             State = GameState.Menu;
             if (Player != null)
             {
@@ -113,6 +142,8 @@ namespace LestingCraft
             _activeSeed = seed;
             _hasStartedWorld = true;
             Chunks.Seed = seed;
+            UIOpen = false;
+            Player.Dead = false;
             State = GameState.Playing;
             _worldReady = false;
 
@@ -126,7 +157,9 @@ namespace LestingCraft
         public void Pause()
         {
             if (State != GameState.Playing) return;
+            UIOpen = false;
             State = GameState.Paused;
+            if (Save != null && !ChunkManager.EnableMeshDiagnostics) Save.SaveGame();
             Player.Paused = true;
             Player.ReleaseCursor();
             if (UI != null) UI.ShowPauseMenu();
@@ -135,13 +168,34 @@ namespace LestingCraft
         public void Resume()
         {
             if (State != GameState.Paused) return;
+            UIOpen = false;
             State = GameState.Playing;
             Player.Paused = false;
             Player.ReacquireCursor();
             if (UI != null) UI.HidePauseMenu();
         }
 
-        public void QuitToMenu() => EnterMenu();
+        public bool SaveGame() => Save != null && !ChunkManager.EnableMeshDiagnostics && Save.SaveGame();
+        public bool LoadGame() => Save != null && Save.LoadGame();
+        public bool HasSavedGame() => SaveSystem.HasSave();
+        public void ContinueGame() { if (!LoadGame() && UI != null) UI.ShowMainMenu(); }
+
+        public void QuitToMenu()
+        {
+            if (State == GameState.Playing && Save != null && !ChunkManager.EnableMeshDiagnostics) Save.SaveGame();
+            EnterMenu();
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (paused && State == GameState.Playing && Save != null && !ChunkManager.EnableMeshDiagnostics) Save.SaveGame();
+        }
+
+        void OnApplicationQuit()
+        {
+            if ((State == GameState.Playing || State == GameState.Paused) && Save != null && !ChunkManager.EnableMeshDiagnostics)
+                Save.SaveGame();
+        }
 
         public void RestartWorld()
         {

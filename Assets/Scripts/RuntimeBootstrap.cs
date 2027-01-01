@@ -64,6 +64,7 @@ namespace LestingCraft
             cameraGo.transform.SetParent(playerGo.transform, false);
             cameraGo.transform.localPosition = new Vector3(0, 1.62f, 0);
             var cam = cameraGo.AddComponent<Camera>();
+            cameraGo.AddComponent<AudioListener>();
             cameraGo.tag = "MainCamera";
             cam.clearFlags = CameraClearFlags.Skybox;
             cam.fieldOfView = 75f;
@@ -74,9 +75,27 @@ namespace LestingCraft
             var player = playerGo.AddComponent<PlayerController>();
             player.PlayerCamera = cam;
 
-            // block interaction
+            // block interaction and survival components
             var interact = playerGo.AddComponent<BlockInteraction>();
             interact.PlayerCamera = cam;
+            var survival = playerGo.AddComponent<PlayerSurvival>();
+            survival.Player = player;
+            var profile = playerGo.AddComponent<PlayerProfile>();
+            var avatar = playerGo.AddComponent<PlayerAvatar>();
+            avatar.Player = player;
+            avatar.Interaction = interact;
+            avatar.Survival = survival;
+            avatar.PlayerCamera = cam;
+            var nickname = playerGo.AddComponent<PlayerNickname>();
+            nickname.Profile = profile;
+            nickname.Player = player;
+            nickname.PlayerCamera = cam;
+
+            var audioGo = new GameObject("GameAudio");
+            audioGo.AddComponent<GameAudio>();
+            var drops = worldGo.AddComponent<DropManager>();
+            drops.World = chunkMgr;
+            drops.Player = player;
 
             // ---- UI root ----
             // Keep the UI inactive until all references have been assigned.
@@ -183,6 +202,9 @@ namespace LestingCraft
             gm.Player = player;
             gm.UI = uiMgr;
             gm.MenuCamera = menuCam;
+            var save = gmGo.AddComponent<SaveSystem>();
+            save.Game = gm;
+            gm.Save = save;
             chunkMgr.PlayerTransform = playerGo.transform;
             uiMgr.Chunks = chunkMgr;
             uiMgr.Player = player;

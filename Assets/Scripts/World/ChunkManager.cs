@@ -873,7 +873,34 @@ namespace LestingCraft
         }
 
         public int ChunkCount => _chunks.Count;
+        public int BlockEditCount => _blockEdits.Count;
         public bool IsLoaded(int cx, int cz) => _chunks.TryGetValue(Key(cx, cz), out var c) && c.Generated;
+
+        public Dictionary<Vector3Int, byte> GetBlockEditsSnapshot()
+        {
+            return new Dictionary<Vector3Int, byte>(_blockEdits);
+        }
+
+        public void ApplyBlockEdits(IEnumerable<KeyValuePair<Vector3Int, byte>> edits)
+        {
+            _blockEdits.Clear();
+            if (edits != null)
+            {
+                foreach (var edit in edits)
+                {
+                    var p = edit.Key;
+                    if (p.y < 0 || p.y >= Constants.ChunkHeight) continue;
+                    _blockEdits[p] = edit.Value;
+                }
+            }
+            foreach (var kv in _chunks)
+            {
+                var c = kv.Value;
+                if (!c.Generated) continue;
+                ApplyEditsToHalo(c);
+                InvalidateMesh(c);
+            }
+        }
 
         // Temporary CI inventory: distinguish active renderers from historical
         // mesh-validation rows left by chunks that were unloaded earlier.
