@@ -398,14 +398,6 @@ namespace LestingCraft
                 }
                 else uiCapturesOk = false;
 
-                gm.Pause();
-                yield return new WaitForSecondsRealtime(0.3f);
-                Canvas.ForceUpdateCanvases();
-                uiCapturesOk &= CaptureFrame("screenshot_pause.png");
-                File.AppendAllText("ui_capture_state.txt", "pause " + gameplayUI.RuntimeStateDiagnostic() + "\n");
-                gm.Resume();
-                yield return new WaitForSecondsRealtime(0.3f);
-
                 gameplayUI.OpenInventory();
                 yield return WaitForUIRender();
                 uiCapturesOk &= CaptureFrame("screenshot_survival_inventory.png");
@@ -427,6 +419,15 @@ namespace LestingCraft
                 uiCapturesOk &= CaptureFrame("screenshot_survival_chat.png");
                 File.AppendAllText("ui_capture_state.txt", "chat " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
+                yield return WaitForUIRender();
+
+                // Capture pause last so CaptureBlur cannot leave a render
+                // target or an old canvas frame in the preceding UI captures.
+                gm.Pause();
+                yield return WaitForUIRender();
+                uiCapturesOk &= CaptureFrame("screenshot_pause.png");
+                File.AppendAllText("ui_capture_state.txt", "pause " + gameplayUI.RuntimeStateDiagnostic() + "\n");
+                gm.Resume();
                 yield return WaitForUIRender();
             }
             if (!uiCapturesOk)
@@ -973,8 +974,10 @@ namespace LestingCraft
             // ReadPixels runs immediately after SetActive. Let several frames
             // present before capturing a panel transition.
             Canvas.ForceUpdateCanvases();
-            yield return new WaitForSecondsRealtime(0.15f);
+            yield return new WaitForSecondsRealtime(0.25f);
             Canvas.ForceUpdateCanvases();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForSecondsRealtime(0.15f);
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
         }
