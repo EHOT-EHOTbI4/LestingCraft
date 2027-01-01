@@ -95,6 +95,18 @@ namespace LestingCraft
             stats.Restore(18f, 0f, 0f);
             Check(errors, stats.ConsumeFood(ItemDatabase.Get(ItemId.Apple)), "food should be consumable when hungry");
             Check(errors, stats.Hunger > 0f, "food should restore hunger");
+
+            var balanced = new SurvivalStats();
+            balanced.Restore(10f, 20f, 0f);
+            for (int i = 0; i < 400; i++) balanced.Tick(0.1f, true, false, false, false);
+            Check(errors, balanced.Hunger < 20f && balanced.Hunger > 0f, "activity should consume hunger gradually");
+            Check(errors, balanced.Health > 10f && balanced.Health <= SurvivalStats.MaxHealth,
+                "full hunger should enable gradual regeneration after cooldown");
+
+            var starving = new SurvivalStats();
+            starving.Restore(20f, 0f, 0f);
+            for (int i = 0; i < 50; i++) starving.Tick(0.1f, false, false, false, false);
+            Check(errors, starving.Health < 20f && !starving.IsDead, "empty hunger should cause starvation damage");
         }
 
         static void TestSerialization(List<string> errors)
@@ -103,6 +115,39 @@ namespace LestingCraft
             var saved = ItemSaveData.FromStack(original);
             var restored = saved.ToStack();
             Check(errors, restored.Id == original.Id && restored.Count == original.Count && restored.Durability == 77, "item save roundtrip");
+
+            var inventory = new Inventory();
+            inventory.Add(new ItemStack(ItemId.Stick, 12));
+            inventory.SelectedIndex = 2;
+            var data = new SaveGameData
+            {
+                Version = SaveSystem.SaveVersion,
+                Seed = 123456,
+                SavedAtUtc = "2027-01-01T00:00:00Z",
+                Nickname = "Тест_Игрок",
+                Player = new PlayerSaveData { X = 10f, Y = 70f, Z = -20f, Yaw = 45f, FlyMode = true },
+                Inventory = InventorySaveData.FromInventory(inventory),
+                Stats = new StatsSaveData { Health = 17f, Hunger = 13f, Saturation = 8f }
+            };
+            data.BlockEdits.Add(new BlockEditSaveData { X = 4, Y = 65, Z = -8, Block = (int)BlockType.Planks });
+            data.Drops.Add(new DropSaveData { Id = (int)ItemId.Apple, Count = 3, Durability = 0, X = 1f, Y = 66f, Z = 2f });
+            string json = UnityEngine.JsonUtility.ToJson(data);
+            var loaded = UnityEngine.JsonUtility.FromJson<SaveGameData>(json);
+            if (loaded == null)
+            {
+                Check(errors, false, "full save JSON should deserialize");
+                return;
+            }
+            Check(errors, loaded.Seed == data.Seed && loaded.Nickname == data.Nickname,
+                "full save JSON should preserve world and nickname");
+            Check(errors, loaded.Player.Yaw == 45f && loaded.Player.FlyMode && loaded.Stats.Hunger == 13f,
+                "full save JSON should preserve player and survival values");
+            Check(errors, loaded.BlockEdits.Count == 1 && loaded.BlockEdits[0].Block == (int)BlockType.Planks && loaded.Drops.Count == 1,
+                "full save JSON should preserve block edits and drops");
+            var loadedInventory = new Inventory();
+            loaded.Inventory.Restore(loadedInventory);
+            Check(errors, loadedInventory.CountItem(ItemId.Stick) == 12 && loadedInventory.SelectedIndex == 2,
+                "full save JSON should preserve inventory and hotbar selection");
         }
 
         static void TestInventorySerialization(List<string> errors)

@@ -171,6 +171,9 @@ jobs:
           name: LestingCraft-Screenshot
           path: |
             build/StandaloneWindows64/screenshot.png
+            build/StandaloneWindows64/screenshot_survival_inventory.png
+            build/StandaloneWindows64/screenshot_survival_crafting.png
+            build/StandaloneWindows64/screenshot_survival_chat.png
             build/StandaloneWindows64/screenshot_overview.png
             build/StandaloneWindows64/screenshot_water.png
             build/StandaloneWindows64/screenshot_noshadow.png

@@ -328,6 +328,33 @@ namespace LestingCraft
                 Application.Quit(1);
                 yield break;
             }
+            bool uiCapturesOk = true;
+            if (gameplayUI != null)
+            {
+                gameplayUI.OpenInventory();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                uiCapturesOk &= CaptureFrame("screenshot_survival_inventory.png");
+                gameplayUI.ClosePanels();
+
+                gameplayUI.OpenCrafting();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                uiCapturesOk &= CaptureFrame("screenshot_survival_crafting.png");
+                gameplayUI.ClosePanels();
+
+                gameplayUI.OpenChat();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                uiCapturesOk &= CaptureFrame("screenshot_survival_chat.png");
+                gameplayUI.ClosePanels();
+            }
+            if (!uiCapturesOk)
+            {
+                File.WriteAllText("screenshot_status.txt", "FAIL survival UI screenshots");
+                Application.Quit(1);
+                yield break;
+            }
             // Gameplay UI and avatar are intentionally excluded from world
             // acceptance captures; they are tested separately above.
             if (gameplayUI != null && gameplayUI.CanvasRoot != null) gameplayUI.CanvasRoot.gameObject.SetActive(false);

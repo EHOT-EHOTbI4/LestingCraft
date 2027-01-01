@@ -4,6 +4,7 @@ using Unity.Jobs;
 using Unity.Burst;
 using Unity.Mathematics;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 using System;
 using System.Collections.Generic;
 
