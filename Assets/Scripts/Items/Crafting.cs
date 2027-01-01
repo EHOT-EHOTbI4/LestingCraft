@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 
 namespace LestingCraft
 {
@@ -25,6 +26,7 @@ namespace LestingCraft
         public CraftingIngredient[] Ingredients;
     }
 
+    [NoAutoStaticsCleanup]
     public static class RecipeDatabase
     {
         public static readonly CraftingRecipe[] Recipes = Build();

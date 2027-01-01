@@ -329,10 +329,16 @@ namespace LestingCraft
 
         public InventorySlotView FindSlotAt(Vector2 screenPosition)
         {
+            bool modalOpen = (_inventoryRoot != null && _inventoryRoot.activeSelf) ||
+                (_craftingRoot != null && _craftingRoot.activeSelf) ||
+                (_chatRoot != null && _chatRoot.activeSelf) ||
+                (_nicknameRoot != null && _nicknameRoot.activeSelf) ||
+                (_deathRoot != null && _deathRoot.activeSelf);
             for (int i = 0; i < _slotViews.Count; i++)
             {
                 var view = _slotViews[i];
                 if (view == null || !view.gameObject.activeInHierarchy) continue;
+                if (modalOpen && _hudRoot != null && view.transform.IsChildOf(_hudRoot.transform)) continue;
                 if (RectTransformUtility.RectangleContainsScreenPoint((RectTransform)view.transform, screenPosition, null)) return view;
             }
             return null;
@@ -347,5 +353,42 @@ namespace LestingCraft
 
         void OnDamaged(DamageSource source, float amount) { _damageFlash = 0.4f; }
         void OnChatMessage(ChatMessage message) { RefreshChatHistory(); }
+
+        // Runs in the standalone screenshot runner before that runner hides the
+        // HUD. It verifies real UI construction and state transitions, rather
+        // than treating a world-only screenshot as proof of the survival UI.
+        public List<string> RuntimeSmokeTest()
+        {
+            var errors = new List<string>();
+            if (!_built)
+            {
+                errors.Add("Gameplay UI was not built");
+                return errors;
+            }
+            if (Game == null || Inventory == null)
+            {
+                errors.Add("Game or inventory reference is missing");
+                return errors;
+            }
+            int expectedSlots = Inventory.SlotCount + Inventory.HotbarSize + Inventory.EquipmentCount;
+            if (_slotViews.Count != expectedSlots) errors.Add("Unexpected slot view count: " + _slotViews.Count);
+            if (_hudRoot == null || _inventoryRoot == null || _craftingRoot == null ||
+                _chatRoot == null || _nicknameRoot == null || _deathRoot == null) errors.Add("A gameplay panel is missing");
+            if (_chatInput == null || _nicknameInput == null || _chatScroll == null) errors.Add("Chat or nickname input is missing");
+            for (int i = 0; i < _craftGridIcons.Length; i++)
+                if (_craftGridIcons[i] == null || _craftGridCounts[i] == null) errors.Add("Crafting grid is incomplete");
+            if (_craftResultIcon == null || _craftResultCount == null) errors.Add("Crafting result is missing");
+
+            OpenInventory();
+            if (!Game.UIOpen || _inventoryRoot == null || !_inventoryRoot.activeSelf) errors.Add("Inventory did not open");
+            ClosePanels();
+            if (Game.UIOpen) errors.Add("Inventory did not close");
+            OpenCrafting();
+            if (!Game.UIOpen || _craftingRoot == null || !_craftingRoot.activeSelf) errors.Add("Crafting did not open");
+            ClosePanels();
+            if (Game.UIOpen) errors.Add("Crafting did not close");
+            RefreshSlots();
+            return errors;
+        }
     }
 }

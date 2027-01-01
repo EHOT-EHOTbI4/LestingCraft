@@ -5,6 +5,7 @@ using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.EventSystems;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 
@@ -313,9 +314,22 @@ namespace LestingCraft
             // A slightly larger CI-only streaming radius gives the overview a
             // meaningful landscape while normal gameplay keeps ViewDistance=6.
             gm.StartGame(gm.DefaultSeed);
-            // Gameplay UI and avatar are intentionally excluded from world
-            // acceptance captures; they are tested separately in gameplay.
+            // Let Start methods run, then exercise the actual gameplay UI before
+            // hiding it for the world-only acceptance captures.
+            yield return null;
             var gameplayUI = Object.FindAnyObjectByType<GameplayUIManager>();
+            var uiFailures = gameplayUI != null ? gameplayUI.RuntimeSmokeTest() : new List<string> { "GameplayUIManager is missing" };
+            File.WriteAllText("survival_ui_selftest.txt", uiFailures.Count == 0
+                ? "OK gameplay panels, slots, crafting grid and panel state transitions"
+                : "FAIL " + string.Join(" | ", uiFailures.ToArray()));
+            if (uiFailures.Count > 0)
+            {
+                File.WriteAllText("screenshot_status.txt", "FAIL survival UI self tests");
+                Application.Quit(1);
+                yield break;
+            }
+            // Gameplay UI and avatar are intentionally excluded from world
+            // acceptance captures; they are tested separately above.
             if (gameplayUI != null && gameplayUI.CanvasRoot != null) gameplayUI.CanvasRoot.gameObject.SetActive(false);
             var avatar = gm.Player.GetComponent<PlayerAvatar>();
             if (avatar != null) avatar.SetDiagnosticHidden(true);

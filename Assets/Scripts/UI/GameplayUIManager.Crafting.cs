@@ -86,9 +86,14 @@ namespace LestingCraft
             var recipes = Game.Crafting.Search(_recipeQuery, _recipeCategory);
             if (recipes.Count == 0)
             {
+                _selectedRecipeId = null;
+                RefreshRecipeDetails();
                 _ui.Text(_recipeContent, "Ничего не найдено", Vector2.one * 0.5f, Vector2.zero, new Vector2(420f, 42f), 16, UIFactory.MutedColor);
                 return;
             }
+            bool selectionVisible = false;
+            for (int i = 0; i < recipes.Count; i++) if (recipes[i].Id == _selectedRecipeId) selectionVisible = true;
+            if (!selectionVisible) _selectedRecipeId = recipes[0].Id;
             for (int i = 0; i < recipes.Count; i++)
             {
                 var recipe = recipes[i];

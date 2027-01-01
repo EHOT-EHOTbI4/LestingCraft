@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace LestingCraft
 {
@@ -54,6 +55,7 @@ namespace LestingCraft
         public Color color;
     }
 
+    [NoAutoStaticsCleanup]
     public static class ItemDatabase
     {
         public const byte NoBlock = 255;

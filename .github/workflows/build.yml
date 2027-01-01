@@ -124,7 +124,7 @@ jobs:
           }
 
           # Always dump runtime diagnostics before deciding the step result.
-          foreach ($file in @($stdout, $stderr, "build\StandaloneWindows64\screenshot_status.txt", "build\StandaloneWindows64\chunkmanager_error.txt", "build\StandaloneWindows64\texture_error.txt", "build\StandaloneWindows64\shader_error.txt", "build\StandaloneWindows64\mesh_validation.txt", "build\StandaloneWindows64\mesh_upload_validation.txt", "build\StandaloneWindows64\mesh_geometry_validation.txt", "build\StandaloneWindows64\performance_audit.txt", "build\StandaloneWindows64\survival_selftest.txt")) {
+          foreach ($file in @($stdout, $stderr, "build\StandaloneWindows64\screenshot_status.txt", "build\StandaloneWindows64\chunkmanager_error.txt", "build\StandaloneWindows64\texture_error.txt", "build\StandaloneWindows64\shader_error.txt", "build\StandaloneWindows64\mesh_validation.txt", "build\StandaloneWindows64\mesh_upload_validation.txt", "build\StandaloneWindows64\mesh_geometry_validation.txt", "build\StandaloneWindows64\performance_audit.txt", "build\StandaloneWindows64\survival_selftest.txt", "build\StandaloneWindows64\survival_ui_selftest.txt")) {
             if (Test-Path $file) {
               Write-Host "::group::$file"
               Get-Content $file
@@ -149,6 +149,10 @@ jobs:
           $statusOk = Test-Path $statusFile
           if ($statusOk) { $statusOk = (Get-Content $statusFile -Raw).StartsWith("OK ") }
           if (-not $statusOk) { Write-Host "::error::screenshot_status.txt does not report OK"; exit 1 }
+          $uiTestFile = "build\StandaloneWindows64\survival_ui_selftest.txt"
+          $uiTestOk = Test-Path $uiTestFile
+          if ($uiTestOk) { $uiTestOk = (Get-Content $uiTestFile -Raw).StartsWith("OK ") }
+          if (-not $uiTestOk) { Write-Host "::error::survival_ui_selftest.txt does not report OK"; exit 1 }
 
           $shotInBuild = Test-Path "build\StandaloneWindows64\screenshot.png"
           if (-not $shotInBuild -and (Test-Path "screenshot.png")) {
@@ -189,5 +193,6 @@ jobs:
             build/StandaloneWindows64/render_audit.txt
             build/StandaloneWindows64/performance_audit.txt
             build/StandaloneWindows64/survival_selftest.txt
+            build/StandaloneWindows64/survival_ui_selftest.txt
           if-no-files-found: error
           retention-days: 7

@@ -12,6 +12,7 @@ namespace LestingCraft
     // Streams chunks around the player: schedules Burst generation + greedy
     // meshing, builds the three category meshes (opaque / leaf / liquid) per
     // chunk and unloads chunks that fall outside the view radius.
+    [NoAutoStaticsCleanup]
     public class ChunkManager : MonoBehaviour
     {
         [Header("World")]
