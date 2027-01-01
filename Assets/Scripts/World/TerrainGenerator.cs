@@ -333,6 +333,9 @@ namespace LestingCraft
     public struct PlaceTreesJob : IJob
     {
         public const int TreeMargin = 8;
+        // Keep trunks and the densest parts of neighbouring crowns separated.
+        // The search is world-space, so chunk load order cannot change it.
+        public const int TreeSpacing = 4;
         public const float MaxTreeDensity = 0.08f;
         public const float MaxGroundCover = 0.30f;
 
@@ -364,6 +367,7 @@ namespace LestingCraft
 
                     ColumnInfo c = field.GetHeight(wx, wz);
                     if (c.treeType == 0 || c.height <= Constants.SeaLevel + 1 || fr >= c.treeDensity) continue;
+                    if (HasHigherPriorityTree(field, wx, wz, r, seed)) continue;
                     PlaceTree(voxels, W2, D2, H2, lx, lz, c.height,
                         (TreeType)c.treeType, r, (BiomeId)c.biome, chunkX * W, chunkZ * D);
                 }
@@ -408,6 +412,36 @@ namespace LestingCraft
                         lx, lz, c, seed, chunkX * W, chunkZ * D);
                 }
             }
+        }
+
+        // A tree is placed only when no eligible tree with a higher deterministic
+        // priority is close enough to intersect it. Both the rank and the terrain
+        // eligibility are evaluated in world space, making the result independent
+        // of which chunk happens to load first.
+        static bool HasHigherPriorityTree(TerrainField field, int wx, int wz, uint rank, int seed)
+        {
+            for (int dx = -TreeSpacing; dx <= TreeSpacing; dx++)
+            for (int dz = -TreeSpacing; dz <= TreeSpacing; dz++)
+            {
+                if (dx == 0 && dz == 0) continue;
+                if (dx * dx + dz * dz > TreeSpacing * TreeSpacing) continue;
+
+                int nx = wx + dx;
+                int nz = wz + dz;
+                uint otherRank = MathUtil.Hash3(nx, nz, 0, seed + 777);
+                float otherRoll = (float)(otherRank >> 1) / 2147483647f;
+                if (otherRoll >= MaxTreeDensity) continue;
+
+                bool higherPriority = otherRank < rank ||
+                    (otherRank == rank && (nx < wx || (nx == wx && nz < wz)));
+                if (!higherPriority) continue;
+
+                ColumnInfo other = field.GetHeight(nx, nz);
+                if (other.treeType == 0 || other.height <= Constants.SeaLevel + 1 ||
+                    otherRoll >= other.treeDensity) continue;
+                return true;
+            }
+            return false;
         }
 
         static void PlaceGroundDetail(TerrainField field, NativeArray<byte> v,
@@ -484,6 +518,17 @@ namespace LestingCraft
             return v[(x + 1) + W2 * ((z + 1) + D2 * (y + 1))];
         }
 
+        // Trunks must not erase an existing trunk, crown, terrain block or
+        // another solid feature. Spacing handles normal candidates; this guard
+        // also makes overlapping or manually modified columns non-destructive.
+        static void SetTrunk(NativeArray<byte> v, int W2, int D2, int H2,
+            int x, int y, int z, byte wood)
+        {
+            byte existing = GetH(v, W2, D2, H2, x, y, z);
+            if (existing == (byte)BlockType.Air || existing == wood)
+                SetH(v, W2, D2, H2, x, y, z, wood);
+        }
+
         // A deterministic sparse-leaf mask opens the crown without introducing
         // managed state or changing any block's collision category. Only empty
         // voxels are eligible, so trunks and solid terrain are preserved.
@@ -523,7 +568,7 @@ namespace LestingCraft
                 default: return;
             }
 
-            for (int y = ay; y < ay + trunk && y < H2 - 2; y++) SetH(v, W2, D2, H2, ax, y, az, wood);
+            for (int y = ay; y < ay + trunk && y < H2 - 2; y++) SetTrunk(v, W2, D2, H2, ax, y, az, wood);
             int topAy = ay + trunk - 1;
 
             if (t == TreeType.Oak)
