@@ -46,7 +46,7 @@ Workflow запускает `build\StandaloneWindows64\StandaloneWindows64.exe` 
    оставшимся nearby chunks время завершиться.
 5. Останавливает streaming и `Time.timeScale`, фиксирует камеру и скрывает UI.
 6. Снимает gameplay, overview и water кадры, а также diagnostic isolated frames
-   для освещения, листвы, текстур и дуба.
+   для albedo terrain, освещения, листвы, текстур и дуба.
 7. Записывает `screenshot_status.txt`, mesh/render/performance audits и завершает
    приложение с кодом результата.
 
@@ -58,6 +58,7 @@ Workflow запускает `build\StandaloneWindows64\StandaloneWindows64.exe` 
 | Файл | Содержимое |
 |---|---|
 | `screenshot_status.txt` | результат и параметры capture |
+| `diagnostic_terrain_albedo.png` | albedo terrain до lighting и biome tint; листва показана constant color для изоляции |
 | `screenshot_stdout.txt`, `screenshot_stderr.txt` | stdout/stderr процесса |
 | `chunkmanager_error.txt` | ошибка инициализации `ChunkManager` |
 | `texture_error.txt` | ошибка создания текстур |

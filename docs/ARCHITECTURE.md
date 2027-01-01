@@ -79,9 +79,10 @@ roughness, AO, emissive и tint.
 
 `BlockTextureFactory` создаёт procedural `Texture2DArray` для albedo и normal.
 Mip chain создаётся во время generation; текущие настройки — `FilterMode.Bilinear`
-и `anisoLevel = 4`. `MaterialFactory` создаёт материалы для terrain, leaves и
-water/lava. Shader assets сохраняются в проекте, чтобы IL2CPP не удалил их при
-runtime `Shader.Find`.
+и `anisoLevel = 4`. Верхняя grass slice не содержит тёмной почвенной кромки;
+боковые грани terrain читают отдельный dirt slice. `MaterialFactory` создаёт
+материалы для terrain, leaves и water/lava. Shader assets сохраняются в проекте,
+чтобы IL2CPP не удалил их при runtime `Shader.Find`.
 
 ## Освещение
 
