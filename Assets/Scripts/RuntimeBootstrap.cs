@@ -295,6 +295,8 @@ namespace LestingCraft
     // Needs a MonoBehaviour to use StartCoroutine (static classes can't).
     public class ScreenshotRunner : MonoBehaviour
     {
+        bool _lastUICaptureOk;
+
         // This point is deliberately selected from the deterministic height
         // field: it has a dry foreground, nearby water and high terrain in the
         // same view. It is a CI camera location, not a gameplay mechanic.
@@ -332,12 +334,14 @@ namespace LestingCraft
                 menuUI.ShowMainMenu();
                 yield return new WaitForSecondsRealtime(0.5f);
                 Canvas.ForceUpdateCanvases();
-                uiCapturesOk &= CaptureFrame("screenshot_main_menu.png");
+                yield return CaptureUIFrame("screenshot_main_menu.png");
+                uiCapturesOk &= _lastUICaptureOk;
                 menuUI.ShowSettings(false);
                 if (!menuUI.SettingsVisible) uiCapturesOk = false;
                 yield return new WaitForSecondsRealtime(0.3f);
                 Canvas.ForceUpdateCanvases();
-                uiCapturesOk &= CaptureFrame("screenshot_settings.png");
+                yield return CaptureUIFrame("screenshot_settings.png");
+                uiCapturesOk &= _lastUICaptureOk;
                 menuUI.HideSettings();
                 if (menuUI.SettingsVisible) uiCapturesOk = false;
                 yield return new WaitForSecondsRealtime(0.3f);
@@ -407,14 +411,16 @@ namespace LestingCraft
 
                 gameplayUI.OpenInventory();
                 yield return WaitForUIRender();
-                uiCapturesOk &= CaptureFrame("screenshot_survival_inventory.png");
+                yield return CaptureUIFrame("screenshot_survival_inventory.png");
+                uiCapturesOk &= _lastUICaptureOk;
                 File.AppendAllText("ui_capture_state.txt", "inventory " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
                 yield return WaitForUIRender();
 
                 gameplayUI.OpenCrafting();
                 yield return WaitForUIRender();
-                uiCapturesOk &= CaptureFrame("screenshot_survival_crafting.png");
+                yield return CaptureUIFrame("screenshot_survival_crafting.png");
+                uiCapturesOk &= _lastUICaptureOk;
                 File.AppendAllText("ui_capture_state.txt", "crafting " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
                 yield return WaitForUIRender();
@@ -423,7 +429,8 @@ namespace LestingCraft
                     gm.Chat.TrySendLocal("Проверка чата: Привет, мир! → ✓ — ×", "CI");
                 gameplayUI.OpenChat();
                 yield return WaitForUIRender();
-                uiCapturesOk &= CaptureFrame("screenshot_survival_chat.png");
+                yield return CaptureUIFrame("screenshot_survival_chat.png");
+                uiCapturesOk &= _lastUICaptureOk;
                 File.AppendAllText("ui_capture_state.txt", "chat " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
                 yield return WaitForUIRender();
@@ -432,7 +439,8 @@ namespace LestingCraft
                 // target or an old canvas frame in the preceding UI captures.
                 gm.Pause();
                 yield return WaitForUIRender();
-                uiCapturesOk &= CaptureFrame("screenshot_pause.png");
+                yield return CaptureUIFrame("screenshot_pause.png");
+                uiCapturesOk &= _lastUICaptureOk;
                 File.AppendAllText("ui_capture_state.txt", "pause " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gm.Resume();
                 yield return WaitForUIRender();
@@ -987,6 +995,25 @@ namespace LestingCraft
             yield return new WaitForSecondsRealtime(0.15f);
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
+        }
+
+        IEnumerator CaptureUIFrame(string path)
+        {
+            // Manual ReadPixels can retain a previous overlay canvas in the
+            // standalone back buffer. Unity's screenshot path captures the
+            // presented frame, including the current ScreenSpaceOverlay UI.
+            string fullPath = Path.GetFullPath(path);
+            if (File.Exists(fullPath)) File.Delete(fullPath);
+            _lastUICaptureOk = false;
+            ScreenCapture.CaptureScreenshot(fullPath);
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while ((!File.Exists(fullPath) || new FileInfo(fullPath).Length == 0) &&
+                Time.realtimeSinceStartup < deadline)
+                yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            _lastUICaptureOk = File.Exists(fullPath) && new FileInfo(fullPath).Length > 0;
+            if (!_lastUICaptureOk)
+                File.AppendAllText("diagnostic_error.txt", path + ": ScreenCapture did not produce a PNG\n");
         }
 
         static bool CaptureFrame(string path, ChunkManager chunks = null, Camera cam = null)

@@ -125,7 +125,7 @@ jobs:
           }
 
           # Always dump runtime diagnostics before deciding the step result.
-          foreach ($file in @($stdout, $stderr, "build\StandaloneWindows64\screenshot_player.log", "build\StandaloneWindows64\screenshot_status.txt", "build\StandaloneWindows64\chunkmanager_error.txt", "build\StandaloneWindows64\texture_error.txt", "build\StandaloneWindows64\shader_error.txt", "build\StandaloneWindows64\mesh_validation.txt", "build\StandaloneWindows64\mesh_upload_validation.txt", "build\StandaloneWindows64\mesh_geometry_validation.txt", "build\StandaloneWindows64\performance_audit.txt", "build\StandaloneWindows64\survival_selftest.txt", "build\StandaloneWindows64\survival_ui_selftest.txt")) {
+          foreach ($file in @($stdout, $stderr, "build\StandaloneWindows64\screenshot_player.log", "build\StandaloneWindows64\screenshot_status.txt", "build\StandaloneWindows64\ui_capture_state.txt", "build\StandaloneWindows64\chunkmanager_error.txt", "build\StandaloneWindows64\texture_error.txt", "build\StandaloneWindows64\shader_error.txt", "build\StandaloneWindows64\mesh_validation.txt", "build\StandaloneWindows64\mesh_upload_validation.txt", "build\StandaloneWindows64\mesh_geometry_validation.txt", "build\StandaloneWindows64\performance_audit.txt", "build\StandaloneWindows64\survival_selftest.txt", "build\StandaloneWindows64\survival_ui_selftest.txt")) {
             if (Test-Path $file) {
               Write-Host "::group::$file"
               Get-Content $file
