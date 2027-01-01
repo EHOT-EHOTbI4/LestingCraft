@@ -113,7 +113,7 @@ namespace LestingCraft
             light.shadows = LightShadows.Soft;
             // Keep cast shadows readable without turning shaded voxel sides
             // into black patches; the shader supplies additional sky fill.
-            light.shadowStrength = 0.55f;
+            light.shadowStrength = 0.60f;
             light.shadowResolution = LightShadowResolution.High;
             // Positive depth bias and a texel-scaled normal bias prevent the
             // voxel surfaces from shadowing themselves. Negative/near-zero

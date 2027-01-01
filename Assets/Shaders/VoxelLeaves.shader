@@ -247,16 +247,18 @@ Shader "LestingCraft/VoxelLeaves"
                 half NdotL = dot(N, mainLight.direction);
                 // Keep a small two-sided fill for plants, but do not wash out
                 // the directional shading of dense voxel crowns.
-                float wrap = groundDetail ? 0.30 : 0.10;
+                float wrap = groundDetail ? 0.22 : 0.10;
                 half wrappedNdotL = saturate((NdotL + wrap) / (1.0 + wrap));
-                half shadowFloor = groundDetail ? 0.80 : 0.78;
+                half shadowFloor = groundDetail ? 0.72 : 0.78;
                 half leafShadow = lerp(shadowFloor, 1.0, mainLight.shadowAttenuation);
                 half3 diffuse = albedo * mainLight.color * leafShadow * wrappedNdotL;
                 float hemisphere = saturate(N.y * 0.5 + 0.5);
                 float3 skyFill = float3(0.75, 0.85, 1.00);
                 float3 groundFill = float3(0.50, 0.45, 0.38);
-                float ambientStrength = groundDetail ? 0.60 : 0.38;
-                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * ambientStrength;
+                float ambientStrength = groundDetail ? 0.48 : 0.38;
+                float ambientShadowFill = groundDetail
+                    ? lerp(1.35f, 1.0f, saturate(mainLight.shadowAttenuation)) : 1.0f;
+                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * ambientStrength * ambientShadowFill;
                 half backlit = pow(saturate(-NdotL), 1.5);
                 float transmissionStrength = groundDetail ? 0.22 : 0.16;
                 half3 transmitted = albedo * float3(0.35, 0.65, 0.25) *

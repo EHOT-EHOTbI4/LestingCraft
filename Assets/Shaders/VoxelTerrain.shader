@@ -216,10 +216,10 @@ Shader "LestingCraft/VoxelTerrain"
                 float hemisphere = saturate(N.y * 0.5 + 0.5);
                 float3 skyFill = float3(0.62, 0.72, 0.86);
                 float3 groundFill = float3(0.42, 0.36, 0.30);
-                // Keep a readable sky/earth fill in coherent cast shadows.
-                // The previous 0.46 strength turned shaded voxel sides into
-                // near-black patches without removing the shadow itself.
-                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 0.62;
+                // Keep the lit-surface exposure stable and add fill only where
+                // the shadow map actually darkens the directional term.
+                float shadowFill = lerp(1.55f, 1.0f, saturate(mainLight.shadowAttenuation));
+                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 0.48f * shadowFill;
                 float3 viewDir = normalize(GetWorldSpaceViewDir(IN.positionWS));
                 float3 hVec = normalize(mainLight.direction + viewDir);
                 float spec = pow(saturate(dot(N, hVec)), lerp(8.0, 64.0, 1.0 - roughness)) * (1.0 - roughness);
