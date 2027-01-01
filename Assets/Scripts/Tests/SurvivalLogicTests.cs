@@ -26,8 +26,16 @@ namespace LestingCraft
             var inventory = new Inventory();
             inventory.Add(ItemId.Stick, 10);
             var remainder = inventory.Add(new ItemStack(ItemId.Stick, 60));
-            Check(errors, remainder != null && remainder.Count == 6, "stack cap should leave six items over");
-            Check(errors, inventory.CountItem(ItemId.Stick) == 64, "stack cap should produce 64 items");
+            Check(errors, remainder == null && inventory.CountItem(ItemId.Stick) == 70,
+                "stack cap should fill the next slot instead of discarding items");
+            Check(errors, inventory.GetSlot(0).Count == 64 && inventory.GetSlot(1).Count == 6,
+                "stack cap should produce a full stack and a remainder stack");
+
+            var full = new Inventory();
+            for (int i = 0; i < Inventory.SlotCount; i++) full.SetSlot(i, new ItemStack(ItemId.Stick, 64));
+            var overflow = full.Add(new ItemStack(ItemId.Stick, 1));
+            Check(errors, overflow != null && overflow.Count == 1 && full.CountItem(ItemId.Stick) == Inventory.SlotCount * 64,
+                "full inventory should return the unaccepted remainder");
 
             var split = new Inventory();
             split.Add(B(BlockType.Planks), 10);
