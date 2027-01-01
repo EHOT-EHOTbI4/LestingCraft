@@ -81,7 +81,8 @@ namespace LestingCraft
                     font.atlasTextures.Length == 0 || font.atlasTextures[0] == null) return false;
                 if (font.atlasTextures[0].width <= 1 || font.atlasTextures[0].height <= 1) return false;
                 // These characters occur in the HUD and in Russian local chat.
-                return font.HasCharacter('A') && font.HasCharacter('Я') && font.HasCharacter('ё');
+                return font.HasCharacter('A') && font.HasCharacter('Я') && font.HasCharacter('ё') &&
+                    font.HasCharacter('→') && font.HasCharacter('✓') && font.HasCharacter('—') && font.HasCharacter('×');
             }
             catch (System.Exception) { return false; }
         }

@@ -165,7 +165,7 @@ namespace LestingCraft.Editor
             for (int c = 32; c <= 126; c++) characters.Append((char)c);
             for (int c = 160; c <= 255; c++) characters.Append((char)c);
             for (int c = 1024; c <= 1279; c++) characters.Append((char)c);
-            characters.Append("€£¥©®°±×÷–—…“”‘’•№");
+            characters.Append("€£¥©®°±×÷–—…“”‘’•№→←↑↓✓✗✔✖");
             return characters.ToString();
         }
 
@@ -175,7 +175,8 @@ namespace LestingCraft.Editor
                 font.atlasTextures.Length == 0 || font.atlasTextures[0] == null) return false;
             if (font.atlasTextures[0].width <= 1 || font.atlasTextures[0].height <= 1) return false;
             if (font.characterTable == null || font.characterTable.Count < 100) return false;
-            return font.HasCharacter('A') && font.HasCharacter('Я') && font.HasCharacter('ё');
+            return font.HasCharacter('A') && font.HasCharacter('Я') && font.HasCharacter('ё') &&
+                font.HasCharacter('→') && font.HasCharacter('✓') && font.HasCharacter('—') && font.HasCharacter('×');
         }
 
         static void EnsureTmpSettings(TMP_FontAsset fontAsset)

@@ -320,6 +320,11 @@ namespace LestingCraft
             // A slightly larger CI-only streaming radius gives the overview a
             // meaningful landscape while normal gameplay keeps ViewDistance=6.
             gm.StartGame(gm.DefaultSeed);
+            // StartGame starts the menu/HUD fades. Capture only after those
+            // transitions have finished; otherwise the first UI frame can be
+            // recorded halfway through the transition in a standalone player.
+            yield return new WaitForSecondsRealtime(0.5f);
+            Canvas.ForceUpdateCanvases();
             var gameplayUI = Object.FindAnyObjectByType<GameplayUIManager>();
             List<string> uiFailures;
             try
@@ -346,18 +351,23 @@ namespace LestingCraft
             if (gameplayUI != null)
             {
                 gameplayUI.OpenInventory();
+                Canvas.ForceUpdateCanvases();
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
                 uiCapturesOk &= CaptureFrame("screenshot_survival_inventory.png");
                 gameplayUI.ClosePanels();
 
                 gameplayUI.OpenCrafting();
+                Canvas.ForceUpdateCanvases();
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
                 uiCapturesOk &= CaptureFrame("screenshot_survival_crafting.png");
                 gameplayUI.ClosePanels();
 
+                if (gm.Chat != null)
+                    gm.Chat.TrySendLocal("Проверка чата: Привет, мир! → ✓ — ×", "CI");
                 gameplayUI.OpenChat();
+                Canvas.ForceUpdateCanvases();
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
                 uiCapturesOk &= CaptureFrame("screenshot_survival_chat.png");
