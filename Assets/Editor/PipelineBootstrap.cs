@@ -23,6 +23,9 @@ namespace LestingCraft.Editor
         const string SourceFontPath = "Assets/Resources/Fonts/DejaVuSans.ttf";
         const string FontAssetPath = "Assets/Resources/Fonts/DejaVuSansSDF.asset";
         const string TmpSettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
+        const string DefaultStyleSheetPath = "Assets/TextMesh Pro/Resources/Style Sheets/Default Style Sheet.asset";
+        const string LeadingCharactersPath = "Assets/TextMesh Pro/Resources/LineBreaking Leading Characters.txt";
+        const string FollowingCharactersPath = "Assets/TextMesh Pro/Resources/LineBreaking Following Characters.txt";
 
         [InitializeOnLoadMethod]
         static void OnOpenProject()
@@ -118,6 +121,9 @@ namespace LestingCraft.Editor
             // CreateFontAsset is an editor-time operation here. Populate the
             // glyph tables while the asset is dynamic, then bake it to static
             // so the player never has to initialize FontEngine or load a TTF.
+            FontEngine.InitializeFontEngine();
+            if (Shader.Find("TextMeshPro/Mobile/Distance Field") == null)
+                throw new InvalidOperationException("TMP mobile SDF shader is missing from Assets/TextMesh Pro/Shaders");
             var fontAsset = TMP_FontAsset.CreateFontAsset(sourceFont, 90, 9,
                 GlyphRenderMode.SDFAA, 2048, 2048, AtlasPopulationMode.Dynamic, true);
             if (fontAsset == null)
@@ -181,20 +187,31 @@ namespace LestingCraft.Editor
                 settings.name = "TMP Settings";
                 AssetDatabase.CreateAsset(settings, TmpSettingsPath);
             }
+
+            // defaultFontAsset is static in this Unity version. Write serialized
+            // fields on the actual asset so a fresh player loads the same setup.
+            var serialized = new SerializedObject(settings);
             if (fontAsset != null)
-            {
-                // defaultFontAsset is static in this Unity version. Write the
-                // serialized field on the actual asset so the player loads it.
-                var serialized = new SerializedObject(settings);
-                var defaultFont = serialized.FindProperty("m_defaultFontAsset");
-                if (defaultFont == null)
-                    throw new InvalidOperationException("TMP Settings defaultFontAsset field was not found");
-                defaultFont.objectReferenceValue = fontAsset;
-                serialized.ApplyModifiedPropertiesWithoutUndo();
-            }
+                SetSerializedReference(serialized, "m_defaultFontAsset", fontAsset);
+            SetSerializedReference(serialized, "m_defaultStyleSheet",
+                AssetDatabase.LoadAssetAtPath<TMP_StyleSheet>(DefaultStyleSheetPath));
+            SetSerializedReference(serialized, "m_leadingCharacters",
+                AssetDatabase.LoadAssetAtPath<TextAsset>(LeadingCharactersPath));
+            SetSerializedReference(serialized, "m_followingCharacters",
+                AssetDatabase.LoadAssetAtPath<TextAsset>(FollowingCharactersPath));
+            serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
             AssetDatabase.ImportAsset(TmpSettingsPath, ImportAssetOptions.ForceSynchronousImport);
+        }
+
+        static void SetSerializedReference(SerializedObject serialized, string propertyName, UnityEngine.Object value)
+        {
+            if (value == null) return;
+            var property = serialized.FindProperty(propertyName);
+            if (property == null)
+                throw new InvalidOperationException("TMP Settings serialized field was not found: " + propertyName);
+            property.objectReferenceValue = value;
         }
 
         static void EnsureAITextures()
