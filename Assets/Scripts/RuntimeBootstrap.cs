@@ -238,7 +238,6 @@ namespace LestingCraft
             gameplayUI.Interaction = interact;
             gm.GameplayUI = gameplayUI;
             gameplayUIRoot.SetActive(true);
-            gameplayUI.EnsureInitialized();
 
             // initial menu camera position
             menuCamGo.transform.position = new Vector3(0, 60f, 50f);
@@ -315,12 +314,19 @@ namespace LestingCraft
             // A slightly larger CI-only streaming radius gives the overview a
             // meaningful landscape while normal gameplay keeps ViewDistance=6.
             gm.StartGame(gm.DefaultSeed);
-            // Let Start methods run, then exercise the actual gameplay UI before
-            // hiding it for the world-only acceptance captures.
-            yield return null;
             var gameplayUI = Object.FindAnyObjectByType<GameplayUIManager>();
-            if (gameplayUI != null) gameplayUI.EnsureInitialized();
-            var uiFailures = gameplayUI != null ? gameplayUI.RuntimeSmokeTest() : new List<string> { "GameplayUIManager is missing" };
+            List<string> uiFailures;
+            try
+            {
+                // The component is created on an initially inactive root. Do
+                // not rely on Start ordering in a standalone player.
+                if (gameplayUI != null) gameplayUI.EnsureInitialized();
+                uiFailures = gameplayUI != null ? gameplayUI.RuntimeSmokeTest() : new List<string> { "GameplayUIManager is missing" };
+            }
+            catch (System.Exception e)
+            {
+                uiFailures = new List<string> { "UI initialization failed: " + e };
+            }
             File.WriteAllText("survival_ui_selftest.txt", uiFailures.Count == 0
                 ? "OK gameplay panels, slots, crafting grid and panel state transitions"
                 : "FAIL " + string.Join(" | ", uiFailures.ToArray()));

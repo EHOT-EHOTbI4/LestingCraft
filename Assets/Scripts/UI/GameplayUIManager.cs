@@ -374,7 +374,8 @@ namespace LestingCraft
             var errors = new List<string>();
             if (!_built)
             {
-                errors.Add("Gameplay UI was not built");
+                errors.Add("Gameplay UI was not built (canvas=" + (CanvasRoot != null) +
+                    ", game=" + (Game != null) + ", active=" + gameObject.activeInHierarchy + ")");
                 return errors;
             }
             if (Game == null || Inventory == null)
