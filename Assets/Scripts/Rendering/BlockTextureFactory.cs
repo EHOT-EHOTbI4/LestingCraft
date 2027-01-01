@@ -207,11 +207,10 @@ namespace LestingCraft
                     {
                         float grass = (block == BlockType.Grass) ? n1 * 0.6f + n2 * 0.4f : n1 * 0.4f + n2 * 0.6f;
                         col = tint * lerp(0.75f, 1.2f, (grass + 1f) * 0.5f);
-                        if (block == BlockType.Grass)
-                        {
-                            // darker soil tint at the bottom edge for organic contrast
-                            col *= lerp(1.0f, 0.55f, smoothstep(0.75f, 1.0f, v));
-                        }
+                        // Keep the top grass slice free of a baked soil edge.
+                        // Greedy UVs repeat across large faces, so mipmaps would
+                        // average that edge into broad dark patches. The terrain
+                        // shader already samples the dirt slice for side faces.
                         col.a = 1f;
                         nrm = AoNormal(ao, n3, rough);
                     }
