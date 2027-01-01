@@ -72,12 +72,30 @@ Shader "LestingCraft/VoxelTerrain"
             {
                 float3 tn = normalSample * 2.0 - 1.0;
                 tn.xy *= 0.35;
+                // GreedyMesher emits UVs in world-axis order: X faces use
+                // (Z,Y), Y faces use (Z,X), Z faces use (X,Y). The old
+                // cross(N,T) frame swapped or inverted these axes on several
+                // face orientations, making the procedural bump shade the
+                // wrong direction. Keep the frame aligned with the actual UVs.
                 float3 T;
-                if (abs(N.y) > 0.5) T = float3(1, 0, 0);
-                else if (abs(N.x) > 0.5) T = float3(0, 0, 1);
-                else T = float3(1, 0, 0);
+                float3 B;
+                if (abs(N.x) > 0.5)
+                {
+                    T = float3(0, 0, 1);
+                    B = float3(0, 1, 0);
+                }
+                else if (abs(N.y) > 0.5)
+                {
+                    T = float3(0, 0, 1);
+                    B = float3(1, 0, 0);
+                }
+                else
+                {
+                    T = float3(1, 0, 0);
+                    B = float3(0, 1, 0);
+                }
                 T = normalize(T - N * dot(N, T));
-                float3 B = normalize(cross(N, T));
+                B = normalize(B - N * dot(N, B) - T * dot(T, B));
                 return normalize(T * tn.x + B * tn.y + N * tn.z);
             }
 
@@ -198,7 +216,10 @@ Shader "LestingCraft/VoxelTerrain"
                 float hemisphere = saturate(N.y * 0.5 + 0.5);
                 float3 skyFill = float3(0.62, 0.72, 0.86);
                 float3 groundFill = float3(0.42, 0.36, 0.30);
-                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 0.46;
+                // Keep a readable sky/earth fill in coherent cast shadows.
+                // The previous 0.46 strength turned shaded voxel sides into
+                // near-black patches without removing the shadow itself.
+                half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * 0.62;
                 float3 viewDir = normalize(GetWorldSpaceViewDir(IN.positionWS));
                 float3 hVec = normalize(mainLight.direction + viewDir);
                 float spec = pow(saturate(dot(N, hVec)), lerp(8.0, 64.0, 1.0 - roughness)) * (1.0 - roughness);

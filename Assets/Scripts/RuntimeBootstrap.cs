@@ -111,7 +111,9 @@ namespace LestingCraft
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
             light.shadows = LightShadows.Soft;
-            light.shadowStrength = 0.68f;
+            // Keep cast shadows readable without turning shaded voxel sides
+            // into black patches; the shader supplies additional sky fill.
+            light.shadowStrength = 0.55f;
             light.shadowResolution = LightShadowResolution.High;
             // Positive depth bias and a texel-scaled normal bias prevent the
             // voxel surfaces from shadowing themselves. Negative/near-zero
@@ -369,6 +371,21 @@ namespace LestingCraft
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
             CaptureFrame("diagnostic_light_ndotl.png", chunks, cam);
+
+            // Normal and AO captures make the tangent-frame and texture-AO
+            // checks visible in the same camera/settings as the light tests.
+            if (opaqueForLight != null) opaqueForLight.SetFloat("_DiagnosticMode", 3f);
+            if (leafForLight != null) leafForLight.SetFloat("_DiagnosticMode", 3f);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            CaptureFrame("diagnostic_light_normal.png", chunks, cam);
+            if (opaqueForLight != null) opaqueForLight.SetFloat("_DiagnosticMode", 10f);
+            if (leafForLight != null) leafForLight.SetFloat("_DiagnosticMode", 10f);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            CaptureFrame("diagnostic_light_ao.png", chunks, cam);
             if (opaqueForLight != null) opaqueForLight.SetFloat("_DiagnosticMode", oldOpaqueLightMode);
             if (leafForLight != null) leafForLight.SetFloat("_DiagnosticMode", oldLeafLightMode);
             yield return new WaitForEndOfFrame();

@@ -91,12 +91,27 @@ Shader "LestingCraft/VoxelLeaves"
             {
                 float3 tn = normalSample * 2.0 - 1.0;
                 tn.xy *= 0.35;
+                // Match the world-axis UV layout emitted by GreedyMesher for
+                // solid voxel faces. Crossed plant quads do not use this frame.
                 float3 T;
-                if (abs(N.y) > 0.5) T = float3(1, 0, 0);
-                else if (abs(N.x) > 0.5) T = float3(0, 0, 1);
-                else T = float3(1, 0, 0);
+                float3 B;
+                if (abs(N.x) > 0.5)
+                {
+                    T = float3(0, 0, 1);
+                    B = float3(0, 1, 0);
+                }
+                else if (abs(N.y) > 0.5)
+                {
+                    T = float3(0, 0, 1);
+                    B = float3(1, 0, 0);
+                }
+                else
+                {
+                    T = float3(1, 0, 0);
+                    B = float3(0, 1, 0);
+                }
                 T = normalize(T - N * dot(N, T));
-                float3 B = normalize(cross(N, T));
+                B = normalize(B - N * dot(N, B) - T * dot(T, B));
                 return normalize(T * tn.x + B * tn.y + N * tn.z);
             }
 
@@ -174,7 +189,10 @@ Shader "LestingCraft/VoxelLeaves"
                 // Internal cutout faces are single-sided geometry viewed from
                 // either side. Keep their lighting normal facing the viewer.
                 if (!isFront) N = -N;
-                N = PerturbNormal(N, nrm.xyz);
+                // A crossed plant quad has an arbitrary world orientation;
+                // its procedural normal map is not a meaningful tangent-space
+                // surface. Keep the geometric normal for stable blade light.
+                if (!groundDetail) N = PerturbNormal(N, nrm.xyz);
 
                 if (_DiagnosticMode > 22.5 && _DiagnosticMode < 23.5)
                 {
@@ -229,15 +247,15 @@ Shader "LestingCraft/VoxelLeaves"
                 half NdotL = dot(N, mainLight.direction);
                 // Keep a small two-sided fill for plants, but do not wash out
                 // the directional shading of dense voxel crowns.
-                float wrap = groundDetail ? 0.22 : 0.10;
+                float wrap = groundDetail ? 0.30 : 0.10;
                 half wrappedNdotL = saturate((NdotL + wrap) / (1.0 + wrap));
-                half shadowFloor = groundDetail ? 0.72 : 0.78;
+                half shadowFloor = groundDetail ? 0.80 : 0.78;
                 half leafShadow = lerp(shadowFloor, 1.0, mainLight.shadowAttenuation);
                 half3 diffuse = albedo * mainLight.color * leafShadow * wrappedNdotL;
                 float hemisphere = saturate(N.y * 0.5 + 0.5);
                 float3 skyFill = float3(0.75, 0.85, 1.00);
                 float3 groundFill = float3(0.50, 0.45, 0.38);
-                float ambientStrength = groundDetail ? 0.48 : 0.38;
+                float ambientStrength = groundDetail ? 0.60 : 0.38;
                 half3 ambient = albedo * lerp(groundFill, skyFill, hemisphere) * ambientStrength;
                 half backlit = pow(saturate(-NdotL), 1.5);
                 float transmissionStrength = groundDetail ? 0.22 : 0.16;
