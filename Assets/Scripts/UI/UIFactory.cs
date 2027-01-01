@@ -21,7 +21,7 @@ namespace LestingCraft
         public static readonly Color TextColor = new Color(0.91f, 0.94f, 0.98f, 1f);
         public static readonly Color MutedColor = new Color(0.60f, 0.67f, 0.76f, 1f);
         public Sprite WhiteSprite => _whiteSprite;
-        public bool HasFont => _font != null;
+        public bool HasFont => IsFontUsable(_font);
 
         public UIFactory()
         {
@@ -36,56 +36,66 @@ namespace LestingCraft
         public static TMP_FontAsset LoadDefaultFont()
         {
             FontDiagnostic = "";
-            // Use the project font first: it is included in Resources and has
-            // Cyrillic glyphs even when TMP Settings is absent in a player.
+            // The editor bootstrap bakes this asset into Resources. Runtime
+            // must only load it: creating a dynamic TMP font in a player needs
+            // FontEngine and a source Font that are not reliably available.
             try
             {
-                var projectFont = Resources.Load<Font>("Fonts/DejaVuSans");
-                FontDiagnostic += "projectFont=" + (projectFont != null) + ";";
-                if (projectFont != null)
+                var projectAsset = Resources.Load<TMP_FontAsset>("Fonts/DejaVuSansSDF");
+                FontDiagnostic += "projectAsset=" + (projectAsset != null) + ";";
+                if (IsFontUsable(projectAsset))
                 {
-                    var projectAsset = TMP_FontAsset.CreateFontAsset(projectFont);
-                    FontDiagnostic += "projectTmp=" + (projectAsset != null) + ";";
-                    if (projectAsset != null)
-                    {
-                        projectAsset.atlasPopulationMode = AtlasPopulationMode.Dynamic;
-                        return projectAsset;
-                    }
+                    FontDiagnostic += "projectUsable=True;";
+                    return projectAsset;
                 }
+                FontDiagnostic += "projectStatus=" + FontStatus(projectAsset) + ";";
             }
             catch (System.Exception e)
             {
                 FontDiagnostic += "projectError=" + e.GetType().Name + ":" + e.Message + ";";
             }
-            // TMP Settings is optional in a standalone player. Accessing its
-            // defaultFontAsset without settings can throw before fallback code.
+            // TMP Settings is a second reference to the same baked asset, not
+            // a reason to create a font at runtime.
             try
             {
-                var font = TMP_Settings.defaultFontAsset;
-                FontDiagnostic += "settingsFont=" + (font != null) + ";";
-                if (font != null) return font;
+                var settingsFont = TMP_Settings.defaultFontAsset;
+                FontDiagnostic += "settingsFont=" + (settingsFont != null) + ";";
+                if (IsFontUsable(settingsFont)) return settingsFont;
+                FontDiagnostic += "settingsStatus=" + FontStatus(settingsFont) + ";";
             }
             catch (System.Exception e)
             {
                 FontDiagnostic += "settingsError=" + e.GetType().Name + ":" + e.Message + ";";
             }
+            return null;
+        }
+
+        public static bool IsFontUsable(TMP_FontAsset font)
+        {
+            if (font == null) return false;
             try
             {
-                var font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-                FontDiagnostic += "builtinFont=" + (font != null) + ";";
-                if (font != null)
-                {
-                    var asset = TMP_FontAsset.CreateFontAsset(font);
-                    FontDiagnostic += "builtinTmp=" + (asset != null) + ";";
-                    if (asset != null) asset.atlasPopulationMode = AtlasPopulationMode.Dynamic;
-                    return asset;
-                }
+                if (font.material == null || font.atlasTextures == null ||
+                    font.atlasTextures.Length == 0 || font.atlasTextures[0] == null) return false;
+                if (font.atlasTextures[0].width <= 1 || font.atlasTextures[0].height <= 1) return false;
+                // These characters occur in the HUD and in Russian local chat.
+                return font.HasCharacter('A') && font.HasCharacter('Я') && font.HasCharacter('ё');
             }
-            catch (System.Exception e)
+            catch (System.Exception) { return false; }
+        }
+
+        static string FontStatus(TMP_FontAsset font)
+        {
+            if (font == null) return "null";
+            try
             {
-                FontDiagnostic += "builtinError=" + e.GetType().Name + ":" + e.Message + ";";
+                int glyphs = font.characterTable != null ? font.characterTable.Count : -1;
+                int width = font.atlasTextures != null && font.atlasTextures.Length > 0 && font.atlasTextures[0] != null
+                    ? font.atlasTextures[0].width : -1;
+                return "mode=" + font.atlasPopulationMode + ",glyphs=" + glyphs + ",atlas=" + width +
+                    ",material=" + (font.material != null);
             }
-            return null;
+            catch (System.Exception e) { return e.GetType().Name + ":" + e.Message; }
         }
 
         public RectTransform FullRoot(Transform parent, string name)

@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEngine.TextCore.LowLevel;
+using TMPro;
 
 namespace LestingCraft.Editor
 {
@@ -17,6 +20,9 @@ namespace LestingCraft.Editor
         public const string PipelineAssetPath = "Assets/Settings/URP_Pipeline.asset";
         public const string RendererAssetPath = "Assets/UniversalRenderer.asset";
         public const string ScenePath = "Assets/Scenes/Main.unity";
+        const string SourceFontPath = "Assets/Resources/Fonts/DejaVuSans.ttf";
+        const string FontAssetPath = "Assets/Resources/Fonts/DejaVuSansSDF.asset";
+        const string TmpSettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
 
         [InitializeOnLoadMethod]
         static void OnOpenProject()
@@ -65,24 +71,120 @@ namespace LestingCraft.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(PipelineAssetPath));
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             Directory.CreateDirectory(Path.GetDirectoryName("Assets/Resources/LC/Mat_VoxelTerrain.mat"));
+            Directory.CreateDirectory(Path.GetDirectoryName(FontAssetPath));
+            Directory.CreateDirectory(Path.GetDirectoryName(TmpSettingsPath));
         }
 
         static void EnsureFontImportSettings()
         {
-            const string fontPath = "Assets/Resources/Fonts/DejaVuSans.ttf";
-            AssetDatabase.ImportAsset(fontPath, ImportAssetOptions.ForceSynchronousImport);
-            var importer = AssetImporter.GetAtPath(fontPath) as TrueTypeFontImporter;
+            AssetDatabase.ImportAsset(SourceFontPath, ImportAssetOptions.ForceSynchronousImport);
+            var importer = AssetImporter.GetAtPath(SourceFontPath) as TrueTypeFontImporter;
             if (importer == null)
-                throw new InvalidOperationException("TrueType font importer is unavailable for " + fontPath);
-            // TMP can create a dynamic font asset at runtime only when the
-            // source font data is embedded in the imported Font asset.
+                throw new InvalidOperationException("TrueType font importer is unavailable for " + SourceFontPath);
+            // The editor uses the source font to bake a static atlas. Including
+            // its data also makes the import self-contained on clean CI machines.
             importer.includeFontData = true;
             importer.fontTextureCase = FontTextureCase.Dynamic;
             importer.fontRenderingMode = FontRenderingMode.Smooth;
             importer.SaveAndReimport();
-            AssetDatabase.ImportAsset(fontPath, ImportAssetOptions.ForceSynchronousImport);
-            if (AssetDatabase.LoadAssetAtPath<Font>(fontPath) == null)
-                throw new InvalidOperationException("Font asset was not imported: " + fontPath);
+            AssetDatabase.ImportAsset(SourceFontPath, ImportAssetOptions.ForceSynchronousImport);
+            var sourceFont = AssetDatabase.LoadAssetAtPath<Font>(SourceFontPath);
+            if (sourceFont == null)
+                throw new InvalidOperationException("Font asset was not imported: " + SourceFontPath);
+
+            // Make sure TMP has a project settings instance while the editor
+            // bakes the atlas; the default font is assigned immediately after.
+            EnsureTmpSettings(null);
+            TMP_Settings.LoadDefaultSettings();
+            var fontAsset = EnsureProjectFontAsset(sourceFont);
+            EnsureTmpSettings(fontAsset);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            fontAsset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontAssetPath);
+            if (!IsProjectFontUsable(fontAsset))
+                throw new InvalidOperationException("The generated TMP font asset is not usable: " + FontAssetPath);
+        }
+
+        static TMP_FontAsset EnsureProjectFontAsset(Font sourceFont)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontAssetPath);
+            if (IsProjectFontUsable(existing)) return existing;
+            if (existing != null)
+            {
+                AssetDatabase.DeleteAsset(FontAssetPath);
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            }
+
+            // CreateFontAsset is an editor-time operation here. Populate the
+            // glyph tables while the asset is dynamic, then bake it to static
+            // so the player never has to initialize FontEngine or load a TTF.
+            var fontAsset = TMP_FontAsset.CreateFontAsset(sourceFont, 90, 9,
+                GlyphRenderMode.SDFAA, 2048, 2048, AtlasPopulationMode.Dynamic, true);
+            if (fontAsset == null)
+                throw new InvalidOperationException("TMP could not create a font asset from " + SourceFontPath);
+
+            string characters = RequiredFontCharacters();
+            fontAsset.TryAddCharacters(characters, out string missingCharacters);
+            if (!string.IsNullOrEmpty(missingCharacters))
+                Debug.LogWarning("[LestingCraft] TMP font characters not present: " + missingCharacters);
+            fontAsset.atlasPopulationMode = AtlasPopulationMode.Static;
+            fontAsset.name = "DejaVuSans SDF";
+            if (fontAsset.material != null) fontAsset.material.name = "DejaVuSans SDF Material";
+            if (fontAsset.atlasTextures != null)
+                for (int i = 0; i < fontAsset.atlasTextures.Length; i++)
+                    if (fontAsset.atlasTextures[i] != null)
+                        fontAsset.atlasTextures[i].name = "DejaVuSans Atlas " + i;
+
+            if (!IsProjectFontUsable(fontAsset))
+                throw new InvalidOperationException("TMP font atlas generation did not produce usable glyphs");
+
+            AssetDatabase.CreateAsset(fontAsset, FontAssetPath);
+            if (fontAsset.material != null && !EditorUtility.IsPersistent(fontAsset.material))
+                AssetDatabase.AddObjectToAsset(fontAsset.material, fontAsset);
+            if (fontAsset.atlasTextures != null)
+                foreach (var atlas in fontAsset.atlasTextures)
+                    if (atlas != null && !EditorUtility.IsPersistent(atlas))
+                        AssetDatabase.AddObjectToAsset(atlas, fontAsset);
+            EditorUtility.SetDirty(fontAsset);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.ImportAsset(FontAssetPath, ImportAssetOptions.ForceSynchronousImport);
+            return AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontAssetPath);
+        }
+
+        static string RequiredFontCharacters()
+        {
+            // Basic Latin, Latin-1 and Cyrillic cover the game UI and local
+            // Russian/English chat. Keep the set deterministic for CI builds.
+            var characters = new StringBuilder();
+            for (int c = 32; c <= 126; c++) characters.Append((char)c);
+            for (int c = 160; c <= 255; c++) characters.Append((char)c);
+            for (int c = 1024; c <= 1279; c++) characters.Append((char)c);
+            characters.Append("€£¥©®°±×÷–—…“”‘’•№");
+            return characters.ToString();
+        }
+
+        static bool IsProjectFontUsable(TMP_FontAsset font)
+        {
+            if (font == null || font.material == null || font.atlasTextures == null ||
+                font.atlasTextures.Length == 0 || font.atlasTextures[0] == null) return false;
+            if (font.atlasTextures[0].width <= 1 || font.atlasTextures[0].height <= 1) return false;
+            if (font.characterTable == null || font.characterTable.Count < 100) return false;
+            return font.HasCharacter('A') && font.HasCharacter('Я') && font.HasCharacter('ё');
+        }
+
+        static void EnsureTmpSettings(TMP_FontAsset fontAsset)
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<TMP_Settings>(TmpSettingsPath);
+            if (settings == null)
+            {
+                settings = ScriptableObject.CreateInstance<TMP_Settings>();
+                settings.name = "TMP Settings";
+                AssetDatabase.CreateAsset(settings, TmpSettingsPath);
+            }
+            if (fontAsset != null) settings.defaultFontAsset = fontAsset;
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.ImportAsset(TmpSettingsPath, ImportAssetOptions.ForceSynchronousImport);
         }
 
         static void EnsureAITextures()

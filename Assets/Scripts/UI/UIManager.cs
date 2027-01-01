@@ -84,7 +84,8 @@ namespace LestingCraft
             _font = UIFactory.LoadDefaultFont();
             if (_font != null)
             {
-                _font.atlasPopulationMode = AtlasPopulationMode.Dynamic;
+                // Keep the editor-baked atlas mode. Switching a static asset
+                // to Dynamic here would make the player need its source Font.
                 foreach (var tm in _allTexts)
                     if (tm != null) tm.font = _font;
                 if (_seedInput != null && _seedInput.textComponent != null)

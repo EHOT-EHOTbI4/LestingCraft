@@ -389,10 +389,12 @@ namespace LestingCraft
                 _chatRoot == null || _nicknameRoot == null || _deathRoot == null) errors.Add("A gameplay panel is missing");
             if (_chatInput == null || _nicknameInput == null || _chatScroll == null) errors.Add("Chat or nickname input is missing");
             if (_ui == null || !_ui.HasFont) errors.Add("UI font is missing (" + UIFactory.FontDiagnostic + ")");
-            if (_selectedLabel != null && _selectedLabel.font == null) errors.Add("HUD text font is missing");
-            if (_recipeTitle != null && _recipeTitle.font == null) errors.Add("Crafting text font is missing");
-            if (_chatInput != null && _chatInput.textComponent != null && _chatInput.textComponent.font == null)
-                errors.Add("Chat input font is missing");
+            if (_selectedLabel != null && !UIFactory.IsFontUsable(_selectedLabel.font))
+                errors.Add("HUD text font is missing or invalid");
+            if (_recipeTitle != null && !UIFactory.IsFontUsable(_recipeTitle.font))
+                errors.Add("Crafting text font is missing or invalid");
+            if (_chatInput != null && _chatInput.textComponent != null && !UIFactory.IsFontUsable(_chatInput.textComponent.font))
+                errors.Add("Chat input font is missing or invalid");
             for (int i = 0; i < _craftGridIcons.Length; i++)
                 if (_craftGridIcons[i] == null || _craftGridCounts[i] == null) errors.Add("Crafting grid is incomplete");
             if (_craftResultIcon == null || _craftResultCount == null) errors.Add("Crafting result is missing");
