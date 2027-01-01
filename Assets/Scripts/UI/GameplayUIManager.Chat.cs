@@ -57,7 +57,6 @@ namespace LestingCraft
                 var text = _ui.Text(_chatContent, value, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(680f, 42f), 14,
                     message.Kind == ChatMessageKind.System ? UIFactory.AccentColor : UIFactory.TextColor, TextAlignmentOptions.Left);
                 text.overflowMode = TextOverflowModes.Overflow;
-                text.enableWordWrapping = true;
                 var layout = text.gameObject.AddComponent<LayoutElement>();
                 layout.preferredHeight = Mathf.Max(42f, 18f * Mathf.CeilToInt(value.Length / 82f));
             }
