@@ -18,9 +18,13 @@ namespace LestingCraft
         public bool MeshQueued { get; set; }
 
         public NativeArray<byte> Voxels;
-        // Biome ID per haloed column, written by GenerateChunkJob. Kept as
-        // generation data; it is not interpolated onto terrain mesh vertices.
+        // Biome ID per haloed column, written by GenerateChunkJob. Meshing can
+        // reuse it for tinting instead of evaluating the terrain field again.
         public NativeArray<byte> BiomeIds;
+
+        // Visual-only biome tint samples in haloed column space. These are
+        // mesh colors, not voxel data, and never affect collision or streaming.
+        public Color[] BiomeColors;
 
         // haloed dims
         public int HaloWidth => Constants.ChunkWidth + 2;
