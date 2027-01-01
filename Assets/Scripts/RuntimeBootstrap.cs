@@ -111,7 +111,10 @@ namespace LestingCraft
             rect.sizeDelta = Vector2.zero;
             var canvas = uiRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            uiRoot.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            var uiScaler = uiRoot.AddComponent<CanvasScaler>();
+            uiScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            uiScaler.referenceResolution = new Vector2(1280f, 720f);
+            uiScaler.matchWidthOrHeight = 0.5f;
             uiRoot.AddComponent<GraphicRaycaster>();
             if (Object.FindAnyObjectByType<EventSystem>() == null)
             {
@@ -229,7 +232,10 @@ namespace LestingCraft
             var gameplayCanvas = gameplayUIRoot.AddComponent<Canvas>();
             gameplayCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
             gameplayCanvas.sortingOrder = 10;
-            gameplayUIRoot.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            var gameplayScaler = gameplayUIRoot.AddComponent<CanvasScaler>();
+            gameplayScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            gameplayScaler.referenceResolution = new Vector2(1280f, 720f);
+            gameplayScaler.matchWidthOrHeight = 0.5f;
             gameplayUIRoot.AddComponent<GraphicRaycaster>();
             var gameplayUI = gameplayUIRoot.AddComponent<GameplayUIManager>();
             gameplayUI.CanvasRoot = gameplayRect;

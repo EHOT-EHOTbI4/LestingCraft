@@ -21,6 +21,7 @@ namespace LestingCraft
         public static readonly Color TextColor = new Color(0.91f, 0.94f, 0.98f, 1f);
         public static readonly Color MutedColor = new Color(0.60f, 0.67f, 0.76f, 1f);
         public Sprite WhiteSprite => _whiteSprite;
+        public bool HasFont => _font != null;
 
         public UIFactory()
         {
@@ -32,6 +33,22 @@ namespace LestingCraft
 
         public static TMP_FontAsset LoadDefaultFont()
         {
+            // Use the project font first: it is included in Resources and has
+            // Cyrillic glyphs even when TMP Settings is absent in a player.
+            try
+            {
+                var projectFont = Resources.Load<Font>("Fonts/DejaVuSans");
+                if (projectFont != null)
+                {
+                    var projectAsset = TMP_FontAsset.CreateFontAsset(projectFont);
+                    if (projectAsset != null)
+                    {
+                        projectAsset.atlasPopulationMode = AtlasPopulationMode.Dynamic;
+                        return projectAsset;
+                    }
+                }
+            }
+            catch (System.Exception) { }
             // TMP Settings is optional in a standalone player. Accessing its
             // defaultFontAsset without settings can throw before fallback code.
             try
@@ -43,7 +60,12 @@ namespace LestingCraft
             try
             {
                 var font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-                if (font != null) return TMP_FontAsset.CreateFontAsset(font);
+                if (font != null)
+                {
+                    var asset = TMP_FontAsset.CreateFontAsset(font);
+                    if (asset != null) asset.atlasPopulationMode = AtlasPopulationMode.Dynamic;
+                    return asset;
+                }
             }
             catch (System.Exception) { }
             return null;
