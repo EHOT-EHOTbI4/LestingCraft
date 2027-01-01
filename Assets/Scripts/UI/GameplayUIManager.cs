@@ -77,10 +77,7 @@ namespace LestingCraft
                 if (_hudRoot != null) _hudRoot.SetActive(false);
                 return;
             }
-            // Keep the HUD for Minecraft-like chat, but hide it behind the
-            // other modal panels so slots, help text and stats do not overlap.
-            bool chatVisible = _chatRoot != null && _chatRoot.activeSelf;
-            if (_hudRoot != null) _hudRoot.SetActive(!Game.UIOpen || chatVisible);
+            SyncHudVisibility();
             if (Survival != null && Survival.Stats.IsDead) ShowDeath();
             HandleInput();
             RefreshHud();
@@ -98,6 +95,21 @@ namespace LestingCraft
             }
             if (_tooltip != null && _tooltip.activeSelf) PositionTooltip();
             if (_dragSource != null && _dragIcon != null) _dragIcon.transform.position = Input.mousePosition;
+        }
+
+        void SyncHudVisibility()
+        {
+            if (_hudRoot == null || Game == null) return;
+            if (Game.State != GameManager.GameState.Playing)
+            {
+                _hudRoot.SetActive(false);
+                return;
+            }
+            // Chat is the only gameplay panel that keeps the HUD visible.
+            // Synchronize here as well as in Update so a modal never leaves a
+            // one-frame strip of hearts, armor or hotbar around its edges.
+            bool chatVisible = _chatRoot != null && _chatRoot.activeSelf;
+            _hudRoot.SetActive(!Game.UIOpen || chatVisible);
         }
 
         void HandleInput()
@@ -145,6 +157,8 @@ namespace LestingCraft
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             panel.SetActive(true);
             Game.SetUIOpen(true);
+            SyncHudVisibility();
+            Canvas.ForceUpdateCanvases();
             var audio = FindAnyObjectByType<GameAudio>();
             if (audio != null) audio.PlayUI("open");
         }
@@ -152,12 +166,15 @@ namespace LestingCraft
         public void ClosePanels()
         {
             HideAllPanels();
+            SyncHudVisibility();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             if (Game != null && Game.State == GameManager.GameState.Playing && (Player == null || !Player.Dead))
             {
                 Game.SuppressPauseForFrame();
                 Game.SetUIOpen(false);
             }
+            SyncHudVisibility();
+            Canvas.ForceUpdateCanvases();
             var audio = FindAnyObjectByType<GameAudio>();
             if (audio != null) audio.PlayUI("close");
         }
@@ -377,6 +394,17 @@ namespace LestingCraft
 
         void OnDamaged(DamageSource source, float amount) { _damageFlash = 0.4f; }
         void OnChatMessage(ChatMessage message) { RefreshChatHistory(); }
+
+        public string RuntimeStateDiagnostic()
+        {
+            return "state=" + (Game != null ? Game.State.ToString() : "null") +
+                ",uiOpen=" + (Game != null && Game.UIOpen) +
+                ",hud=" + (_hudRoot != null && _hudRoot.activeSelf) +
+                ",inventory=" + (_inventoryRoot != null && _inventoryRoot.activeSelf) +
+                ",crafting=" + (_craftingRoot != null && _craftingRoot.activeSelf) +
+                ",chat=" + (_chatRoot != null && _chatRoot.activeSelf) +
+                ",built=" + _built;
+        }
 
         // Runs in the standalone screenshot runner before that runner hides the
         // HUD. It verifies real UI construction and state transitions, rather

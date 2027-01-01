@@ -318,6 +318,7 @@ namespace LestingCraft
             }
 
             bool uiCapturesOk = true;
+            File.WriteAllText("ui_capture_state.txt", "");
             var menuUI = Object.FindAnyObjectByType<UIManager>();
             if (menuUI != null)
             {
@@ -401,6 +402,7 @@ namespace LestingCraft
                 yield return new WaitForSecondsRealtime(0.3f);
                 Canvas.ForceUpdateCanvases();
                 uiCapturesOk &= CaptureFrame("screenshot_pause.png");
+                File.AppendAllText("ui_capture_state.txt", "pause " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gm.Resume();
                 yield return new WaitForSecondsRealtime(0.3f);
 
@@ -408,15 +410,23 @@ namespace LestingCraft
                 Canvas.ForceUpdateCanvases();
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
+                Canvas.ForceUpdateCanvases();
                 uiCapturesOk &= CaptureFrame("screenshot_survival_inventory.png");
+                File.AppendAllText("ui_capture_state.txt", "inventory " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
+                Canvas.ForceUpdateCanvases();
+                yield return new WaitForEndOfFrame();
 
                 gameplayUI.OpenCrafting();
                 Canvas.ForceUpdateCanvases();
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
+                Canvas.ForceUpdateCanvases();
                 uiCapturesOk &= CaptureFrame("screenshot_survival_crafting.png");
+                File.AppendAllText("ui_capture_state.txt", "crafting " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
+                Canvas.ForceUpdateCanvases();
+                yield return new WaitForEndOfFrame();
 
                 if (gm.Chat != null)
                     gm.Chat.TrySendLocal("Проверка чата: Привет, мир! → ✓ — ×", "CI");
@@ -424,8 +434,12 @@ namespace LestingCraft
                 Canvas.ForceUpdateCanvases();
                 yield return new WaitForEndOfFrame();
                 yield return new WaitForEndOfFrame();
+                Canvas.ForceUpdateCanvases();
                 uiCapturesOk &= CaptureFrame("screenshot_survival_chat.png");
+                File.AppendAllText("ui_capture_state.txt", "chat " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
+                Canvas.ForceUpdateCanvases();
+                yield return new WaitForEndOfFrame();
             }
             if (!uiCapturesOk)
             {

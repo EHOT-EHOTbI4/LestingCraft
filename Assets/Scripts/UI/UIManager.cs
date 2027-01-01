@@ -492,12 +492,12 @@ namespace LestingCraft
             r.sizeDelta = size;
             var img = go.GetComponent<Image>();
             img.sprite = _roundedWhite;
-            // ColorTint multiplies the graphic color. Keep the graphic white
-            // so the button's normal/highlight colors are not applied twice.
-            img.color = Color.white;
+            img.color = color;
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
-            btn.transition = Selectable.Transition.ColorTint;
+            // Use the explicit translucent fill. ColorTint can multiply the
+            // fill twice in some standalone/UI rasterizer combinations.
+            btn.transition = Selectable.Transition.None;
             btn.colors = new ColorBlock
             {
                 normalColor = color,

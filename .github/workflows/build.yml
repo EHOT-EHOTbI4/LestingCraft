@@ -201,5 +201,6 @@ jobs:
             build/StandaloneWindows64/performance_audit.txt
             build/StandaloneWindows64/survival_selftest.txt
             build/StandaloneWindows64/survival_ui_selftest.txt
+            build/StandaloneWindows64/ui_capture_state.txt
           if-no-files-found: error
           retention-days: 7

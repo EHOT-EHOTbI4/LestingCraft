@@ -177,12 +177,11 @@ namespace LestingCraft
             color = new Color(color.r, color.g, color.b, Mathf.Min(color.a, 0.82f));
             var rect = Rect(parent, "Button_" + label, anchor, position, size);
             var image = rect.gameObject.AddComponent<Image>();
-            // ColorTint multiplies the graphic color; white avoids applying
-            // the button color twice and keeps translucent buttons visible.
-            image.sprite = _slotSprite; image.color = Color.white; image.raycastTarget = true;
+            image.sprite = _slotSprite; image.color = color; image.raycastTarget = true;
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
-            button.transition = Selectable.Transition.ColorTint;
+            // Keep the explicit fill instead of relying on a second color tint.
+            button.transition = Selectable.Transition.None;
             button.colors = new ColorBlock
             {
                 normalColor = color,
