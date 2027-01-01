@@ -81,14 +81,7 @@ namespace LestingCraft
         void EnsureFont()
         {
             if (_font != null) return;
-            _font = TMP_Settings.defaultFontAsset;
-            if (_font == null)
-            {
-                // The built-in font is available in standalone players, unlike
-                // an OS-font lookup on a headless CI machine.
-                var font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-                if (font != null) _font = TMP_FontAsset.CreateFontAsset(font);
-            }
+            _font = UIFactory.LoadDefaultFont();
             if (_font != null)
             {
                 _font.atlasPopulationMode = AtlasPopulationMode.Dynamic;

@@ -27,12 +27,26 @@ namespace LestingCraft
             _panelSprite = MakeRounded(128, 22, Color.white);
             _slotSprite = MakeRounded(64, 10, Color.white);
             _whiteSprite = MakeRounded(32, 4, Color.white);
-            _font = TMP_Settings.defaultFontAsset;
-            if (_font == null)
+            _font = LoadDefaultFont();
+        }
+
+        public static TMP_FontAsset LoadDefaultFont()
+        {
+            // TMP Settings is optional in a standalone player. Accessing its
+            // defaultFontAsset without settings can throw before fallback code.
+            try
+            {
+                var font = TMP_Settings.defaultFontAsset;
+                if (font != null) return font;
+            }
+            catch (System.Exception) { }
+            try
             {
                 var font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-                if (font != null) _font = TMP_FontAsset.CreateFontAsset(font);
+                if (font != null) return TMP_FontAsset.CreateFontAsset(font);
             }
+            catch (System.Exception) { }
+            return null;
         }
 
         public RectTransform FullRoot(Transform parent, string name)
