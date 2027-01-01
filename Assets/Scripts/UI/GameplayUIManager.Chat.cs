@@ -81,7 +81,7 @@ namespace LestingCraft
         void BuildNicknamePanel()
         {
             _nicknameRoot = _ui.FullRoot(CanvasRoot, "NicknamePanel").gameObject;
-            var dim = _ui.Image(_nicknameRoot.transform, "Dim", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0f, 0f, 0f, 0.32f));
+            var dim = _ui.Image(_nicknameRoot.transform, "Dim", null, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0f, 0f, 0f, 0.32f));
             var dimRect = (RectTransform)dim.transform;
             dimRect.anchorMin = Vector2.zero; dimRect.anchorMax = Vector2.one; dimRect.offsetMin = Vector2.zero; dimRect.offsetMax = Vector2.zero;
             dim.raycastTarget = true;
@@ -115,7 +115,7 @@ namespace LestingCraft
         void BuildDeathPanel()
         {
             _deathRoot = _ui.FullRoot(CanvasRoot, "DeathPanel").gameObject;
-            var dim = _ui.Image(_deathRoot.transform, "Dim", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0.16f, 0.015f, 0.025f, 0.42f));
+            var dim = _ui.Image(_deathRoot.transform, "Dim", null, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0.16f, 0.015f, 0.025f, 0.42f));
             var dimRect = (RectTransform)dim.transform;
             dimRect.anchorMin = Vector2.zero; dimRect.anchorMax = Vector2.one; dimRect.offsetMin = Vector2.zero; dimRect.offsetMax = Vector2.zero;
             dim.raycastTarget = true;

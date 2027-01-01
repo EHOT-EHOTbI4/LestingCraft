@@ -27,9 +27,9 @@ namespace LestingCraft
 
         public UIFactory()
         {
-            _panelSprite = MakeRounded(128, 22, Color.white);
-            _slotSprite = MakeRounded(64, 10, Color.white);
-            _whiteSprite = MakeRounded(32, 4, Color.white);
+            _panelSprite = MakeRounded(128, 6, Color.white);
+            _slotSprite = MakeRounded(64, 6, Color.white);
+            _whiteSprite = MakeRounded(32, 2, Color.white);
             _font = LoadDefaultFont();
         }
 
@@ -177,7 +177,9 @@ namespace LestingCraft
             color = new Color(color.r, color.g, color.b, Mathf.Min(color.a, 0.82f));
             var rect = Rect(parent, "Button_" + label, anchor, position, size);
             var image = rect.gameObject.AddComponent<Image>();
-            image.sprite = _slotSprite; image.color = color; image.raycastTarget = true;
+            // ColorTint multiplies the graphic color; white avoids applying
+            // the button color twice and keeps translucent buttons visible.
+            image.sprite = _slotSprite; image.color = Color.white; image.raycastTarget = true;
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.transition = Selectable.Transition.ColorTint;

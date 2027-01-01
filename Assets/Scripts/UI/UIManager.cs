@@ -101,8 +101,8 @@ namespace LestingCraft
         // ---------- sprites ----------
         void BuildSprites()
         {
-            _roundedWhite = MakeRoundedSprite(128, 24, Color.white);
-            _roundedDark = MakeRoundedSprite(128, 24, new Color(0.12f, 0.14f, 0.20f, 0.75f));
+            _roundedWhite = MakeRoundedSprite(128, 6, Color.white);
+            _roundedDark = MakeRoundedSprite(128, 6, new Color(0.12f, 0.14f, 0.20f, 0.75f));
         }
 
         Sprite MakeRoundedSprite(int size, int radius, Color color)
@@ -179,7 +179,7 @@ namespace LestingCraft
             shadeRect.anchorMin = Vector2.zero; shadeRect.anchorMax = Vector2.one;
             shadeRect.offsetMin = Vector2.zero; shadeRect.offsetMax = Vector2.zero;
             var shade = shadeGo.GetComponent<Image>();
-            shade.sprite = _roundedWhite;
+            shade.sprite = null;
             shade.color = new Color(0.008f, 0.018f, 0.035f, 0.20f);
             shade.raycastTarget = false;
 
@@ -429,7 +429,9 @@ namespace LestingCraft
             var r = (RectTransform)go.transform;
             r.anchorMin = anchor; r.anchorMax = anchor;
             r.pivot = align == TextAlignment.Left ? new Vector2(0, 1) : new Vector2(0.5f, 0.5f);
-            r.sizeDelta = new Vector2(400, 40);
+            // TMP needs enough vertical room for large titles; a fixed 40 px
+            // rect made 34–40 px headings render as empty ellipsis boxes.
+            r.sizeDelta = new Vector2(400, Mathf.Max(40f, size * 1.5f));
             r.anchoredPosition = offset;
             var tm = go.GetComponent<TMP_Text>();
             tm.text = text;
@@ -490,7 +492,9 @@ namespace LestingCraft
             r.sizeDelta = size;
             var img = go.GetComponent<Image>();
             img.sprite = _roundedWhite;
-            img.color = color;
+            // ColorTint multiplies the graphic color. Keep the graphic white
+            // so the button's normal/highlight colors are not applied twice.
+            img.color = Color.white;
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
             btn.transition = Selectable.Transition.ColorTint;

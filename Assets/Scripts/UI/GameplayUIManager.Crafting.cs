@@ -21,7 +21,7 @@ namespace LestingCraft
         void BuildCraftingPanel()
         {
             _craftingRoot = _ui.FullRoot(CanvasRoot, "CraftingPanel").gameObject;
-            var dim = _ui.Image(_craftingRoot.transform, "Dim", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0f, 0f, 0f, 0.34f));
+            var dim = _ui.Image(_craftingRoot.transform, "Dim", null, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0f, 0f, 0f, 0.34f));
             var dimRect = (RectTransform)dim.transform;
             dimRect.anchorMin = Vector2.zero; dimRect.anchorMax = Vector2.one; dimRect.offsetMin = Vector2.zero; dimRect.offsetMax = Vector2.zero;
             dim.raycastTarget = true;

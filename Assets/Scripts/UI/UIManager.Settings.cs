@@ -27,7 +27,8 @@ namespace LestingCraft
             dimRect.anchorMin = Vector2.zero; dimRect.anchorMax = Vector2.one;
             dimRect.offsetMin = Vector2.zero; dimRect.offsetMax = Vector2.zero;
             var dim = dimGo.GetComponent<Image>();
-            dim.sprite = _roundedWhite;
+            // No sprite: a full-screen dimmer must not have rounded corners.
+            dim.sprite = null;
             dim.color = new Color(0.005f, 0.012f, 0.025f, 0.46f);
             dim.raycastTarget = true;
 

@@ -368,6 +368,35 @@ namespace LestingCraft
             }
             if (gameplayUI != null)
             {
+                // UI acceptance captures need a terrain view too. Use the
+                // menu camera as a stable CI camera while the player is paused
+                // or a gameplay panel temporarily releases the cursor.
+                float uiWorldWait = 0f;
+                while (!gm.WorldReady && uiWorldWait < 10f)
+                {
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    uiWorldWait += 0.5f;
+                }
+                var playerCamera = gm.Player.ActiveCamera;
+                var uiCamera = gm.MenuCamera != null ? gm.MenuCamera : playerCamera;
+                if (uiCamera != null)
+                {
+                    if (gm.MenuCamera != null && playerCamera != null) playerCamera.enabled = false;
+                    uiCamera.enabled = true;
+                    Vector3 uiSpawn = gm.Player.transform.position;
+                    int uiSurface = chunks.GetSurfaceHeight(Mathf.FloorToInt(uiSpawn.x), Mathf.FloorToInt(uiSpawn.z));
+                    float uiEyeY = uiSurface > 0 ? uiSurface + 1.62f : uiSpawn.y + 1.62f;
+                    Vector3 uiPosition = new Vector3(uiSpawn.x, uiEyeY, uiSpawn.z);
+                    uiCamera.transform.position = uiPosition;
+                    uiCamera.transform.LookAt(new Vector3(uiSpawn.x + 32f, uiEyeY - 5f, uiSpawn.z - 24f));
+                    if (playerCamera != null && playerCamera != uiCamera)
+                    {
+                        playerCamera.transform.position = uiPosition;
+                        playerCamera.transform.rotation = uiCamera.transform.rotation;
+                    }
+                }
+                else uiCapturesOk = false;
+
                 gm.Pause();
                 yield return new WaitForSecondsRealtime(0.3f);
                 Canvas.ForceUpdateCanvases();

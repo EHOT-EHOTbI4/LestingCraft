@@ -251,7 +251,7 @@ namespace LestingCraft
             _armorIcon = _ui.Image(_hudRoot.transform, "ArmorIcon", _icons.GetArmor(), new Vector2(0f, 0f), new Vector2(25f, 67f), new Vector2(27f, 27f), Color.white);
             _armorLabel = _ui.Text(_hudRoot.transform, "", new Vector2(0f, 0f), new Vector2(61f, 67f), new Vector2(48f, 22f), 14, UIFactory.TextColor, TextAlignmentOptions.Left);
             _statusText = _ui.Text(_hudRoot.transform, "", new Vector2(0.5f, 0.5f), new Vector2(0f, 155f), new Vector2(560f, 30f), 16, UIFactory.AccentColor);
-            _damageOverlay = _ui.Image(_hudRoot.transform, "DamageFlash", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0.65f, 0.03f, 0.05f, 0f));
+            _damageOverlay = _ui.Image(_hudRoot.transform, "DamageFlash", null, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0.65f, 0.03f, 0.05f, 0f));
             var damageRect = (RectTransform)_damageOverlay.transform;
             damageRect.anchorMin = Vector2.zero; damageRect.anchorMax = Vector2.one; damageRect.offsetMin = Vector2.zero; damageRect.offsetMax = Vector2.zero;
             _ui.Image(_hudRoot.transform, "Crosshair", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(4f, 4f), new Color(1f, 1f, 1f, 0.75f));
