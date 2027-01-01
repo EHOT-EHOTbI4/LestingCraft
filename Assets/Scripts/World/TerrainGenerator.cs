@@ -48,13 +48,22 @@ namespace LestingCraft
             float ero = MathUtil.Fbm2D(wx * 0.0031f + 900f, wz * 0.0031f + 900f, seed + 44, 4);
             float temp = MathUtil.Fbm2D(wx * 0.00085f + 1000f, wz * 0.00085f + 1000f, seed + 11, 3);
             float moist = MathUtil.Fbm2D(wx * 0.00085f + 2000f, wz * 0.00085f + 2000f, seed + 22, 3);
+            float shoreNoise = MathUtil.Fbm2D(wx * 0.075f + 1500f, wz * 0.075f + 1500f, seed + 161, 2);
+            float beachWidth = max(0.75f, 2.0f + shoreNoise * 1.5f);
+
+            // Domain warping uses the already evaluated continental fields, so
+            // it adds no noise-octave cost. It breaks the regular value-noise
+            // grid into less predictable slopes while remaining continuous at
+            // every chunk and biome boundary.
+            float reliefX = wx + broad * 12f + regional * 4f;
+            float reliefZ = wz + ero * 12f + broad * 4f;
 
             float land = MathUtil.SmoothStep(-0.30f, 0.25f, cont);
             float h = 16f + 72f * land;
-            float hills = MathUtil.Fbm2D(wx * 0.010f, wz * 0.010f, seed + 66, 4) * 13f;
-            float broadHills = MathUtil.Fbm2D(wx * 0.0035f + 300f, wz * 0.0035f + 300f, seed + 77, 3) * 16f;
+            float hills = MathUtil.Fbm2D(reliefX * 0.010f, reliefZ * 0.010f, seed + 66, 4) * 13f;
+            float broadHills = MathUtil.Fbm2D(reliefX * 0.0035f + 300f, reliefZ * 0.0035f + 300f, seed + 77, 3) * 16f;
 
-            float ridge = MathUtil.Ridged2D(wx * 0.0042f + 700f, wz * 0.0042f + 700f, seed + 55, 5);
+            float ridge = MathUtil.Ridged2D(reliefX * 0.0042f + 700f, reliefZ * 0.0042f + 700f, seed + 55, 5);
             float mountainMask = MathUtil.SmoothStep(-0.05f, 0.38f, cont) *
                                  MathUtil.SmoothStep(-0.45f, 0.25f, ero);
             float mountains = pow(ridge, 1.7f) * 200f * mountainMask;
@@ -62,14 +71,14 @@ namespace LestingCraft
             // Erosion channels and lake basins are broad geographical features.
             // They are deliberately masked away from the highest ridges so a
             // river does not cut a vertical hole through a mountain spine.
-            float channel = abs(MathUtil.Fbm2D(wx * 0.0048f + 1200f, wz * 0.0048f + 1200f, seed + 88, 3));
+            float channel = abs(MathUtil.Fbm2D(reliefX * 0.0048f + 1200f, reliefZ * 0.0048f + 1200f, seed + 88, 3));
             float valley = (1f - MathUtil.SmoothStep(0.012f, 0.16f, channel)) * 20f *
                            MathUtil.SmoothStep(-0.10f, 0.50f, cont);
-            float lake = MathUtil.Fbm2D(wx * 0.0028f + 2100f, wz * 0.0028f + 2100f, seed + 111, 3);
+            float lake = MathUtil.Fbm2D(reliefX * 0.0028f + 2100f, reliefZ * 0.0028f + 2100f, seed + 111, 3);
             float lakeMask = MathUtil.SmoothStep(0.42f, 0.72f, lake) *
                              MathUtil.SmoothStep(0.05f, 0.35f, land) *
                              (1f - MathUtil.SmoothStep(0.35f, 0.65f, mountainMask));
-            float river = abs(MathUtil.Fbm2D(wx * 0.0065f + 2400f, wz * 0.0065f + 2400f, seed + 121, 3));
+            float river = abs(MathUtil.Fbm2D(reliefX * 0.0065f + 2400f, reliefZ * 0.0065f + 2400f, seed + 121, 3));
             float riverMask = (1f - MathUtil.SmoothStep(0.008f, 0.055f, river)) *
                               MathUtil.SmoothStep(0.05f, 0.35f, land) *
                               (1f - MathUtil.SmoothStep(0.45f, 0.75f, mountainMask));
@@ -81,23 +90,22 @@ namespace LestingCraft
             float island = MathUtil.Fbm2D(wx * 0.006f + 1700f, wz * 0.006f + 1700f, seed + 99, 3);
             h += max(0f, island - 0.48f) * 42f * (1f - land);
 
-            // Fine detail is shared by all biomes; biome-specific variation is
-            // added below after the biome has been selected.
+            // Fine detail is shared by all biomes; one additional local field
+            // is added below before biome selection.
             float detail = MathUtil.Fbm2D(wx * 0.027f, wz * 0.027f, seed + 17, 3);
             h += detail * (3.5f + 8f * mountainMask);
             h = clamp(h, 3f, 220f);
 
-            int best = SelectBiome(h, cont, temp, moist, ero, mountainMask);
-            BiomeData b = biomes[best];
+            // Use one continuous local field for every column, including the
+            // ocean/land transition. The old `seed + best * 13` changed the
+            // noise itself at a biome border and skipped detail over ocean,
+            // which could introduce a several-block vertical step.
+            float local = MathUtil.Fbm2D(wx * 0.045f, wz * 0.045f, seed + 417, 2);
+            float localAmplitude = 1.5f + 2.0f * mountainMask;
+            h = clamp(h + local * localAmplitude, 3f, 220f);
 
-            // A small biome-dependent detail layer gives meadows, deserts and
-            // highlands different character without changing the large-scale
-            // geography or making the height field discontinuous at chunk edges.
-            if (best != (int)BiomeId.DeepOcean)
-            {
-                float local = MathUtil.Fbm2D(wx * 0.045f, wz * 0.045f, seed + best * 13, 2);
-                h = clamp(h + local * (1.5f + b.heightVariation * 0.05f), 3f, 220f);
-            }
+            int best = SelectBiome(h, cont, temp, moist, ero, mountainMask, beachWidth);
+            BiomeData b = biomes[best];
 
             int height = (int)floor(h);
             byte surface = b.surfaceBlock;
@@ -122,12 +130,20 @@ namespace LestingCraft
             }
             else
             {
-                // A narrow, natural beach band. It is based on height rather
-                // than on a rectangular chunk or biome border.
-                if (height <= Constants.SeaLevel + 2)
+                // The beach width varies with a continuous noise field. A
+                // second, smaller band makes irregular sand/grass transition
+                // patches instead of a single contour-following sand stripe.
+                float beachEdge = Constants.SeaLevel + beachWidth;
+                if (h <= beachEdge)
                 {
                     surface = temp > 0.25f ? (byte)BlockType.CoralSand :
                         (temp < -0.55f ? (byte)BlockType.Snow : (byte)BlockType.Sand);
+                    subsurface = (byte)BlockType.Sand;
+                }
+                else if (h <= beachEdge + 2.5f && shoreNoise > -0.10f &&
+                    (b.surfaceBlock == (byte)BlockType.Grass || b.surfaceBlock == (byte)BlockType.Dirt))
+                {
+                    surface = temp > 0.25f ? (byte)BlockType.CoralSand : (byte)BlockType.Sand;
                     subsurface = (byte)BlockType.Sand;
                 }
 
@@ -190,7 +206,7 @@ namespace LestingCraft
             };
         }
 
-        int SelectBiome(float h, float cont, float temp, float moist, float ero, float mountainMask)
+        int SelectBiome(float h, float cont, float temp, float moist, float ero, float mountainMask, float beachWidth)
         {
             if (h < Constants.SeaLevel) return (int)BiomeId.DeepOcean;
 
@@ -204,7 +220,7 @@ namespace LestingCraft
 
             // Coastal biomes are a narrow band around the sea, not a second
             // unrelated climate mosaic across the continent.
-            if (h <= Constants.SeaLevel + 2)
+            if (h <= Constants.SeaLevel + beachWidth)
             {
                 if (temp < -0.55f) return (int)BiomeId.FrozenTundra;
                 if (ero > 0.28f || moist < -0.42f) return (int)BiomeId.RockyCoast;
