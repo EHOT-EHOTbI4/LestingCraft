@@ -11,6 +11,7 @@ namespace LestingCraft
 
         TextMesh _label;
         MeshRenderer _renderer;
+        bool _diagnosticHidden;
 
         void Start()
         {
@@ -33,6 +34,7 @@ namespace LestingCraft
             _renderer.receiveShadows = false;
             Profile.NicknameChanged += OnNicknameChanged;
             OnNicknameChanged(Profile.Nickname);
+            if (_diagnosticHidden && _renderer != null) _renderer.enabled = false;
         }
 
         void OnDestroy()
@@ -42,9 +44,15 @@ namespace LestingCraft
 
         void OnNicknameChanged(string nickname) { if (_label != null) _label.text = nickname; }
 
+        public void SetDiagnosticHidden(bool hidden)
+        {
+            _diagnosticHidden = hidden;
+            if (_renderer != null) _renderer.enabled = false;
+        }
+
         void Update()
         {
-            if (_label == null || Player == null || PlayerCamera == null) return;
+            if (_diagnosticHidden || _label == null || Player == null || PlayerCamera == null) return;
             Vector3 position = Player.transform.position + Vector3.up * 2.12f;
             transform.position = position;
             float distance = Vector3.Distance(position, PlayerCamera.transform.position);

@@ -1,0 +1,346 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using TMPro;
+
+namespace LestingCraft
+{
+    public partial class GameplayUIManager : MonoBehaviour
+    {
+        public RectTransform CanvasRoot;
+        public GameManager Game;
+        public PlayerController Player;
+        public BlockInteraction Interaction;
+
+        public Inventory Inventory => Game != null ? Game.Inventory : null;
+        public ItemIconFactory Icons => _icons;
+        PlayerSurvival Survival => Player != null ? Player.GetComponent<PlayerSurvival>() : null;
+
+        UIFactory _ui;
+        ItemIconFactory _icons;
+        bool _built;
+
+        GameObject _hudRoot, _inventoryRoot, _craftingRoot, _chatRoot, _nicknameRoot, _deathRoot;
+        Image[] _hearts, _hungerIcons;
+        TMP_Text _selectedLabel, _statusText, _armorLabel;
+        Image _damageOverlay;
+        float _statusTimer, _damageFlash;
+
+        readonly List<InventorySlotView> _slotViews = new List<InventorySlotView>();
+        InventorySlotView _dragSource;
+        Image _dragIcon;
+        GameObject _tooltip;
+        TMP_Text _tooltipText;
+
+        void Start()
+        {
+            if (CanvasRoot == null || Game == null) return;
+            _ui = new UIFactory();
+            _icons = new ItemIconFactory();
+            BuildHUD();
+            BuildInventoryPanel();
+            BuildCraftingPanel();
+            BuildChatPanel();
+            BuildNicknamePanel();
+            BuildDeathPanel();
+            BuildTooltipAndDrag();
+            if (Interaction != null) Interaction.StatusMessage += OnStatus;
+            if (Game.Chat != null) Game.Chat.MessageReceived += OnChatMessage;
+            if (Inventory != null) Inventory.Changed += RefreshSlots;
+            if (Survival != null) Survival.Stats.Damaged += OnDamaged;
+            _built = true;
+            RefreshSlots();
+            RefreshHud();
+        }
+
+        void OnDestroy()
+        {
+            if (Interaction != null) Interaction.StatusMessage -= OnStatus;
+            if (Game != null && Game.Chat != null) Game.Chat.MessageReceived -= OnChatMessage;
+            if (Inventory != null) Inventory.Changed -= RefreshSlots;
+            if (Survival != null) Survival.Stats.Damaged -= OnDamaged;
+            if (_ui != null) _ui.Dispose();
+            if (_icons != null) _icons.Dispose();
+        }
+
+        void Update()
+        {
+            if (!_built || Game == null) return;
+            if (Game.State != GameManager.GameState.Playing)
+            {
+                HideAllPanels();
+                if (_hudRoot != null) _hudRoot.SetActive(false);
+                return;
+            }
+            if (_hudRoot != null) _hudRoot.SetActive(true);
+            if (Survival != null && Survival.Stats.IsDead) ShowDeath();
+            HandleInput();
+            RefreshHud();
+            if (_statusTimer > 0f)
+            {
+                _statusTimer -= Time.unscaledDeltaTime;
+                if (_statusTimer <= 0f && _statusText != null) _statusText.text = "";
+            }
+            if (_damageFlash > 0f) _damageFlash -= Time.unscaledDeltaTime;
+            if (_damageOverlay != null)
+            {
+                float alpha = _damageFlash > 0f ? _damageFlash * 0.35f : 0f;
+                if (Survival != null && Survival.Stats.IsDead) alpha = 0.28f;
+                _damageOverlay.color = new Color(0.65f, 0.03f, 0.05f, alpha);
+            }
+            if (_tooltip != null && _tooltip.activeSelf) PositionTooltip();
+            if (_dragSource != null && _dragIcon != null) _dragIcon.transform.position = Input.mousePosition;
+        }
+
+        void HandleInput()
+        {
+            if (_deathRoot != null && _deathRoot.activeSelf) return;
+            if (IsTyping())
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) ClosePanels();
+                return;
+            }
+            if (Game.UIOpen)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) ClosePanels();
+                else if (_inventoryRoot != null && _inventoryRoot.activeSelf && Input.GetKeyDown(KeyCode.E)) ClosePanels();
+                else if (_craftingRoot != null && _craftingRoot.activeSelf && Input.GetKeyDown(KeyCode.C)) ClosePanels();
+                else if (_chatRoot != null && _chatRoot.activeSelf && Input.GetKeyDown(KeyCode.T)) ClosePanels();
+                else if (_nicknameRoot != null && _nicknameRoot.activeSelf && Input.GetKeyDown(KeyCode.N)) ClosePanels();
+                else if (Input.GetKeyDown(KeyCode.Q)) DropHoveredSlot();
+                return;
+            }
+            if (Input.GetKeyDown(KeyCode.E)) OpenInventory();
+            else if (Input.GetKeyDown(KeyCode.C)) OpenCrafting();
+            else if (Input.GetKeyDown(KeyCode.T)) OpenChat();
+            else if (Input.GetKeyDown(KeyCode.N)) OpenNickname();
+            else if (Input.GetKeyDown(KeyCode.F5)) Game.SaveGame();
+            else if (Input.GetKeyDown(KeyCode.F9)) Game.LoadGame();
+            if (Inventory != null)
+                for (int i = 0; i < Inventory.HotbarSize; i++)
+                    if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + i))) Inventory.SelectedIndex = i;
+        }
+
+        static bool IsTyping()
+        {
+            if (EventSystem.current == null || EventSystem.current.currentSelectedGameObject == null) return false;
+            return EventSystem.current.currentSelectedGameObject.GetComponentInParent<TMP_InputField>() != null;
+        }
+
+        void OpenPanel(GameObject panel)
+        {
+            if (panel == null || Game == null) return;
+            HideAllPanels();
+            panel.SetActive(true);
+            Game.SetUIOpen(true);
+            var audio = FindAnyObjectByType<GameAudio>();
+            if (audio != null) audio.PlayUI("open");
+        }
+
+        public void ClosePanels()
+        {
+            HideAllPanels();
+            if (Game != null && Game.State == GameManager.GameState.Playing && (Player == null || !Player.Dead))
+                Game.SetUIOpen(false);
+            var audio = FindAnyObjectByType<GameAudio>();
+            if (audio != null) audio.PlayUI("close");
+        }
+
+        void HideAllPanels()
+        {
+            if (_inventoryRoot != null) _inventoryRoot.SetActive(false);
+            if (_craftingRoot != null) _craftingRoot.SetActive(false);
+            if (_chatRoot != null) _chatRoot.SetActive(false);
+            if (_nicknameRoot != null) _nicknameRoot.SetActive(false);
+            if (_deathRoot != null) _deathRoot.SetActive(false);
+        }
+
+        public void OpenInventory()
+        {
+            RefreshSlots();
+            OpenPanel(_inventoryRoot);
+        }
+        public void OpenCrafting()
+        {
+            RefreshRecipeList();
+            OpenPanel(_craftingRoot);
+        }
+        public void OpenChat()
+        {
+            OpenPanel(_chatRoot);
+            RefreshChatHistory();
+            StartCoroutine(FocusInput(_chatInput));
+        }
+        public void OpenNickname()
+        {
+            if (_nicknameInput != null && Player != null)
+            {
+                var profile = Player.GetComponent<PlayerProfile>();
+                if (profile != null) _nicknameInput.text = profile.Nickname;
+            }
+            OpenPanel(_nicknameRoot);
+            StartCoroutine(FocusInput(_nicknameInput));
+        }
+
+        System.Collections.IEnumerator FocusInput(TMP_InputField input)
+        {
+            yield return null;
+            if (input != null)
+            {
+                input.Select();
+                input.ActivateInputField();
+            }
+        }
+
+        void ShowDeath()
+        {
+            if (_deathRoot == null || _deathRoot.activeSelf) return;
+            HideAllPanels();
+            _deathRoot.SetActive(true);
+            if (Game != null) Game.SetUIOpen(true);
+            if (Player != null) Player.ReleaseCursor();
+        }
+
+        public void RespawnPlayer()
+        {
+            if (Survival != null) Survival.Respawn();
+            ClosePanels();
+            if (Game != null) Game.SetUIOpen(false);
+        }
+
+        void BuildHUD()
+        {
+            _hudRoot = _ui.FullRoot(CanvasRoot, "GameplayHUD").gameObject;
+            var hotbar = _ui.Panel(_hudRoot.transform, "Hotbar", new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(570f, 70f), new Color(0.055f, 0.07f, 0.10f, 0.88f));
+            for (int i = 0; i < Inventory.HotbarSize; i++)
+                CreateSlot(hotbar.transform, i, false, 0, new Vector2(0.5f, 0.5f), new Vector2((i - 4) * 60f, 0f));
+            _selectedLabel = _ui.Text(_hudRoot.transform, "", new Vector2(0.5f, 0f), new Vector2(0f, 102f), new Vector2(440f, 28f), 17, UIFactory.TextColor);
+            _hearts = new Image[10];
+            _hungerIcons = new Image[10];
+            _ui.Text(_hudRoot.transform, "ЗДОРОВЬЕ", new Vector2(0f, 0f), new Vector2(104f, 68f), new Vector2(130f, 20f), 12, UIFactory.MutedColor, TextAlignmentOptions.Left);
+            _ui.Text(_hudRoot.transform, "ГОЛОД", new Vector2(1f, 0f), new Vector2(-102f, 68f), new Vector2(130f, 20f), 12, UIFactory.MutedColor, TextAlignmentOptions.Right);
+            for (int i = 0; i < 10; i++)
+            {
+                _hearts[i] = _ui.Image(_hudRoot.transform, "Heart" + i, _icons.GetHeart(2), new Vector2(0f, 0f), new Vector2(22f + i * 29f, 35f), new Vector2(26f, 26f), Color.white);
+                _hungerIcons[i] = _ui.Image(_hudRoot.transform, "Hunger" + i, _icons.GetHunger(2), new Vector2(1f, 0f), new Vector2(-22f - i * 29f, 35f), new Vector2(26f, 26f), Color.white);
+            }
+            _armorLabel = _ui.Text(_hudRoot.transform, "", new Vector2(0f, 0f), new Vector2(110f, 94f), new Vector2(220f, 22f), 13, UIFactory.MutedColor, TextAlignmentOptions.Left);
+            _ui.Text(_hudRoot.transform, "E инвентарь  ·  C крафт  ·  T локальный чат  ·  N ник  ·  V камера  ·  F5 сохранить",
+                new Vector2(0f, 1f), new Vector2(20f, -18f), new Vector2(720f, 24f), 13, UIFactory.MutedColor, TextAlignmentOptions.Left);
+            _statusText = _ui.Text(_hudRoot.transform, "", new Vector2(0.5f, 0.5f), new Vector2(0f, 155f), new Vector2(560f, 30f), 16, UIFactory.AccentColor);
+            _damageOverlay = _ui.Image(_hudRoot.transform, "DamageFlash", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0.65f, 0.03f, 0.05f, 0f));
+            var damageRect = (RectTransform)_damageOverlay.transform;
+            damageRect.anchorMin = Vector2.zero; damageRect.anchorMax = Vector2.one; damageRect.offsetMin = Vector2.zero; damageRect.offsetMax = Vector2.zero;
+            _ui.Image(_hudRoot.transform, "Crosshair", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(4f, 4f), new Color(1f, 1f, 1f, 0.75f));
+        }
+
+        InventorySlotView CreateSlot(Transform parent, int index, bool equipment, int equipmentIndex, Vector2 anchor, Vector2 position)
+        {
+            var background = _ui.Slot(parent, (equipment ? "Equipment" : "Slot") + index, anchor, position, new Vector2(56f, 56f));
+            var view = background.gameObject.AddComponent<InventorySlotView>();
+            view.UI = this; view.SlotIndex = index; view.Equipment = equipment; view.EquipmentIndex = equipmentIndex; view.Background = background;
+            view.Icon = _ui.Image(background.transform, "Icon", _icons.Get(ItemId.None), Vector2.one * 0.5f, Vector2.zero, new Vector2(44f, 44f), Color.white);
+            view.CountLabel = _ui.Text(background.transform, "", new Vector2(1f, 0f), new Vector2(-7f, 7f), new Vector2(30f, 20f), 14, Color.white, TextAlignmentOptions.Right);
+            view.DurabilityLabel = _ui.Text(background.transform, "", new Vector2(0f, 1f), new Vector2(7f, -6f), new Vector2(42f, 14f), 9, UIFactory.MutedColor, TextAlignmentOptions.Left);
+            _slotViews.Add(view);
+            view.Refresh();
+            return view;
+        }
+
+        public void RefreshSlots()
+        {
+            for (int i = 0; i < _slotViews.Count; i++) if (_slotViews[i] != null) _slotViews[i].Refresh();
+            if (_craftingRoot != null && _craftingRoot.activeSelf) RefreshRecipeDetails();
+        }
+
+        void RefreshHud()
+        {
+            if (Inventory == null || Survival == null) return;
+            for (int i = 0; i < 10; i++)
+            {
+                float health = Survival.Stats.Health - i * 2f;
+                float hunger = Survival.Stats.Hunger - i * 2f;
+                if (_hearts[i] != null) _hearts[i].sprite = _icons.GetHeart(health >= 2f ? 2 : health >= 1f ? 1 : 0);
+                if (_hungerIcons[i] != null) _hungerIcons[i].sprite = _icons.GetHunger(hunger >= 2f ? 2 : hunger >= 1f ? 1 : 0);
+            }
+            var selected = Inventory.Selected;
+            if (_selectedLabel != null)
+                _selectedLabel.text = selected == null || selected.IsEmpty ? "Пустой слот" : ItemDatabase.Get(selected.Id).name + (selected.Count > 1 ? "  ×" + selected.Count : "");
+            if (_armorLabel != null)
+            {
+                var equipment = Inventory.GetEquipmentSnapshot();
+                int armor = 0;
+                for (int i = 0; i < equipment.Length; i++) if (equipment[i] != null && !equipment[i].IsEmpty) armor += ItemDatabase.Get(equipment[i].Id).armorValue;
+                _armorLabel.text = "Броня: " + armor + "  ·  Голод: " + Mathf.CeilToInt(Survival.Stats.Hunger) + "/20";
+            }
+        }
+
+        void BuildTooltipAndDrag()
+        {
+            _tooltip = _ui.Panel(CanvasRoot, "ItemTooltip", Vector2.one * 0.5f, Vector2.zero, new Vector2(360f, 150f), new Color(0.04f, 0.05f, 0.08f, 0.98f)).gameObject;
+            _tooltip.GetComponent<Image>().raycastTarget = false;
+            _tooltipText = _ui.Text(_tooltip.transform, "", Vector2.one * 0.5f, Vector2.zero, new Vector2(330f, 125f), 15, UIFactory.TextColor, TextAlignmentOptions.Left);
+            _tooltip.SetActive(false);
+            _dragIcon = _ui.Image(CanvasRoot, "DragIcon", _icons.Get(ItemId.Stick), Vector2.one * 0.5f, Vector2.zero, new Vector2(48f, 48f), Color.white).gameObject.GetComponent<Image>();
+            _dragIcon.raycastTarget = false;
+            _dragIcon.gameObject.SetActive(false);
+        }
+
+        public void ShowTooltip(InventorySlotView slot)
+        {
+            if (slot == null || slot.Stack == null || slot.Stack.IsEmpty) { HideTooltip(); return; }
+            var stack = slot.Stack;
+            var def = ItemDatabase.Get(stack.Id);
+            string durability = def.maxDurability > 0 ? "\nПрочность: " + stack.Durability + "/" + def.maxDurability : "";
+            _tooltipText.text = def.name + "\n" + def.category + "  ·  Стопка: " + stack.Count + "/" + def.maxStack + durability + "\n" + def.description;
+            _tooltip.SetActive(true);
+            PositionTooltip();
+        }
+
+        public void HideTooltip() { if (_tooltip != null) _tooltip.SetActive(false); }
+        void PositionTooltip()
+        {
+            if (_tooltip == null) return;
+            Vector3 position = Input.mousePosition + new Vector3(18f, -18f, 0f);
+            position.x = Mathf.Clamp(position.x, 190f, Screen.width - 190f);
+            position.y = Mathf.Clamp(position.y, 85f, Screen.height - 85f);
+            _tooltip.transform.position = position;
+        }
+
+        public void BeginDrag(InventorySlotView slot)
+        {
+            if (slot == null || slot.Stack == null || slot.Stack.IsEmpty) return;
+            _dragSource = slot;
+            _dragIcon.sprite = _icons.Get(slot.Stack.Id);
+            _dragIcon.gameObject.SetActive(true);
+            DragTo(Input.mousePosition);
+        }
+
+        public void DragTo(Vector2 screenPosition)
+        {
+            if (_dragIcon != null) _dragIcon.transform.position = screenPosition;
+        }
+
+        public InventorySlotView FindSlotAt(Vector2 screenPosition)
+        {
+            for (int i = 0; i < _slotViews.Count; i++)
+            {
+                var view = _slotViews[i];
+                if (view == null || !view.gameObject.activeInHierarchy) continue;
+                if (RectTransformUtility.RectangleContainsScreenPoint((RectTransform)view.transform, screenPosition, null)) return view;
+            }
+            return null;
+        }
+
+        void OnStatus(string message)
+        {
+            if (_statusText == null) return;
+            _statusText.text = message;
+            _statusTimer = 3f;
+        }
+
+        void OnDamaged(DamageSource source, float amount) { _damageFlash = 0.4f; }
+        void OnChatMessage(ChatMessage message) { RefreshChatHistory(); }
+    }
+}

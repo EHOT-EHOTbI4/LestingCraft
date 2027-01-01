@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LestingCraft
+{
+    // Lightweight executable checks used by the Windows CI screenshot runner.
+    // They deliberately exercise the same plain C# models as gameplay.
+    public static class SurvivalLogicTests
+    {
+        static ItemId B(BlockType block) => (ItemId)(ItemDatabase.BlockItemBase + (byte)block);
+
+        public static List<string> Run()
+        {
+            var errors = new List<string>();
+            TestInventory(errors);
+            TestCrafting(errors);
+            TestMining(errors);
+            TestSurvival(errors);
+            TestSerialization(errors);
+            return errors;
+        }
+
+        static void TestInventory(List<string> errors)
+        {
+            var inventory = new Inventory();
+            inventory.Add(ItemId.Stick, 10);
+            var remainder = inventory.Add(new ItemStack(ItemId.Stick, 60));
+            Check(errors, remainder != null && remainder.Count == 6, "stack cap should leave six items over");
+            Check(errors, inventory.CountItem(ItemId.Stick) == 64, "stack cap should produce 64 items");
+
+            var split = new Inventory();
+            split.Add(B(BlockType.Planks), 10);
+            Check(errors, split.Split(0, 5), "split should succeed");
+            Check(errors, split.CountItem(B(BlockType.Planks)) == 10, "split must preserve total count");
+
+            var quick = new Inventory();
+            quick.Add(B(BlockType.OakWood), 4);
+            Check(errors, quick.QuickMove(0), "quick move should succeed");
+            Check(errors, quick.GetSlot(0).IsEmpty && quick.CountItem(B(BlockType.OakWood)) == 4, "quick move should relocate stack");
+
+            var merge = new Inventory();
+            merge.Add(ItemId.Apple, 3);
+            merge.Add(ItemId.Apple, 4);
+            Check(errors, merge.CountItem(ItemId.Apple) == 7 && merge.GetSlot(0).Count == 7, "identical items should merge");
+        }
+
+        static void TestCrafting(List<string> errors)
+        {
+            var inventory = new Inventory();
+            inventory.Add(B(BlockType.Planks), 3);
+            inventory.Add(ItemId.Stick, 2);
+            var crafting = new CraftingSystem(inventory);
+            Check(errors, crafting.Craft("wood_pickaxe"), "wooden pickaxe recipe should craft");
+            Check(errors, inventory.CountItem(ItemId.WoodenPickaxe) == 1, "craft result should be added");
+            Check(errors, inventory.CountItem(B(BlockType.Planks)) == 0 && inventory.CountItem(ItemId.Stick) == 0, "craft should consume ingredients");
+
+            var full = new Inventory();
+            for (int i = 0; i < Inventory.SlotCount; i++) full.SetSlot(i, new ItemStack(B(BlockType.Stone), 1));
+            full.SetSlot(0, new ItemStack(B(BlockType.Planks), 5));
+            full.SetSlot(1, new ItemStack(ItemId.Stick, 5));
+            var fullCrafting = new CraftingSystem(full);
+            Check(errors, !fullCrafting.CanCraft(fullCrafting.GetRecipe("wood_pickaxe"), out _), "full inventory should reject craft");
+            Check(errors, full.CountItem(B(BlockType.Planks)) == 5 && full.CountItem(ItemId.Stick) == 5, "failed craft must not consume resources");
+        }
+
+        static void TestMining(List<string> errors)
+        {
+            Check(errors, !BlockGameplay.CanMine((byte)BlockType.Stone, null, out _), "stone should require a pickaxe");
+            Check(errors, BlockGameplay.CanMine((byte)BlockType.Stone, new ItemStack(ItemId.WoodenPickaxe), out _), "wooden pickaxe should mine stone");
+            float wooden = BlockGameplay.GetMiningTime((byte)BlockType.Stone, new ItemStack(ItemId.WoodenPickaxe));
+            float stone = BlockGameplay.GetMiningTime((byte)BlockType.Stone, new ItemStack(ItemId.StonePickaxe));
+            Check(errors, stone < wooden, "stone pickaxe should be faster");
+            Check(errors, !BlockGameplay.CanMine((byte)BlockType.Bedrock, new ItemStack(ItemId.StonePickaxe), out _), "bedrock should be unbreakable");
+        }
+
+        static void TestSurvival(List<string> errors)
+        {
+            var stats = new SurvivalStats();
+            stats.TakeDamage(5f);
+            Check(errors, Mathf.Abs(stats.Health - 15f) < 0.001f, "damage should reduce health");
+            stats.TakeDamage(100f, DamageSource.Fall, 0.5f);
+            Check(errors, stats.IsDead, "lethal damage should kill");
+            stats.Respawn();
+            Check(errors, !stats.IsDead && stats.Health == SurvivalStats.MaxHealth, "respawn should restore health");
+            stats.TakeDamage(2f);
+            stats.Restore(18f, 0f, 0f);
+            Check(errors, stats.ConsumeFood(ItemDatabase.Get(ItemId.Apple)), "food should be consumable when hungry");
+            Check(errors, stats.Hunger > 0f, "food should restore hunger");
+        }
+
+        static void TestSerialization(List<string> errors)
+        {
+            var original = new ItemStack(ItemId.StonePickaxe) { Durability = 77 };
+            var saved = ItemSaveData.FromStack(original);
+            var restored = saved.ToStack();
+            Check(errors, restored.Id == original.Id && restored.Count == original.Count && restored.Durability == 77, "item save roundtrip");
+        }
+
+        static void Check(List<string> errors, bool condition, string message)
+        {
+            if (!condition) errors.Add(message);
+        }
+    }
+}

@@ -65,9 +65,10 @@ namespace LestingCraft
             _renderer = cube.GetComponent<MeshRenderer>();
             _renderer.shadowCastingMode = ShadowCastingMode.Off;
             _renderer.receiveShadows = false;
-            _material = new Material(Shader.Find("Universal Render Pipeline/Lit") != null
-                ? Shader.Find("Universal Render Pipeline/Lit") : Shader.Find("Diffuse"));
-            _renderer.sharedMaterial = _material;
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Diffuse");
+            if (shader != null) _material = new Material(shader);
+            if (_material != null) _renderer.sharedMaterial = _material;
         }
 
         public void Initialize(ItemStack stack, Vector3 position, Vector3 velocity, DropManager manager)

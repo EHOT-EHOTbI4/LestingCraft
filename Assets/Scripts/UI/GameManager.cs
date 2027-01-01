@@ -144,6 +144,13 @@ namespace LestingCraft
             Chunks.Seed = seed;
             UIOpen = false;
             Player.Dead = false;
+            Player.SetFlyMode(false);
+            Player.SetThirdPerson(false);
+            if (Inventory != null) Inventory.Clear();
+            var drops = FindAnyObjectByType<DropManager>();
+            if (drops != null) drops.Clear();
+            var survival = Player.GetComponent<PlayerSurvival>();
+            if (survival != null) survival.Stats.Respawn();
             State = GameState.Playing;
             _worldReady = false;
 

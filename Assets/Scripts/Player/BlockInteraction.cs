@@ -244,7 +244,8 @@ namespace LestingCraft
             if (_inventory != null && SelectedItem != null && ItemDatabase.IsTool(SelectedItem.Id))
             {
                 _inventory.DamageTool(SelectedIndex);
-                if (SelectedItem == null || SelectedItem.IsEmpty && _audio != null) _audio.Play("break_tool", 0.5f);
+                bool toolBroke = SelectedItem == null || SelectedItem.IsEmpty;
+                if (toolBroke && _audio != null) _audio.Play("break_tool", 0.5f);
             }
             StopMining();
             StatusMessage?.Invoke("Разрушено: " + BlockDatabase.Get(block).name);
@@ -341,11 +342,11 @@ namespace LestingCraft
         {
             if (_inventory == null || _inventory.Selected.IsEmpty) return false;
             if (_drops == null) _drops = FindAnyObjectByType<DropManager>();
+            if (_drops == null || _cam == null) return false;
             var stack = _inventory.Take(SelectedIndex);
             if (stack == null) return false;
-            if (_drops != null && _cam != null)
-                _drops.Spawn(stack, _cam.transform.position + _cam.transform.forward * 1.2f,
-                    _cam.transform.forward * 2f + Vector3.up * 1.5f);
+            _drops.Spawn(stack, _cam.transform.position + _cam.transform.forward * 1.2f,
+                _cam.transform.forward * 2f + Vector3.up * 1.5f);
             if (_audio != null) _audio.Play("pickup", 0.35f, 0.8f);
             return true;
         }
@@ -383,7 +384,8 @@ namespace LestingCraft
             _highlightLine.useWorldSpace = true;
             _highlightLine.startWidth = 0.025f;
             _highlightLine.endWidth = 0.025f;
-            _highlightLine.material = CreateMaterial(new Color(1f, 0.82f, 0.25f, 1f), false);
+            var material = CreateMaterial(new Color(1f, 0.82f, 0.25f, 1f), false);
+            if (material != null) _highlightLine.material = material;
             _highlightLine.enabled = false;
         }
 
@@ -410,7 +412,7 @@ namespace LestingCraft
             _ghost.transform.localScale = Vector3.one * 1.002f;
             _ghostRenderer = _ghost.GetComponent<MeshRenderer>();
             _ghostMaterial = CreateMaterial(new Color(0.25f, 0.95f, 0.45f, 0.38f), true);
-            _ghostRenderer.sharedMaterial = _ghostMaterial;
+            if (_ghostMaterial != null) _ghostRenderer.sharedMaterial = _ghostMaterial;
             _ghost.SetActive(false);
         }
 
@@ -426,7 +428,7 @@ namespace LestingCraft
             for (int i = 0; i < 4; i++) _crackTextures[i] = MakeCrackTexture(i);
             _damageMaterial = CreateMaterial(Color.white, true);
             if (_damageMaterial != null) _damageMaterial.mainTexture = _crackTextures[0];
-            _damageRenderer.sharedMaterial = _damageMaterial;
+            if (_damageMaterial != null) _damageRenderer.sharedMaterial = _damageMaterial;
             _damageOverlay.SetActive(false);
         }
 

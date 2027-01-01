@@ -78,6 +78,7 @@ namespace LestingCraft
             if (Player != null)
             {
                 Player.Dead = true;
+                Player.SetThirdPerson(true);
                 Player.ReleaseCursor();
             }
         }

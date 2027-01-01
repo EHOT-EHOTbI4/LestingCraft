@@ -179,10 +179,16 @@ namespace LestingCraft
             _seedHint = MakeText(panel.transform, "Press Play to descend into the world",
                 new Vector2(0.5f, 0.34f), Vector2.zero, 14, new Color(0.6f, 0.65f, 0.75f), TextAlignment.Center);
 
-            _playButton = MakeButton(panel.transform, "PLAY", new Vector2(0.5f, 0.2f), new Vector2(280, 56),
+            _playButton = MakeButton(panel.transform, "PLAY", new Vector2(0.5f, 0.23f), new Vector2(280, 52),
                 new Color(0.30f, 0.55f, 0.35f, 0.85f));
             _playButton.onClick.AddListener(StartGameFromInput);
-            _quitButton = MakeButton(panel.transform, "QUIT", new Vector2(0.5f, 0.08f), new Vector2(280, 44),
+            if (GameManager.Instance != null && GameManager.Instance.HasSavedGame())
+            {
+                var continueButton = MakeButton(panel.transform, "CONTINUE", new Vector2(0.5f, 0.12f), new Vector2(280, 36),
+                    new Color(0.25f, 0.40f, 0.46f, 0.85f));
+                continueButton.onClick.AddListener(() => GameManager.Instance.ContinueGame());
+            }
+            _quitButton = MakeButton(panel.transform, "QUIT", new Vector2(0.5f, 0.02f), new Vector2(280, 32),
                 new Color(0.4f, 0.42f, 0.5f, 0.7f));
             _quitButton.onClick.AddListener(() => Application.Quit());
         }
@@ -224,6 +230,12 @@ namespace LestingCraft
             _quitMenuButton = MakeButton(panel.transform, "MAIN MENU", new Vector2(0.5f, 0.32f), new Vector2(280, 50),
                 new Color(0.4f, 0.42f, 0.5f, 0.7f));
             _quitMenuButton.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.QuitToMenu(); });
+            var saveButton = MakeButton(panel.transform, "SAVE (F5)", new Vector2(0.5f, 0.16f), new Vector2(280, 36),
+                new Color(0.25f, 0.40f, 0.46f, 0.85f));
+            saveButton.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.SaveGame(); });
+            var loadButton = MakeButton(panel.transform, "LOAD (F9)", new Vector2(0.5f, 0.04f), new Vector2(280, 32),
+                new Color(0.32f, 0.28f, 0.42f, 0.85f));
+            loadButton.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.LoadGame(); });
         }
 
         void CaptureBlur()
@@ -323,6 +335,12 @@ namespace LestingCraft
             _debugText.gameObject.SetActive(false);
             _debugVisible = false;
             HighlightSlot(0);
+            // Survival HUD replaces these legacy placeholders. Keep the debug
+            // overlay in this root, but hide the old hotbar and fake stat bars.
+            if (_hotbarRoot != null) _hotbarRoot.gameObject.SetActive(false);
+            if (_selectedBlockLabel != null) _selectedBlockLabel.gameObject.SetActive(false);
+            if (_healthBar != null && _healthBar.transform.parent != null)
+                _healthBar.transform.parent.gameObject.SetActive(false);
         }
 
         Image MakeBar(Transform parent, string label, float y, Color color)
@@ -566,7 +584,7 @@ namespace LestingCraft
         void Update()
         {
             if (Player == null || Chunks == null) return;
-            if (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing) return;
+            if (GameManager.Instance != null && (GameManager.Instance.State != GameManager.GameState.Playing || GameManager.Instance.UIOpen)) return;
             UpdateHotbarInput();
             UpdateStats();
             UpdateDebug();

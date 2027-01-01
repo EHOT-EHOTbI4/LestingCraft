@@ -15,6 +15,7 @@ namespace LestingCraft
         public StatsSaveData Stats = new StatsSaveData();
         public string Nickname = "Player";
         public List<BlockEditSaveData> BlockEdits = new List<BlockEditSaveData>();
+        public List<DropSaveData> Drops = new List<DropSaveData>();
     }
 
     [Serializable] public class PlayerSaveData
@@ -39,6 +40,16 @@ namespace LestingCraft
         public int Y;
         public int Z;
         public int Block;
+    }
+
+    [Serializable] public class DropSaveData
+    {
+        public int Id;
+        public int Count;
+        public int Durability;
+        public float X;
+        public float Y;
+        public float Z;
     }
 
     [Serializable] public class ItemSaveData
@@ -155,6 +166,20 @@ namespace LestingCraft
                     data.Stats = new StatsSaveData { Health = survival.Stats.Health, Hunger = survival.Stats.Hunger, Saturation = survival.Stats.Saturation };
                 foreach (var edit in Game.Chunks.GetBlockEditsSnapshot())
                     data.BlockEdits.Add(new BlockEditSaveData { X = edit.Key.x, Y = edit.Key.y, Z = edit.Key.z, Block = edit.Value });
+                var dropManager = FindAnyObjectByType<DropManager>();
+                if (dropManager != null)
+                {
+                    foreach (var drop in dropManager.GetDropsSnapshot())
+                    {
+                        if (drop == null || drop.Stack == null || drop.Stack.IsEmpty) continue;
+                        var p = drop.transform.position;
+                        data.Drops.Add(new DropSaveData
+                        {
+                            Id = (int)drop.Stack.Id, Count = drop.Stack.Count, Durability = drop.Stack.Durability,
+                            X = p.x, Y = p.y, Z = p.z
+                        });
+                    }
+                }
 
                 string directory = SaveDirectory;
                 Directory.CreateDirectory(directory);
@@ -198,11 +223,23 @@ namespace LestingCraft
                 }
                 Game.Chunks.ApplyBlockEdits(edits);
                 data.Inventory.Restore(Game.Inventory);
+                var dropManager = FindAnyObjectByType<DropManager>();
+                if (dropManager != null)
+                {
+                    dropManager.Clear();
+                    for (int i = 0; i < data.Drops.Count; i++)
+                    {
+                        var savedDrop = data.Drops[i];
+                        var stack = new ItemSaveData { Id = savedDrop.Id, Count = savedDrop.Count, Durability = savedDrop.Durability }.ToStack();
+                        if (!stack.IsEmpty) dropManager.Spawn(stack, new Vector3(savedDrop.X, savedDrop.Y, savedDrop.Z), Vector3.zero);
+                    }
+                }
                 var survival = Game.Player.GetComponent<PlayerSurvival>();
                 if (survival != null) survival.Stats.Restore(data.Stats.Health, data.Stats.Hunger, data.Stats.Saturation);
                 var profile = Game.Player.GetComponent<PlayerProfile>();
                 if (profile != null) profile.SetNickname(data.Nickname);
                 Game.Player.TeleportTo(new Vector3(data.Player.X, data.Player.Y, data.Player.Z));
+                Game.Player.SetYaw(data.Player.Yaw);
                 Game.Player.SetFlyMode(data.Player.FlyMode);
                 Game.Player.Dead = survival != null && survival.Stats.IsDead;
                 Game.SetUIOpen(false);
@@ -224,6 +261,7 @@ namespace LestingCraft
             if (data == null || data.Version != SaveVersion) throw new InvalidDataException("Unsupported save version");
             if (data.Player == null || data.Inventory == null || data.Stats == null) throw new InvalidDataException("Incomplete save data");
             if (data.BlockEdits == null) data.BlockEdits = new List<BlockEditSaveData>();
+            if (data.Drops == null) data.Drops = new List<DropSaveData>();
             if (data.Stats.Health < 0f || data.Stats.Health > SurvivalStats.MaxHealth ||
                 data.Stats.Hunger < 0f || data.Stats.Hunger > SurvivalStats.MaxHunger ||
                 data.Stats.Saturation < 0f || data.Stats.Saturation > SurvivalStats.MaxHunger)

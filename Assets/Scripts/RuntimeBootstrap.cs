@@ -216,6 +216,27 @@ namespace LestingCraft
             // Activate UI only after CanvasRoot, Chunks and Player are wired.
             uiRoot.SetActive(true);
 
+            // Gameplay UI has its own overlay canvas so the original menu
+            // system remains independent from inventory/crafting/chat panels.
+            var gameplayUIRoot = new GameObject("GameplayUIRoot", typeof(RectTransform));
+            gameplayUIRoot.SetActive(false);
+            var gameplayRect = (RectTransform)gameplayUIRoot.transform;
+            gameplayRect.anchorMin = Vector2.zero;
+            gameplayRect.anchorMax = Vector2.one;
+            gameplayRect.pivot = Vector2.zero;
+            gameplayRect.sizeDelta = Vector2.zero;
+            var gameplayCanvas = gameplayUIRoot.AddComponent<Canvas>();
+            gameplayCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            gameplayCanvas.sortingOrder = 10;
+            gameplayUIRoot.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            gameplayUIRoot.AddComponent<GraphicRaycaster>();
+            var gameplayUI = gameplayUIRoot.AddComponent<GameplayUIManager>();
+            gameplayUI.CanvasRoot = gameplayRect;
+            gameplayUI.Game = gm;
+            gameplayUI.Player = player;
+            gameplayUI.Interaction = interact;
+            gameplayUIRoot.SetActive(true);
+
             // initial menu camera position
             menuCamGo.transform.position = new Vector3(0, 60f, 50f);
             menuCamGo.transform.LookAt(new Vector3(0, 30f, 0));
@@ -277,9 +298,28 @@ namespace LestingCraft
                 yield break;
             }
 
+            var logicFailures = SurvivalLogicTests.Run();
+            File.WriteAllText("survival_selftest.txt", logicFailures.Count == 0
+                ? "OK inventory, crafting, mining, survival and serialization checks passed"
+                : "FAIL " + string.Join(" | ", logicFailures.ToArray()));
+            if (logicFailures.Count > 0)
+            {
+                File.WriteAllText("screenshot_status.txt", "FAIL survival logic self tests");
+                Application.Quit(1);
+                yield break;
+            }
+
             // A slightly larger CI-only streaming radius gives the overview a
             // meaningful landscape while normal gameplay keeps ViewDistance=6.
             gm.StartGame(gm.DefaultSeed);
+            // Gameplay UI and avatar are intentionally excluded from world
+            // acceptance captures; they are tested separately in gameplay.
+            var gameplayUI = Object.FindAnyObjectByType<GameplayUIManager>();
+            if (gameplayUI != null && gameplayUI.CanvasRoot != null) gameplayUI.CanvasRoot.gameObject.SetActive(false);
+            var avatar = gm.Player.GetComponent<PlayerAvatar>();
+            if (avatar != null) avatar.SetDiagnosticHidden(true);
+            var nickname = gm.Player.GetComponent<PlayerNickname>();
+            if (nickname != null) nickname.SetDiagnosticHidden(true);
             // The menu may already have streamed a background world around the
             // origin. Clear it before moving the CI camera to the scenic coast.
             chunks.ResetWorld();

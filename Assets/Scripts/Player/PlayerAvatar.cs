@@ -15,11 +15,12 @@ namespace LestingCraft
         GameObject _modelRoot;
         GameObject _firstPersonRoot;
         Transform _torso, _head, _leftArm, _rightArm, _leftLeg, _rightLeg;
-        Transform _fpLeft, _fpRight, _heldItem;
+        Transform _fpLeft, _fpRight, _fpLeftHand, _fpRightHand, _heldItem;
         Material _heldMaterial;
         ItemId _lastItem = ItemId.None;
         float _phase;
         float _hurtTimer;
+        bool _diagnosticHidden;
 
         void Start()
         {
@@ -82,10 +83,10 @@ namespace LestingCraft
                     new Vector3(0.14f, 0.14f, 0.48f), cloth).transform;
                 _fpRight = CreateCube("FirstPersonRightArm", _firstPersonRoot.transform, new Vector3(0.32f, -0.28f, 0.55f),
                     new Vector3(0.14f, 0.14f, 0.48f), cloth).transform;
-                CreateCube("FirstPersonLeftHand", _firstPersonRoot.transform, new Vector3(-0.32f, -0.28f, 0.80f),
-                    new Vector3(0.16f, 0.16f, 0.18f), skin);
-                CreateCube("FirstPersonRightHand", _firstPersonRoot.transform, new Vector3(0.32f, -0.28f, 0.80f),
-                    new Vector3(0.16f, 0.16f, 0.18f), skin);
+                _fpLeftHand = CreateCube("FirstPersonLeftHand", _firstPersonRoot.transform, new Vector3(-0.32f, -0.28f, 0.80f),
+                    new Vector3(0.16f, 0.16f, 0.18f), skin).transform;
+                _fpRightHand = CreateCube("FirstPersonRightHand", _firstPersonRoot.transform, new Vector3(0.32f, -0.28f, 0.80f),
+                    new Vector3(0.16f, 0.16f, 0.18f), skin).transform;
                 var held = CreateCube("HeldItem", _firstPersonRoot.transform, new Vector3(0.32f, -0.16f, 0.88f),
                     new Vector3(0.20f, 0.20f, 0.20f), Color.white);
                 _heldItem = held.transform;
@@ -93,12 +94,25 @@ namespace LestingCraft
                 _heldItem.gameObject.SetActive(false);
             }
             _modelRoot.SetActive(false);
-            if (_firstPersonRoot != null) _firstPersonRoot.SetActive(true);
+            if (_firstPersonRoot != null) _firstPersonRoot.SetActive(!_diagnosticHidden);
+        }
+
+        public void SetDiagnosticHidden(bool hidden)
+        {
+            _diagnosticHidden = hidden;
+            if (_modelRoot != null) _modelRoot.SetActive(false);
+            if (_firstPersonRoot != null) _firstPersonRoot.SetActive(false);
         }
 
         void Update()
         {
             if (Player == null || _modelRoot == null) return;
+            if (_diagnosticHidden)
+            {
+                _modelRoot.SetActive(false);
+                if (_firstPersonRoot != null) _firstPersonRoot.SetActive(false);
+                return;
+            }
             float dt = Time.deltaTime;
             bool dead = Survival != null && Survival.Stats.IsDead;
             _modelRoot.SetActive(Player.ThirdPerson);
@@ -157,17 +171,36 @@ namespace LestingCraft
             float bob = Player.IsMoving ? Mathf.Sin(_phase) * 0.025f : 0f;
             if (_fpLeft != null)
             {
-                _fpLeft.localPosition = new Vector3(-0.32f, -0.28f + bob, 0.55f);
-                _fpLeft.localRotation = Quaternion.Euler(swing * 0.25f, 0f, 0f);
+                float leftAction = swing * 0.25f;
+                var leftRotation = Quaternion.Euler(leftAction, 0f, 0f);
+                var leftPosition = new Vector3(-0.32f, -0.28f + bob, 0.55f);
+                _fpLeft.localPosition = leftPosition;
+                _fpLeft.localRotation = leftRotation;
+                if (_fpLeftHand != null)
+                {
+                    _fpLeftHand.localPosition = leftPosition + leftRotation * new Vector3(0f, 0f, 0.25f);
+                    _fpLeftHand.localRotation = leftRotation;
+                }
             }
             if (_fpRight != null)
             {
                 float action = Player.IsMining || Player.IsPlacing || Player.IsUsingItem
                     ? -0.75f + Mathf.Sin(Time.realtimeSinceStartup * 16f) * 0.45f : -swing * 0.25f;
-                _fpRight.localPosition = new Vector3(0.32f, -0.28f - bob, 0.55f);
-                _fpRight.localRotation = Quaternion.Euler(action, 0f, 0f);
+                var rightRotation = Quaternion.Euler(action, 0f, 0f);
+                var rightPosition = new Vector3(0.32f, -0.28f - bob, 0.55f);
+                _fpRight.localPosition = rightPosition;
+                _fpRight.localRotation = rightRotation;
+                if (_fpRightHand != null)
+                {
+                    _fpRightHand.localPosition = rightPosition + rightRotation * new Vector3(0f, 0f, 0.25f);
+                    _fpRightHand.localRotation = rightRotation;
+                    if (_heldItem != null)
+                    {
+                        _heldItem.localPosition = _fpRightHand.localPosition + rightRotation * new Vector3(0f, 0.10f, 0.10f);
+                        _heldItem.localRotation = rightRotation;
+                    }
+                }
             }
-            if (_heldItem != null) _heldItem.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_phase) * 0.08f);
         }
 
         void UpdateHeldItem()
@@ -218,7 +251,7 @@ namespace LestingCraft
             cube.transform.localPosition = position;
             cube.transform.localScale = scale;
             var collider = cube.GetComponent<Collider>();
-            if (collider != null) Destroy(collider);
+            if (collider != null) UnityEngine.Object.Destroy(collider);
             var renderer = cube.GetComponent<MeshRenderer>();
             renderer.shadowCastingMode = ShadowCastingMode.On;
             renderer.receiveShadows = true;

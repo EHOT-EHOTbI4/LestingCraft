@@ -94,7 +94,12 @@ namespace LestingCraft
                 _useTimer -= Time.deltaTime;
                 if (_useTimer <= 0f) IsUsingItem = false;
             }
-            if (Paused || Dead || _cam == null) return;
+            if (Paused || _cam == null) return;
+            if (Dead)
+            {
+                if (ThirdPerson) UpdateCamera();
+                return;
+            }
             if (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing) return;
 
             if (Input.GetKeyDown(KeyCode.F))
@@ -120,6 +125,8 @@ namespace LestingCraft
         public void TriggerPlace() { IsPlacing = true; _placeTimer = 0.22f; }
         public void TriggerUse() { IsUsingItem = true; _useTimer = 0.35f; }
         public void ToggleCameraMode() => ThirdPerson = !ThirdPerson;
+        public void SetThirdPerson(bool value) => ThirdPerson = value;
+        public void SetYaw(float yaw) => _yaw = yaw;
 
         void UpdateCamera()
         {
