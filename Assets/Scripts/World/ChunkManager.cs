@@ -290,13 +290,122 @@ namespace LestingCraft
             GenerationTotalMilliseconds += LastGenerationBatchMilliseconds;
             GenerationBatchCount++;
 
+            // Finish every generation in the batch before synchronizing edges.
+            // A neighbour can therefore supply its real boundary voxels even
+            // when both chunks were queued together.
             for (int i = 0; i < batch.Length; i++)
             {
                 var c = batch[i];
                 ApplyEditsToHalo(c);
                 c.MarkGenerated();
-                QueueMesh(c);
             }
+
+            for (int i = 0; i < batch.Length; i++)
+                SynchronizeChunkEdges(batch[i]);
+
+            for (int i = 0; i < batch.Length; i++)
+                QueueMesh(batch[i]);
+        }
+
+        // A chunk's halo is a view of the neighbouring real volume. Generation
+        // alone does not update an already meshed neighbour, which can leave a
+        // stale water or terrain face at a loaded edge. Copy only the shared
+        // edges and rebuild just the chunks whose halo actually changed.
+        void SynchronizeChunkEdges(Chunk c)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                if ((dx == 0) == (dz == 0)) continue; // only four cardinal neighbours
+                var neighbor = GetChunk(c.X + dx, c.Z + dz);
+                if (neighbor == null || !neighbor.Generated) continue;
+
+                if (dx != 0)
+                {
+                    int cEdgeX = dx > 0 ? Constants.ChunkWidth - 1 : 0;
+                    int nEdgeX = dx > 0 ? 0 : Constants.ChunkWidth - 1;
+                    int cHaloX = dx > 0 ? Constants.ChunkWidth : -1;
+                    int nHaloX = dx > 0 ? -1 : Constants.ChunkWidth;
+                    bool cChanged = CopyXEdge(neighbor, nEdgeX, c, cHaloX);
+                    bool nChanged = CopyXEdge(c, cEdgeX, neighbor, nHaloX);
+                    if (cChanged) InvalidateMesh(c);
+                    if (nChanged) InvalidateMesh(neighbor);
+                }
+                else
+                {
+                    int cEdgeZ = dz > 0 ? Constants.ChunkDepth - 1 : 0;
+                    int nEdgeZ = dz > 0 ? 0 : Constants.ChunkDepth - 1;
+                    int cHaloZ = dz > 0 ? Constants.ChunkDepth : -1;
+                    int nHaloZ = dz > 0 ? -1 : Constants.ChunkDepth;
+                    bool cChanged = CopyZEdge(neighbor, nEdgeZ, c, cHaloZ);
+                    bool nChanged = CopyZEdge(c, cEdgeZ, neighbor, nHaloZ);
+                    if (cChanged) InvalidateMesh(c);
+                    if (nChanged) InvalidateMesh(neighbor);
+                }
+            }
+        }
+
+        void InvalidateMesh(Chunk c)
+        {
+            if (!c.Generated) return;
+            c.MarkUnmeshed();
+            QueueMesh(c);
+        }
+
+        bool CopyXEdge(Chunk source, int sourceX, Chunk target, int targetX)
+        {
+            bool changed = false;
+            for (int y = 0; y < Constants.ChunkHeight; y++)
+            for (int z = 0; z < Constants.ChunkDepth; z++)
+            {
+                byte block = source.GetBlock(sourceX, y, z);
+                if (target.GetBlock(targetX, y, z) != block)
+                {
+                    target.SetBlock(targetX, y, z, block);
+                    changed = true;
+                }
+
+                if (source.BiomeIds.IsCreated && target.BiomeIds.IsCreated)
+                {
+                    int sourceIndex = (sourceX + 1) + source.HaloWidth * (z + 1);
+                    int targetIndex = (targetX + 1) + target.HaloWidth * (z + 1);
+                    if (target.BiomeIds[targetIndex] != source.BiomeIds[sourceIndex])
+                    {
+                        target.BiomeIds[targetIndex] = source.BiomeIds[sourceIndex];
+                        target.BiomeColors = null;
+                        changed = true;
+                    }
+                }
+            }
+            return changed;
+        }
+
+        bool CopyZEdge(Chunk source, int sourceZ, Chunk target, int targetZ)
+        {
+            bool changed = false;
+            for (int y = 0; y < Constants.ChunkHeight; y++)
+            for (int x = 0; x < Constants.ChunkWidth; x++)
+            {
+                byte block = source.GetBlock(x, y, sourceZ);
+                if (target.GetBlock(x, y, targetZ) != block)
+                {
+                    target.SetBlock(x, y, targetZ, block);
+                    changed = true;
+                }
+
+                if (source.BiomeIds.IsCreated && target.BiomeIds.IsCreated)
+                {
+                    int sourceIndex = (x + 1) + source.HaloWidth * (sourceZ + 1);
+                    int targetIndex = (x + 1) + target.HaloWidth * (targetZ + 1);
+                    if (target.BiomeIds[targetIndex] != source.BiomeIds[sourceIndex])
+                    {
+                        target.BiomeIds[targetIndex] = source.BiomeIds[sourceIndex];
+                        target.BiomeColors = null;
+                        changed = true;
+                    }
+                }
+            }
+            return changed;
         }
 
         void ScheduleMesh(Chunk[] batch)
