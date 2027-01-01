@@ -74,7 +74,7 @@ namespace LestingCraft
                 enabled = false;
                 return;
             }
-            _world = Object.FindAnyObjectByType<ChunkManager>();
+            _world = UnityEngine.Object.FindAnyObjectByType<ChunkManager>();
             _flySpeed = FlySpeed;
             _yaw = _cam.transform.localEulerAngles.y;
             _pitch = _cam.transform.localEulerAngles.x;

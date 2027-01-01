@@ -172,11 +172,11 @@ namespace LestingCraft
                     foreach (var drop in dropManager.GetDropsSnapshot())
                     {
                         if (drop == null || drop.Stack == null || drop.Stack.IsEmpty) continue;
-                        var p = drop.transform.position;
+                        var dropPosition = drop.transform.position;
                         data.Drops.Add(new DropSaveData
                         {
                             Id = (int)drop.Stack.Id, Count = drop.Stack.Count, Durability = drop.Stack.Durability,
-                            X = p.x, Y = p.y, Z = p.z
+                            X = dropPosition.x, Y = dropPosition.y, Z = dropPosition.z
                         });
                     }
                 }
@@ -186,8 +186,8 @@ namespace LestingCraft
                 string path = GetSavePath(slot);
                 string temporary = path + ".tmp";
                 File.WriteAllText(temporary, JsonUtility.ToJson(data, true));
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(temporary, path);
+                if (File.Exists(path)) File.Replace(temporary, path, null);
+                else File.Move(temporary, path);
                 Game.Chat?.AddSystem("Прогресс сохранён");
                 return true;
             }
@@ -209,6 +209,17 @@ namespace LestingCraft
                 if (!File.Exists(path)) { Game.Chat?.AddSystem("Сохранение не найдено"); return false; }
                 var data = JsonUtility.FromJson<SaveGameData>(File.ReadAllText(path));
                 Validate(data);
+                // Validate the complete inventory on a clone before resetting
+                // the live world, so a malformed save cannot erase progress.
+                var validatedInventory = Game.Inventory.Clone();
+                data.Inventory.Restore(validatedInventory);
+                for (int i = 0; i < data.Drops.Count; i++)
+                {
+                    var savedDrop = data.Drops[i];
+                    if (savedDrop == null) throw new InvalidDataException("Invalid drop entry");
+                    var checkedStack = new ItemSaveData { Id = savedDrop.Id, Count = savedDrop.Count, Durability = savedDrop.Durability }.ToStack();
+                    if (checkedStack.IsEmpty && savedDrop.Count > 0) throw new InvalidDataException("Invalid drop item");
+                }
 
                 // StartGame establishes the normal camera/UI/state transition;
                 // the saved world overlay and player state are then restored.
@@ -222,7 +233,7 @@ namespace LestingCraft
                     edits.Add(new KeyValuePair<Vector3Int, byte>(new Vector3Int(edit.X, edit.Y, edit.Z), (byte)edit.Block));
                 }
                 Game.Chunks.ApplyBlockEdits(edits);
-                data.Inventory.Restore(Game.Inventory);
+                Game.Inventory.CopyFrom(validatedInventory);
                 var dropManager = FindAnyObjectByType<DropManager>();
                 if (dropManager != null)
                 {

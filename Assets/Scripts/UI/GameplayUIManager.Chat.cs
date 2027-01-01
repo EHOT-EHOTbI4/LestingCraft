@@ -59,7 +59,7 @@ namespace LestingCraft
                 var layout = text.gameObject.AddComponent<LayoutElement>();
                 layout.preferredHeight = 42f;
             }
-            Canvas.ForceUpdateLayout();
+            Canvas.ForceUpdateCanvases();
             if (_chatScroll != null) _chatScroll.verticalNormalizedPosition = 0f;
         }
 

@@ -157,15 +157,15 @@ namespace LestingCraft
             var volumeGo = new GameObject("Global Volume");
             var volume = volumeGo.AddComponent<Volume>();
             volume.isGlobal = true;
-            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            volume.profile = profile;
+            var volumeProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+            volume.profile = volumeProfile;
 
             // Post-processing overrides (URP 17.7: Add<T>() creates the override)
-            var bloom = profile.Add<Bloom>();
-            var tonemapping = profile.Add<Tonemapping>();
-            var colorAdjustments = profile.Add<ColorAdjustments>();
-            var vignette = profile.Add<Vignette>();
-            var chromaticAberration = profile.Add<ChromaticAberration>();
+            var bloom = volumeProfile.Add<Bloom>();
+            var tonemapping = volumeProfile.Add<Tonemapping>();
+            var colorAdjustments = volumeProfile.Add<ColorAdjustments>();
+            var vignette = volumeProfile.Add<Vignette>();
+            var chromaticAberration = volumeProfile.Add<ChromaticAberration>();
 
             if (bloom != null)
             {

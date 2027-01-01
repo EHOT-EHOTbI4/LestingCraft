@@ -28,7 +28,6 @@ namespace LestingCraft
             _label.fontSize = 42;
             _label.characterSize = 0.004f;
             _label.color = Color.white;
-            _label.wordWrap = false;
             _renderer = go.GetComponent<MeshRenderer>();
             _renderer.shadowCastingMode = ShadowCastingMode.Off;
             _renderer.receiveShadows = false;

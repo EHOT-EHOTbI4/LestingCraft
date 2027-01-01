@@ -38,7 +38,7 @@ namespace LestingCraft
         TMP_Text _debugText;
         bool _debugVisible;
 
-        float _health = 20f, _stamina = 100f;
+        float _health = 20f;
         float _fpsTimer, _fps;
         int _fpsFrames;
 
@@ -600,13 +600,12 @@ namespace LestingCraft
 
         void UpdateStats()
         {
-            float staminaRegen = Player.FlyMode ? 12f : 9f;
-            float staminaDrain = Player.FlyMode ? 0f : 14f;
-            float sprinting = (!Player.FlyMode && Input.GetKey(KeyCode.LeftShift) && Input.GetKey(KeyCode.W)) ? 1f : 0f;
-            _stamina = Mathf.Clamp(_stamina + (staminaRegen - staminaDrain * sprinting) * Time.deltaTime, 0f, 100f);
-            _health = Mathf.Clamp(_health + 0.35f * Time.deltaTime, 0f, 20f);
-            if (_healthBar != null) _healthBar.fillAmount = _health / 20f;
-            if (_staminaBar != null) _staminaBar.fillAmount = _stamina / 100f;
+            // Legacy bars are hidden by the survival HUD. Never simulate a
+            // second health/hunger model here; read the real player component.
+            var survival = Player.GetComponent<PlayerSurvival>();
+            if (survival == null) return;
+            _health = survival.Stats.Health;
+            if (_healthBar != null) _healthBar.fillAmount = _health / SurvivalStats.MaxHealth;
         }
 
         void UpdateDebug()

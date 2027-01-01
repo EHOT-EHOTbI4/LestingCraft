@@ -17,6 +17,7 @@ namespace LestingCraft
             TestMining(errors);
             TestSurvival(errors);
             TestSerialization(errors);
+            TestInventorySerialization(errors);
             return errors;
         }
 
@@ -94,6 +95,25 @@ namespace LestingCraft
             var saved = ItemSaveData.FromStack(original);
             var restored = saved.ToStack();
             Check(errors, restored.Id == original.Id && restored.Count == original.Count && restored.Durability == 77, "item save roundtrip");
+        }
+
+        static void TestInventorySerialization(List<string> errors)
+        {
+            var inventory = new Inventory();
+            inventory.Add(B(BlockType.OakWood), 7);
+            inventory.Add(ItemId.StonePickaxe);
+            inventory.SelectedIndex = 0;
+            Check(errors, inventory.Equip(1, 0) == false, "non-armor should not enter equipment");
+            inventory.Clear();
+            inventory.Add(ItemId.WovenCap);
+            Check(errors, inventory.Equip(0, 0), "armor should equip");
+            Check(errors, inventory.GetEquipment(0).Id == ItemId.WovenCap && inventory.GetSlot(0).IsEmpty, "equip should move armor");
+            var data = InventorySaveData.FromInventory(inventory);
+            var restored = new Inventory();
+            data.Restore(restored);
+            Check(errors, restored.GetEquipment(0).Id == ItemId.WovenCap, "equipment save roundtrip");
+            Check(errors, restored.SelectedIndex == inventory.SelectedIndex, "selected hotbar slot save roundtrip");
+            Check(errors, restored.Unequip(0) && restored.CountItem(ItemId.WovenCap) == 1, "unequip after load should work");
         }
 
         static void Check(List<string> errors, bool condition, string message)

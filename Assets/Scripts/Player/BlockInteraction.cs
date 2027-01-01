@@ -243,7 +243,7 @@ namespace LestingCraft
             if (_audio != null) _audio.PlayBlock(BlockGameplay.GetMaterial(block));
             if (_inventory != null && SelectedItem != null && ItemDatabase.IsTool(SelectedItem.Id))
             {
-                _inventory.DamageTool(SelectedIndex);
+                _inventory.DamageTool(Selected);
                 bool toolBroke = SelectedItem == null || SelectedItem.IsEmpty;
                 if (toolBroke && _audio != null) _audio.Play("break_tool", 0.5f);
             }
@@ -283,7 +283,7 @@ namespace LestingCraft
             int z = _currentHit.Z + _currentHit.NormalZ;
             if (!CanPlaceAt(x, y, z)) return false;
             World.SetBlock(x, y, z, def.blockId);
-            _inventory.Take(SelectedIndex, 1);
+            _inventory.Take(Selected, 1);
             Vector3 center = new Vector3(x + 0.5f, y + 0.5f, z + 0.5f);
             SpawnParticles(center, BlockGameplay.GetParticleColor(def.blockId));
             if (_audio != null) _audio.PlayBlock(BlockGameplay.GetMaterial(def.blockId), true);
@@ -343,7 +343,7 @@ namespace LestingCraft
             if (_inventory == null || _inventory.Selected.IsEmpty) return false;
             if (_drops == null) _drops = FindAnyObjectByType<DropManager>();
             if (_drops == null || _cam == null) return false;
-            var stack = _inventory.Take(SelectedIndex);
+            var stack = _inventory.Take(Selected);
             if (stack == null) return false;
             _drops.Spawn(stack, _cam.transform.position + _cam.transform.forward * 1.2f,
                 _cam.transform.forward * 2f + Vector3.up * 1.5f);
@@ -459,7 +459,6 @@ namespace LestingCraft
             texture.SetPixels32(pixels);
             texture.Apply();
             texture.filterMode = FilterMode.Point;
-            return texture;
             return texture;
         }
 
