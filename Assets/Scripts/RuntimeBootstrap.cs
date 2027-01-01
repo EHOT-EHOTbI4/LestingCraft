@@ -296,6 +296,7 @@ namespace LestingCraft
     public class ScreenshotRunner : MonoBehaviour
     {
         bool _lastUICaptureOk;
+        Camera _uiCaptureCamera;
 
         // This point is deliberately selected from the deterministic height
         // field: it has a dry foreground, nearby water and high terrain in the
@@ -391,6 +392,7 @@ namespace LestingCraft
                 }
                 var playerCamera = gm.Player.ActiveCamera;
                 var uiCamera = gm.MenuCamera != null ? gm.MenuCamera : playerCamera;
+                _uiCaptureCamera = uiCamera;
                 if (uiCamera != null)
                 {
                     if (gm.MenuCamera != null && playerCamera != null) playerCamera.enabled = false;
@@ -1005,6 +1007,12 @@ namespace LestingCraft
             string fullPath = Path.GetFullPath(path);
             if (File.Exists(fullPath)) File.Delete(fullPath);
             _lastUICaptureOk = false;
+            // The CI camera can be enabled outside the normal camera stack.
+            // Render it explicitly so the color buffer is cleared and the
+            // current world is drawn before the overlay canvas is presented.
+            if (_uiCaptureCamera != null && _uiCaptureCamera.gameObject.activeInHierarchy)
+                _uiCaptureCamera.Render();
+            Canvas.ForceUpdateCanvases();
             ScreenCapture.CaptureScreenshot(fullPath);
             float deadline = Time.realtimeSinceStartup + 5f;
             while ((!File.Exists(fullPath) || new FileInfo(fullPath).Length == 0) &&
