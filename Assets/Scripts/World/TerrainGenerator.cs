@@ -49,7 +49,7 @@ namespace LestingCraft
             float temp = MathUtil.Fbm2D(wx * 0.00085f + 1000f, wz * 0.00085f + 1000f, seed + 11, 3);
             float moist = MathUtil.Fbm2D(wx * 0.00085f + 2000f, wz * 0.00085f + 2000f, seed + 22, 3);
             float shoreNoise = MathUtil.Fbm2D(wx * 0.075f + 1500f, wz * 0.075f + 1500f, seed + 161, 2);
-            float beachWidth = max(0.75f, 2.0f + shoreNoise * 1.5f);
+            float beachWidth = max(0.75f, 1.75f + shoreNoise * 0.5f);
 
             // Domain warping uses the already evaluated continental fields, so
             // it adds no noise-octave cost. It breaks the regular value-noise
@@ -130,20 +130,13 @@ namespace LestingCraft
             }
             else
             {
-                // The beach width varies with a continuous noise field. A
-                // second, smaller band makes irregular sand/grass transition
-                // patches instead of a single contour-following sand stripe.
+                // Keep the beach narrow: the continuous width variation
+                // breaks up the contour without turning a slope into a dune.
                 float beachEdge = Constants.SeaLevel + beachWidth;
                 if (h <= beachEdge)
                 {
                     surface = temp > 0.25f ? (byte)BlockType.CoralSand :
                         (temp < -0.55f ? (byte)BlockType.Snow : (byte)BlockType.Sand);
-                    subsurface = (byte)BlockType.Sand;
-                }
-                else if (h <= beachEdge + 2.5f && shoreNoise > -0.10f &&
-                    (b.surfaceBlock == (byte)BlockType.Grass || b.surfaceBlock == (byte)BlockType.Dirt))
-                {
-                    surface = temp > 0.25f ? (byte)BlockType.CoralSand : (byte)BlockType.Sand;
                     subsurface = (byte)BlockType.Sand;
                 }
 
@@ -333,7 +326,7 @@ namespace LestingCraft
     public struct PlaceTreesJob : IJob
     {
         public const int TreeMargin = 8;
-        // Keep trunks and the densest parts of neighbouring crowns separated.
+        // Keep nearby trunks separated and reduce dense crown intersections.
         // The search is world-space, so chunk load order cannot change it.
         public const int TreeSpacing = 4;
         public const float MaxTreeDensity = 0.08f;
@@ -415,9 +408,9 @@ namespace LestingCraft
         }
 
         // A tree is placed only when no eligible tree with a higher deterministic
-        // priority is close enough to intersect it. Both the rank and the terrain
-        // eligibility are evaluated in world space, making the result independent
-        // of which chunk happens to load first.
+        // priority is nearby. Both the rank and the terrain eligibility are
+        // evaluated in world space, making placement independent of chunk load
+        // order; distant outer leaves can still form a natural continuous canopy.
         static bool HasHigherPriorityTree(TerrainField field, int wx, int wz, uint rank, int seed)
         {
             for (int dx = -TreeSpacing; dx <= TreeSpacing; dx++)
