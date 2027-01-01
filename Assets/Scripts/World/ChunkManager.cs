@@ -801,7 +801,7 @@ namespace LestingCraft
                 $"activeChunks={string.Join(";", activeChunks)}\n" + string.Join("\n", lines));
         }
 
-        public void WritePerformanceAudit(float frameMilliseconds)
+        public void WritePerformanceAudit(float frameMilliseconds, float frameMillisecondsAverage)
         {
             long opaqueVertices = 0, leafVertices = 0, waterVertices = 0;
             long opaqueTriangles = 0, leafTriangles = 0, waterTriangles = 0;
@@ -829,7 +829,7 @@ namespace LestingCraft
                 }
             }
             string line = System.FormattableString.Invariant(
-                $"generationBatchMs={LastGenerationBatchMilliseconds:F3};generationTotalMs={GenerationTotalMilliseconds:F3};generationBatches={GenerationBatchCount};meshingBatchMs={LastMeshingBatchMilliseconds:F3};meshingTotalMs={MeshingTotalMilliseconds:F3};meshingBatches={MeshingBatchCount};frameMs={frameMilliseconds:F3};chunks={_chunks.Count};opaqueDraws={opaqueDraws};leafDraws={leafDraws};waterDraws={waterDraws};opaqueVertices={opaqueVertices};leafVertices={leafVertices};waterVertices={waterVertices};opaqueTriangles={opaqueTriangles};leafTriangles={leafTriangles};waterTriangles={waterTriangles};totalTriangles={opaqueTriangles + leafTriangles + waterTriangles}\n");
+                $"generationBatchMs={LastGenerationBatchMilliseconds:F3};generationTotalMs={GenerationTotalMilliseconds:F3};generationBatches={GenerationBatchCount};meshingBatchMs={LastMeshingBatchMilliseconds:F3};meshingTotalMs={MeshingTotalMilliseconds:F3};meshingBatches={MeshingBatchCount};frameMs={frameMilliseconds:F3};frameMsAverage={frameMillisecondsAverage:F3};frameSamples=16;diagnosticsEnabled={(EnableMeshDiagnostics ? 1 : 0)};chunks={_chunks.Count};opaqueDraws={opaqueDraws};leafDraws={leafDraws};waterDraws={waterDraws};opaqueVertices={opaqueVertices};leafVertices={leafVertices};waterVertices={waterVertices};opaqueTriangles={opaqueTriangles};leafTriangles={leafTriangles};waterTriangles={waterTriangles};totalTriangles={opaqueTriangles + leafTriangles + waterTriangles}\n");
             System.IO.File.WriteAllText("performance_audit.txt", line);
         }
 

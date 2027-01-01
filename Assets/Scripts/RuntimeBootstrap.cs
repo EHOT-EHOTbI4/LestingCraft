@@ -319,10 +319,23 @@ namespace LestingCraft
                 Mathf.FloorToInt(mainCameraPosition.x),
                 Mathf.FloorToInt(mainCameraPosition.y),
                 Mathf.FloorToInt(mainCameraPosition.z));
-            float frameWatchStart = Time.realtimeSinceStartup;
+            // Warm up shader/pipeline compilation before sampling. The median
+            // is more useful than the first eight frames after a camera move.
             for (int frame = 0; frame < 8; frame++) yield return new WaitForEndOfFrame();
-            float frameMilliseconds = (Time.realtimeSinceStartup - frameWatchStart) * 1000f / 8f;
-            chunks.WritePerformanceAudit(frameMilliseconds);
+            float[] frameSamples = new float[16];
+            float frameSampleTotal = 0f;
+            for (int frame = 0; frame < frameSamples.Length; frame++)
+            {
+                float frameWatchStart = Time.realtimeSinceStartup;
+                yield return new WaitForEndOfFrame();
+                float sample = (Time.realtimeSinceStartup - frameWatchStart) * 1000f;
+                frameSamples[frame] = sample;
+                frameSampleTotal += sample;
+            }
+            float frameMillisecondsAverage = frameSampleTotal / frameSamples.Length;
+            System.Array.Sort(frameSamples);
+            float frameMilliseconds = (frameSamples[7] + frameSamples[8]) * 0.5f;
+            chunks.WritePerformanceAudit(frameMilliseconds, frameMillisecondsAverage);
             bool mainCapture = CaptureFrame("screenshot.png", chunks, cam);
 
             // Temporary visual isolation captures. These are diagnostic evidence,
@@ -452,6 +465,66 @@ namespace LestingCraft
             if (chunks.LeafMaterial != null)
                 yield return StartCoroutine(CaptureTerrainIsolation(chunks, cam));
 
+            // A close-up of a known oak on the deterministic CI map makes the
+            // crown and trunk transition inspectable without replacing the
+            // full-scene acceptance capture.
+            bool oakCloseup = false;
+            Vector3 oldClosePosition = cam.transform.position;
+            Quaternion oldCloseRotation = cam.transform.rotation;
+            int oakX = Mathf.FloorToInt(viewX + 6.5f);
+            int oakZ = Mathf.FloorToInt(viewZ + 5.5f);
+            int oakBase = -1;
+            int oakTop = -1;
+            // This deterministic CI location contains an oak. Find its actual
+            // trunk instead of using GetSurfaceHeight, which also counts the
+            // crown and would aim the diagnostic camera at the sky.
+            for (int y = Constants.SeaLevel + 2; y <= 110; y++)
+            {
+                if (chunks.GetBlock(oakX, y, oakZ) != (byte)BlockType.OakWood ||
+                    chunks.GetBlock(oakX, y - 1, oakZ) == (byte)BlockType.OakWood) continue;
+                int top = y;
+                while (top < 140 && chunks.GetBlock(oakX, top + 1, oakZ) == (byte)BlockType.OakWood)
+                    top++;
+                int trunkHeight = top - y + 1;
+                if (trunkHeight < 3 || trunkHeight > 5) continue;
+                bool hasOakLeaves = false;
+                for (int dy = -1; dy <= 3 && !hasOakLeaves; dy++)
+                    for (int dx = -1; dx <= 1 && !hasOakLeaves; dx++)
+                        for (int dz = -1; dz <= 1; dz++)
+                        {
+                            byte b = chunks.GetBlock(oakX + dx, top + dy, oakZ + dz);
+                            if (b == (byte)BlockType.OakLeaves || b == (byte)BlockType.AutumnLeaves)
+                            {
+                                hasOakLeaves = true;
+                                break;
+                            }
+                        }
+                if (!hasOakLeaves) continue;
+                oakBase = y;
+                oakTop = top;
+                break;
+            }
+            if (oakBase > 0)
+            {
+                Vector3 oakTarget = new Vector3(oakX + 0.5f, oakTop + 2f, oakZ + 0.5f);
+                float closeX = viewX - 5f;
+                float closeZ = viewZ + 17f;
+                float closeSurface = chunks.GetSurfaceHeight(
+                    Mathf.FloorToInt(closeX), Mathf.FloorToInt(closeZ));
+                float closeY = Mathf.Max(oakTarget.y + 4f, closeSurface + 3f);
+                cam.transform.position = new Vector3(closeX, closeY, closeZ);
+                cam.transform.LookAt(oakTarget);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForEndOfFrame();
+                oakCloseup = CaptureFrame("diagnostic_oak_closeup.png", chunks, cam);
+            }
+            cam.transform.position = oldClosePosition;
+            cam.transform.rotation = oldCloseRotation;
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+
             // 2. High overview: used to judge continents, biomes and clearings.
             cam.transform.position = new Vector3(viewX, Mathf.Max(190f, eyeY + 130f), viewZ + 72f);
             cam.transform.LookAt(new Vector3(viewX, Constants.SeaLevel, viewZ - 32f));
@@ -486,6 +559,8 @@ namespace LestingCraft
                 "; centerSurface=" + centerSurface + "; waterSamples=" + waterSamples +
                 "; chunkCount=" + chunks.ChunkCount + "; updateFrames=" + chunks.UpdateFrameCount +
                 "; main=" + mainCapture + "; overview=" + overviewCapture + "; water=" + waterCapture +
+                "; oakCloseup=" + oakCloseup + "; oakFound=" + (oakBase > 0) +
+                "; oak=" + oakX + "," + oakZ + "; oakBase=" + oakBase + "; oakTop=" + oakTop +
                 "; camPos=" + mainCameraPosition + "; camBlock=" + mainCameraBlock +
                 "; leafShader=" + leafShader +
                 "; res=" + Screen.width + "x" + Screen.height;
