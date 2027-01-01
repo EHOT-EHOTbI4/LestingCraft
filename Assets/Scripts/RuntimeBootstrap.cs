@@ -407,39 +407,27 @@ namespace LestingCraft
                 yield return new WaitForSecondsRealtime(0.3f);
 
                 gameplayUI.OpenInventory();
-                Canvas.ForceUpdateCanvases();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                Canvas.ForceUpdateCanvases();
+                yield return WaitForUIRender();
                 uiCapturesOk &= CaptureFrame("screenshot_survival_inventory.png");
                 File.AppendAllText("ui_capture_state.txt", "inventory " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
-                Canvas.ForceUpdateCanvases();
-                yield return new WaitForEndOfFrame();
+                yield return WaitForUIRender();
 
                 gameplayUI.OpenCrafting();
-                Canvas.ForceUpdateCanvases();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                Canvas.ForceUpdateCanvases();
+                yield return WaitForUIRender();
                 uiCapturesOk &= CaptureFrame("screenshot_survival_crafting.png");
                 File.AppendAllText("ui_capture_state.txt", "crafting " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
-                Canvas.ForceUpdateCanvases();
-                yield return new WaitForEndOfFrame();
+                yield return WaitForUIRender();
 
                 if (gm.Chat != null)
                     gm.Chat.TrySendLocal("Проверка чата: Привет, мир! → ✓ — ×", "CI");
                 gameplayUI.OpenChat();
-                Canvas.ForceUpdateCanvases();
-                yield return new WaitForEndOfFrame();
-                yield return new WaitForEndOfFrame();
-                Canvas.ForceUpdateCanvases();
+                yield return WaitForUIRender();
                 uiCapturesOk &= CaptureFrame("screenshot_survival_chat.png");
                 File.AppendAllText("ui_capture_state.txt", "chat " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
-                Canvas.ForceUpdateCanvases();
-                yield return new WaitForEndOfFrame();
+                yield return WaitForUIRender();
             }
             if (!uiCapturesOk)
             {
@@ -977,6 +965,18 @@ namespace LestingCraft
             string line = System.FormattableString.Invariant(
                 $"CAPTURE|{path}|mode={mode}|min={minSlice}|max={maxSlice}|wind={wind}|leafId={leafId}|opaqueId={opaqueId}|waterId={waterId}|leafRenderers={leafRenderers}|leafEnabled={leafEnabled}|leafVertices={leafVertices}|opaqueRenderers={opaqueRenderers}|opaqueEnabled={opaqueEnabled}|liquidRenderers={liquidRenderers}|liquidEnabled={liquidEnabled}|cam={cameraPosition}|camRot={cameraRotation}|timeScale={Time.timeScale}") + "\n";
             File.AppendAllText("render_audit.txt", line);
+        }
+
+        IEnumerator WaitForUIRender()
+        {
+            // Standalone players can present the previous canvas frame when
+            // ReadPixels runs immediately after SetActive. Let several frames
+            // present before capturing a panel transition.
+            Canvas.ForceUpdateCanvases();
+            yield return new WaitForSecondsRealtime(0.15f);
+            Canvas.ForceUpdateCanvases();
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
         }
 
         static bool CaptureFrame(string path, ChunkManager chunks = null, Camera cam = null)

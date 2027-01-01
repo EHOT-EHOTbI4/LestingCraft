@@ -247,7 +247,7 @@ namespace LestingCraft
         void BuildHUD()
         {
             _hudRoot = _ui.FullRoot(CanvasRoot, "GameplayHUD").gameObject;
-            var hotbar = _ui.Panel(_hudRoot.transform, "Hotbar", new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(570f, 70f), new Color(0.025f, 0.045f, 0.070f, 0.68f));
+            var hotbar = _ui.Panel(_hudRoot.transform, "Hotbar", new Vector2(0.5f, 0f), new Vector2(0f, 42f), new Vector2(570f, 70f), new Color(0.025f, 0.045f, 0.070f, 0.68f));
             for (int i = 0; i < Inventory.HotbarSize; i++)
                 CreateSlot(hotbar.transform, i, false, 0, new Vector2(0.5f, 0.5f), new Vector2((i - 4) * 60f, 0f));
 
