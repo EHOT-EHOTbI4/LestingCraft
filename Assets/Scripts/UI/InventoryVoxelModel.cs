@@ -254,9 +254,14 @@ namespace LestingCraft
                 }
 
                 // A restrained knee pad with a symmetric inset and rivets.
-                FrontDetail(b, x, 13.25f, 2.7f, 4.2f, 2.4f, 0.5f, VoxelTile.Leather, LeatherDark);
-                FrontDetail(b, x, 13.25f, 3.2f, 3.2f, 1.2f, 0.2f, VoxelTile.Leather, LeatherLight);
-                FrontDetail(b, x, 14.75f, 2.7f, 5.4f, 0.4f, 0.3f, VoxelTile.Leather, LeatherDark);
+                // Armor uses the armor palette instead of dark leather patches.
+                VoxelTile kneeTile = legsArmor ? VoxelTile.Woven : VoxelTile.Leather;
+                Color kneeBase = legsArmor ? Shade(legArmor, 0.72f) : Leather;
+                Color kneeLight = legsArmor ? Shade(legArmor, 1.12f) : LeatherLight;
+                Color kneeStrap = legsArmor ? Shade(legArmor, 0.55f) : LeatherDark;
+                FrontDetail(b, x, 13.25f, 2.7f, 4.2f, 2.4f, 0.5f, kneeTile, kneeBase);
+                FrontDetail(b, x, 13.25f, 3.2f, 3.2f, 1.2f, 0.2f, kneeTile, kneeLight);
+                FrontDetail(b, x, 14.75f, 2.7f, 5.4f, 0.4f, 0.3f, kneeTile, kneeStrap);
                 for (int rivet = -1; rivet <= 1; rivet += 2)
                     FrontDetail(b, x + rivet * 1.35f, 13.25f, 3.4f,
                         0.35f, 0.35f, 0.15f, VoxelTile.Metal, Brass);
@@ -264,7 +269,7 @@ namespace LestingCraft
                 // Front hip pouches are broad, attached pockets rather than
                 // thin side tabs. Their flaps and buttons are symmetric.
                 FrontDetail(b, side * 4f, 26.5f, 3f, 3f, 3f, 0.6f,
-                    VoxelTile.Canvas, side > 0 ? Canvas : CanvasDark);
+                    VoxelTile.Canvas, Canvas);
                 FrontDetail(b, side * 4f, 27.75f, 3.6f, 3.2f, 1f, 0.3f,
                     VoxelTile.Leather, LeatherLight);
                 FrontDetail(b, side * 4f, 27.8f, 3.9f, 0.5f, 0.5f, 0.1f,
@@ -433,10 +438,10 @@ namespace LestingCraft
                 {
                     float length = finger == 0 ? 1.8f : 1.5f;
                     B(b, x + finger * 1.2f, 20f - length * 0.5f, 1.4f,
-                        0.9f, length, 1.2f, VoxelTile.Skin, SkinLight);
+                        0.9f, length, 1.2f, VoxelTile.Skin, Skin);
                 }
                 SideDetail(b, side < 0, side * 8f, 21.5f, 1.1f,
-                    1.4f, 1.2f, 0.8f, VoxelTile.Skin, SkinShadow);
+                    1.4f, 1.2f, 0.8f, VoxelTile.Skin, Skin);
             }
         }
 
