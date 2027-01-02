@@ -130,6 +130,7 @@ namespace LestingCraft
             return "meshes=" + renderers.Length + ",enabledMeshes=" + enabledMeshes +
                 ",variedPixels=" + variedPixels + ",output=" +
                 (cameraData != null ? CameraOutputDiagnostic(cameraData) : "none") +
+                ",renderer=" + (cameraData != null ? RendererDiagnostic(cameraData) : "none") +
                 ",msaa=" + _texture.antiAliasing + ",camera=" + _camera.transform.position +
                 ",forward=" + _camera.transform.forward + ",enabled=" + _camera.enabled +
                 ",target=" + (_camera.targetTexture != null) + ",mask=" + _camera.cullingMask + modelInfo;
@@ -219,6 +220,32 @@ namespace LestingCraft
             return value != null ? value.ToString() : "unknown";
         }
 
+        void CopyRendererFromGameplayCamera(UniversalAdditionalCameraData targetData)
+        {
+            var cameras = Object.FindObjectsOfType<Camera>();
+            for (int i = 0; i < cameras.Length; i++)
+            {
+                if (cameras[i] == null || cameras[i] == _camera) continue;
+                var sourceData = cameras[i].GetUniversalAdditionalCameraData();
+                if (sourceData == null) continue;
+                var sourceProperty = sourceData.GetType().GetProperty("renderer");
+                var targetProperty = targetData.GetType().GetProperty("renderer");
+                if (sourceProperty == null || targetProperty == null || !targetProperty.CanWrite) return;
+                var renderer = sourceProperty.GetValue(sourceData, null);
+                if (renderer != null && targetProperty.PropertyType.IsInstanceOfType(renderer))
+                    targetProperty.SetValue(targetData, renderer, null);
+                return;
+            }
+        }
+
+        static string RendererDiagnostic(UniversalAdditionalCameraData cameraData)
+        {
+            var property = cameraData.GetType().GetProperty("renderer");
+            if (property == null) return "unknown";
+            var renderer = property.GetValue(cameraData, null);
+            return renderer != null ? renderer.GetType().Name : "null";
+        }
+
         void BuildCamera()
         {
             var cameraGo = new GameObject("InventoryVoxelPreviewCamera");
@@ -245,6 +272,7 @@ namespace LestingCraft
             if (cameraData != null)
             {
                 SetTextureCameraOutput(cameraData);
+                CopyRendererFromGameplayCamera(cameraData);
                 cameraData.volumeLayerMask = 0;
             }
         }
