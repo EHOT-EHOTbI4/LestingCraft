@@ -33,7 +33,7 @@ Shader "LestingCraft/InventoryVoxel"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                float3 normalVS : NORMAL;
+                float3 normalWS : NORMAL;
             };
 
             CBUFFER_START(UnityPerMaterial)
@@ -47,13 +47,13 @@ Shader "LestingCraft/InventoryVoxel"
                 VertexPositionInputs positionInputs = GetVertexPositionInputs(input.positionOS.xyz);
                 output.positionCS = positionInputs.positionCS;
                 VertexNormalInputs normalInputs = GetVertexNormalInputs(input.normalOS);
-                output.normalVS = normalInputs.normalVS;
+                output.normalWS = normalInputs.normalWS;
                 return output;
             }
 
             half4 frag(Varyings input) : SV_Target
             {
-                half3 normal = normalize(input.normalVS);
+                half3 normal = normalize(input.normalWS);
                 half diffuse = saturate(dot(normal, normalize(half3(0.35, 0.75, 0.55))));
                 half4 color = _BaseColor;
                 color.rgb *= (0.62 + 0.38 * diffuse);
