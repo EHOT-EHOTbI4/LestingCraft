@@ -38,7 +38,7 @@ namespace LestingCraft
             // standalone players just like the main-menu artwork. RawImage
             // avoids creating a runtime sprite from an imported texture.
             var portraitRect = _ui.Rect(root.transform, "AI_InventoryPlayer", Vector2.one * 0.5f,
-                new Vector2(0f, -20f), new Vector2(210f, 280f));
+                new Vector2(0f, 0f), new Vector2(200f, 267f));
             var portrait = portraitRect.gameObject.AddComponent<RawImage>();
             portrait.texture = Resources.Load<Texture2D>("UI/InventoryPlayer");
             portrait.color = portrait.texture != null ? Color.white : new Color(0.055f, 0.085f, 0.12f, 1f);
