@@ -167,7 +167,7 @@ namespace LestingCraft
             light.cullingMask = 1 << PreviewLayer;
         }
 
-        static void Cube(string name, Transform parent, Vector3 position, Vector3 scale, Color color)
+        void Cube(string name, Transform parent, Vector3 position, Vector3 scale, Color color)
         {
             var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cube.name = name;
