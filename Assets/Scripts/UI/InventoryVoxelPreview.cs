@@ -14,7 +14,7 @@ namespace LestingCraft
     {
         const int PreviewLayer = 31;
         public RawImage Target;
-        public Inventory Inventory;
+        [System.NonSerialized] public Inventory Inventory;
 
         GameObject _rig;
         GameObject _modelRoot;
@@ -143,7 +143,7 @@ namespace LestingCraft
         void UpdateCameraTransform()
         {
             if (_camera == null) return;
-            Vector3 target = new Vector3(0f, 1.27f, 0f);
+            Vector3 target = new Vector3(0f, 1.18f, 0f);
             const float distance = 6.4f;
             float horizontal = Mathf.Cos(_orbitPitch) * distance;
             Vector3 offset = new Vector3(
@@ -329,7 +329,7 @@ namespace LestingCraft
 
         void CopyRendererFromGameplayCamera(UniversalAdditionalCameraData targetData)
         {
-            var cameras = Object.FindObjectsOfType<Camera>();
+            var cameras = Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectSortMode.None);
             for (int i = 0; i < cameras.Length; i++)
             {
                 if (cameras[i] == null || cameras[i] == _camera) continue;
@@ -360,11 +360,11 @@ namespace LestingCraft
             cameraGo.layer = PreviewLayer;
             _camera = cameraGo.AddComponent<Camera>();
             _camera.clearFlags = CameraClearFlags.SolidColor;
-            _camera.backgroundColor = new Color(0.035f, 0.055f, 0.085f, 1f);
+            _camera.backgroundColor = new Color(0.065f, 0.085f, 0.12f, 1f);
             _camera.orthographic = true;
             _camera.allowHDR = false;
             _camera.allowMSAA = true;
-            _camera.orthographicSize = 1.42f;
+            _camera.orthographicSize = 1.36f;
             _camera.aspect = (float)_texture.width / _texture.height;
             _camera.nearClipPlane = 0.05f;
             _camera.farClipPlane = 100f;
@@ -389,7 +389,7 @@ namespace LestingCraft
             AddDirectional("PreviewKey", Quaternion.Euler(42f, -32f, 0f),
                 new Color(1f, 0.91f, 0.78f), 1.65f, true);
             AddDirectional("PreviewFill", Quaternion.Euler(25f, 145f, 0f),
-                new Color(0.45f, 0.62f, 1f), 0.62f, false);
+                new Color(0.45f, 0.62f, 1f), 0.75f, false);
             AddDirectional("PreviewRim", Quaternion.Euler(65f, 178f, 0f),
                 new Color(1f, 0.55f, 0.30f), 0.85f, false);
         }

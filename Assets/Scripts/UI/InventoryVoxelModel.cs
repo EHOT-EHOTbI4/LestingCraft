@@ -39,8 +39,8 @@ namespace LestingCraft
         static readonly Color EyeWhite = new Color(0.68f, 0.66f, 0.58f);
         static readonly Color Iris = new Color(0.055f, 0.10f, 0.10f);
         static readonly Color Mouth = new Color(0.25f, 0.12f, 0.10f);
-        static readonly Color PlatformColor = new Color(0.055f, 0.075f, 0.10f);
-        static readonly Color PlatformEdge = new Color(0.09f, 0.12f, 0.15f);
+        static readonly Color PlatformColor = new Color(0.075f, 0.095f, 0.125f);
+        static readonly Color PlatformEdge = new Color(0.12f, 0.15f, 0.19f);
 
         internal enum VoxelTile : byte
         {
@@ -169,7 +169,12 @@ namespace LestingCraft
             BuildLegs(builder, feetArmor);
             BuildTorso(builder);
             BuildArms(builder);
-            BuildHead(builder, headArmor);
+            // Scale the complete head assembly around the neck, including its
+            // hair/face details. The body keeps its adult length and the head
+            // no longer reads as a child's oversized cube.
+            var headGeometry = new VoxelMeshBuilder();
+            BuildHead(headGeometry, headArmor);
+            builder.AppendScaled(headGeometry, HeadPivot(), 0.75f);
             BuildBackpack(builder);
             armorCount = BuildArmor(builder, equipment);
             boxCount = builder.BoxCount;
@@ -213,7 +218,12 @@ namespace LestingCraft
                 Color armor = def.color;
                 Color light = Shade(armor, 1.16f);
                 Color dark = Shade(armor, 0.62f);
-                if (slot == EquipmentSlot.Head) BuildHeadArmor(b, armor, light, dark);
+                if (slot == EquipmentSlot.Head)
+                {
+                    var headArmorGeometry = new VoxelMeshBuilder();
+                    BuildHeadArmor(headArmorGeometry, armor, light, dark);
+                    b.AppendScaled(headArmorGeometry, HeadPivot(), 0.75f);
+                }
                 else if (slot == EquipmentSlot.Chest) BuildChestArmor(b, armor, light, dark);
                 else if (slot == EquipmentSlot.Legs) BuildLegArmor(b, armor, light, dark);
                 else if (slot == EquipmentSlot.Feet) BuildFeetArmor(b, armor, light, dark);
@@ -476,6 +486,11 @@ namespace LestingCraft
             b.Box(x, y, z, sx, sy, sz, tile, color);
         }
 
+        static Vector3 HeadPivot()
+        {
+            return new Vector3(0f, 46f * VoxelMeshBuilder.VoxelSize, 0f);
+        }
+
         static Color Shade(Color color, float factor)
         {
             return new Color(Mathf.Clamp01(color.r * factor), Mathf.Clamp01(color.g * factor),
@@ -495,7 +510,8 @@ namespace LestingCraft
 
     internal sealed class VoxelMeshBuilder
     {
-        const float Voxel = 0.045f;
+        public const float VoxelSize = 0.045f;
+        const float Voxel = VoxelSize;
         const int AtlasSize = 256;
         const int TileSize = 64;
         const int TilesPerRow = 4;
@@ -556,6 +572,20 @@ namespace LestingCraft
             float span = (TileSize - margin * 2f) / AtlasSize;
             return new Vector2((tileX * TileSize + margin) / AtlasSize + u * span,
                 (tileY * TileSize + margin) / AtlasSize + v * span);
+        }
+
+        public void AppendScaled(VoxelMeshBuilder other, Vector3 pivot, float scale)
+        {
+            if (other == null || other == this) return;
+            int offset = _vertices.Count;
+            for (int i = 0; i < other._vertices.Count; i++)
+                _vertices.Add(pivot + (other._vertices[i] - pivot) * scale);
+            _normals.AddRange(other._normals);
+            _uvs.AddRange(other._uvs);
+            _colors.AddRange(other._colors);
+            for (int i = 0; i < other._triangles.Count; i++)
+                _triangles.Add(other._triangles[i] + offset);
+            BoxCount += other.BoxCount;
         }
 
         public Mesh Build(string name)
