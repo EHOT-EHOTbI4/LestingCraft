@@ -25,6 +25,7 @@ namespace LestingCraft
         public float Z;
         public float Yaw;
         public bool FlyMode;
+        public bool Crawling;
     }
 
     [Serializable] public class StatsSaveData
@@ -159,7 +160,7 @@ namespace LestingCraft
                         ? Game.Player.GetComponent<PlayerProfile>().Nickname : "Player"
                 };
                 var p = Game.Player.transform.position;
-                data.Player = new PlayerSaveData { X = p.x, Y = p.y, Z = p.z, Yaw = Game.Player.Yaw, FlyMode = Game.Player.FlyMode };
+                data.Player = new PlayerSaveData { X = p.x, Y = p.y, Z = p.z, Yaw = Game.Player.Yaw, FlyMode = Game.Player.FlyMode, Crawling = Game.Player.IsCrawling };
                 data.Inventory = InventorySaveData.FromInventory(Game.Inventory);
                 var survival = Game.Player.GetComponent<PlayerSurvival>();
                 if (survival != null)
@@ -252,6 +253,7 @@ namespace LestingCraft
                 Game.Player.TeleportTo(new Vector3(data.Player.X, data.Player.Y, data.Player.Z));
                 Game.Player.SetYaw(data.Player.Yaw);
                 Game.Player.SetFlyMode(data.Player.FlyMode);
+                Game.Player.SetCrawling(data.Player.Crawling);
                 Game.Player.Dead = survival != null && survival.Stats.IsDead;
                 Game.SetUIOpen(false);
                 if (Game.UI != null) Game.UI.HideAll();

@@ -120,12 +120,16 @@ namespace LestingCraft
             bool dead = Survival != null && Survival.Stats.IsDead;
             _modelRoot.SetActive(Player.ThirdPerson);
             if (_firstPersonRoot != null) _firstPersonRoot.SetActive(!Player.ThirdPerson && !dead);
-            _modelRoot.transform.localPosition = dead ? new Vector3(0f, 0.22f, 0f) : Vector3.zero;
+            float prone = Player.IsCrawling ? 1f : 0f;
+            float crouched = Player.IsCrouching ? 1f : 0f;
+            _modelRoot.transform.localPosition = dead ? new Vector3(0f, 0.22f, 0f) :
+                prone > 0f ? new Vector3(0f, 0.25f, 0f) : new Vector3(0f, crouched * 0.12f, 0f);
             _modelRoot.transform.localRotation = dead
                 ? Quaternion.Euler(0f, Player.Yaw, -90f)
-                : Quaternion.Euler(0f, Player.Yaw, 0f);
+                : prone > 0f ? Quaternion.Euler(75f, Player.Yaw, 0f) : Quaternion.Euler(0f, Player.Yaw, 0f);
+            _modelRoot.transform.localScale = new Vector3(1f, 1f - crouched * 0.22f, 1f);
 
-            float speed = Player.IsSprinting ? 13f : 8f;
+            float speed = Player.IsCrawling ? 4f : Player.IsSprinting ? 13f : 8f;
             if (Player.IsMoving && !Player.FlyMode) _phase += dt * speed;
             else _phase += dt * 2f;
             float swing = Player.IsMoving && !Player.FlyMode ? Mathf.Sin(_phase) * (Player.IsSprinting ? 0.85f : 0.55f) : 0f;

@@ -311,7 +311,7 @@ namespace LestingCraft
             if (Player == null) return false;
             Vector3 feet = Player.transform.position;
             float radius = Player.PlayerRadius;
-            float height = Player.PlayerHeight;
+            float height = Player.CurrentHeight;
             return x + 1f > feet.x - radius && x < feet.x + radius &&
                    y + 1f > feet.y && y < feet.y + height &&
                    z + 1f > feet.z - radius && z < feet.z + radius;

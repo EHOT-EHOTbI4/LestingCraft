@@ -26,6 +26,12 @@ namespace LestingCraft
         public float EyeHeight = 1.62f;
         public float PlayerRadius = 0.35f;
         public float PlayerHeight = 1.8f;
+        public float CrouchHeight = 1.15f;
+        public float CrawlHeight = 0.65f;
+        public float CrouchEyeHeight = 1.02f;
+        public float CrawlEyeHeight = 0.52f;
+        public float CrouchSpeed = 2.8f;
+        public float CrawlSpeed = 1.55f;
         public float MouseSensitivity = 0.0024f;
         public float ThirdPersonDistance = 4f;
 
@@ -46,6 +52,10 @@ namespace LestingCraft
         public float VerticalVelocity => _velocity.y;
         public bool IsMoving { get; private set; }
         public bool IsSprinting { get; private set; }
+        public bool IsCrouching { get; private set; }
+        public bool IsCrawling { get; private set; }
+        public float CurrentHeight => FlyMode ? PlayerHeight : IsCrawling ? CrawlHeight : IsCrouching ? CrouchHeight : PlayerHeight;
+        public float CurrentEyeHeight => FlyMode ? EyeHeight : IsCrawling ? CrawlEyeHeight : IsCrouching ? CrouchEyeHeight : EyeHeight;
         public bool IsMining { get; set; }
         public bool IsPlacing { get; private set; }
         public bool IsUsingItem { get; private set; }
@@ -65,6 +75,7 @@ namespace LestingCraft
         private float _placeTimer;
         private float _useTimer;
         private float _stepTimer;
+        private float _cameraHeight;
 
         void Awake()
         {
@@ -80,6 +91,7 @@ namespace LestingCraft
             _yaw = _cam.transform.localEulerAngles.y;
             _pitch = _cam.transform.localEulerAngles.x;
             if (_pitch > 180f) _pitch -= 360f;
+            _cameraHeight = EyeHeight;
             Paused = true;
         }
 
@@ -105,8 +117,12 @@ namespace LestingCraft
 
             if (Input.GetKeyDown(KeyCode.F))
                 ToggleMode();
-            if (Input.GetKeyDown(KeyCode.V))
+            // V is the survival crawl control. The camera toggle moved to F3
+            // so a low passage never unexpectedly changes the camera mode.
+            if (Input.GetKeyDown(KeyCode.F3))
                 ToggleCameraMode();
+            if (!FlyMode && Input.GetKeyDown(KeyCode.V))
+                ToggleCrawl();
 
             // Mouse look is local to the player, so it works in both modes and
             // cannot be overwritten by a menu camera or a parent transform.
@@ -129,6 +145,25 @@ namespace LestingCraft
         public void SetThirdPerson(bool value) => ThirdPerson = value;
         public void SetYaw(float yaw) => _yaw = yaw;
 
+        public void ToggleCrawl() => SetCrawling(!IsCrawling);
+
+        public void SetCrawling(bool value)
+        {
+            if (FlyMode) value = false;
+            if (value)
+            {
+                IsCrawling = true;
+                IsCrouching = false;
+                IsSprinting = false;
+                return;
+            }
+            // A player under a one-block ceiling must remain prone. This check
+            // uses the actual voxel AABB, not just an input animation flag.
+            if (CanOccupyHeight(PlayerHeight)) IsCrawling = false;
+        }
+
+        public bool CanStand() => CanOccupyHeight(PlayerHeight);
+
         void UpdateCamera()
         {
             if (!ThirdPerson)
@@ -136,7 +171,7 @@ namespace LestingCraft
                 _cam.transform.localRotation = Quaternion.Euler(_pitch, _yaw, 0);
                 return;
             }
-            Vector3 target = transform.position + Vector3.up * (EyeHeight + 0.35f);
+            Vector3 target = transform.position + Vector3.up * (CurrentEyeHeight + 0.35f);
             float yaw = _yaw * Mathf.Deg2Rad;
             float pitch = _pitch * Mathf.Deg2Rad;
             Vector3 view = new Vector3(
@@ -177,6 +212,9 @@ namespace LestingCraft
             _grounded = false;
             IsMoving = false;
             IsSprinting = false;
+            IsCrouching = false;
+            IsCrawling = false;
+            _cameraHeight = EyeHeight;
             if (FlyMode) _flySpeed = FlySpeed;
         }
 
@@ -197,11 +235,26 @@ namespace LestingCraft
             wish = wish.normalized;
 
             IsMoving = wish.sqrMagnitude > 0.001f;
-            IsSprinting = IsMoving && Input.GetKey(KeyCode.LeftShift);
-            float speed = IsSprinting ? SprintSpeed : WalkSpeed;
+            bool crouchHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            if (crouchHeld && !IsCrawling) IsCrouching = true;
+            if (!crouchHeld && IsCrouching && CanOccupyHeight(PlayerHeight)) IsCrouching = false;
+            if (!crouchHeld && IsCrawling && CanOccupyHeight(PlayerHeight))
+            {
+                IsCrawling = false;
+                IsCrouching = false;
+            }
+            // If a passage is too low for the current stance, automatically
+            // use the prone AABB instead of letting the camera clip through it.
+            if (!IsCrawling && !CanOccupyHeight(IsCrouching ? CrouchHeight : PlayerHeight))
+            {
+                IsCrawling = true;
+                IsCrouching = false;
+            }
+            IsSprinting = IsMoving && Input.GetKey(KeyCode.LeftShift) && !IsCrouching && !IsCrawling;
+            float speed = IsCrawling ? CrawlSpeed : IsCrouching ? CrouchSpeed : IsSprinting ? SprintSpeed : WalkSpeed;
 
             _velocity.y -= Gravity * Time.deltaTime;
-            if (Input.GetKeyDown(KeyCode.Space) && _grounded)
+            if (Input.GetKeyDown(KeyCode.Space) && _grounded && !IsCrawling)
             {
                 _velocity.y = JumpForce;
                 PlayAction("jump", 0.35f);
@@ -266,7 +319,7 @@ namespace LestingCraft
             IsMoving = wish.sqrMagnitude > 0.001f;
             IsSprinting = false;
             transform.position += wish * _flySpeed * Time.deltaTime;
-            if (!ThirdPerson) _cam.transform.localPosition = new Vector3(0, EyeHeight, 0);
+            if (!ThirdPerson) _cam.transform.localPosition = new Vector3(0, _cameraHeight, 0);
         }
 
         // ---------- Axis-separated voxel collision ----------
@@ -295,20 +348,27 @@ namespace LestingCraft
             origin.y = Mathf.Max(0.01f, origin.y);
             transform.position = origin;
 
-            float bob = BobAmplitude * Mathf.Sin(_bobPhase * 2f);
-            float sway = BobAmplitude * 0.5f * Mathf.Sin(_bobPhase);
-            if (!ThirdPerson) _cam.transform.localPosition = new Vector3(sway, EyeHeight + bob, 0);
+            float stanceScale = IsCrawling ? 0.35f : IsCrouching ? 0.65f : 1f;
+            float bob = BobAmplitude * stanceScale * Mathf.Sin(_bobPhase * 2f);
+            float sway = BobAmplitude * 0.5f * stanceScale * Mathf.Sin(_bobPhase);
+            float targetHeight = CurrentEyeHeight + bob;
+            _cameraHeight = Mathf.Lerp(_cameraHeight, targetHeight, 1f - Mathf.Exp(-12f * dt));
+            if (!ThirdPerson) _cam.transform.localPosition = new Vector3(sway, _cameraHeight, 0);
         }
 
         // feetPos is the bottom center of the player's AABB.
-        bool Collides(Vector3 feetPos)
+        bool Collides(Vector3 feetPos) => CollidesAt(feetPos, CurrentHeight);
+
+        bool CanOccupyHeight(float height) => _world == null || !CollidesAt(transform.position, height);
+
+        bool CollidesAt(Vector3 feetPos, float height)
         {
             if (_world == null) return false;
 
             float minX = feetPos.x - PlayerRadius;
             float maxX = feetPos.x + PlayerRadius;
             float minY = feetPos.y + 0.001f;
-            float maxY = feetPos.y + PlayerHeight - 0.001f;
+            float maxY = feetPos.y + height - 0.001f;
             float minZ = feetPos.z - PlayerRadius;
             float maxZ = feetPos.z + PlayerRadius;
 
@@ -372,7 +432,10 @@ namespace LestingCraft
             transform.position = new Vector3(x, y, z);
             _velocity = Vector3.zero;
             _grounded = false;
-            if (_cam != null) _cam.transform.localPosition = new Vector3(0, EyeHeight, 0);
+            IsCrouching = false;
+            IsCrawling = false;
+            _cameraHeight = EyeHeight;
+            if (_cam != null) _cam.transform.localPosition = new Vector3(0, _cameraHeight, 0);
         }
 
         public void TeleportTo(Vector3 position)
@@ -382,7 +445,10 @@ namespace LestingCraft
             _grounded = false;
             IsMoving = false;
             IsSprinting = false;
-            if (_cam != null) _cam.transform.localPosition = new Vector3(0, EyeHeight, 0);
+            IsCrouching = false;
+            IsCrawling = false;
+            _cameraHeight = CurrentEyeHeight;
+            if (_cam != null) _cam.transform.localPosition = new Vector3(0, _cameraHeight, 0);
         }
     }
 }
