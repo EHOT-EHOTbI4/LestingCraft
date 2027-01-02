@@ -288,7 +288,9 @@ namespace LestingCraft
             _damageOverlay = _ui.Image(_hudRoot.transform, "DamageFlash", null, Vector2.one * 0.5f, Vector2.zero, new Vector2(10f, 10f), new Color(0.65f, 0.03f, 0.05f, 0f));
             var damageRect = (RectTransform)_damageOverlay.transform;
             damageRect.anchorMin = Vector2.zero; damageRect.anchorMax = Vector2.one; damageRect.offsetMin = Vector2.zero; damageRect.offsetMax = Vector2.zero;
-            _ui.Image(_hudRoot.transform, "Crosshair", _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero, new Vector2(4f, 4f), new Color(1f, 1f, 1f, 0.75f));
+            var crosshair = _icons.GetCrosshair();
+            _ui.Image(_hudRoot.transform, "Crosshair", crosshair != null ? crosshair : _ui.WhiteSprite, Vector2.one * 0.5f, Vector2.zero,
+                crosshair != null ? new Vector2(18f, 18f) : new Vector2(4f, 4f), new Color(1f, 1f, 1f, 0.75f));
         }
 
         InventorySlotView CreateSlot(Transform parent, int index, bool equipment, int equipmentIndex, Vector2 anchor, Vector2 position)
@@ -463,9 +465,11 @@ namespace LestingCraft
                 string[] removedButtons = { "Button_НИКНЕЙМ", "Button_СОХРАНИТЬ", "Button_ЗАГРУЗИТЬ" };
                 for (int i = 0; i < removedButtons.Length; i++)
                     if (_inventoryPanel.Find(removedButtons[i]) != null) errors.Add("Removed inventory button is still present: " + removedButtons[i]);
-                var portraitTransform = _inventoryPanel.Find("CharacterPreview/AI_InventoryPlayer");
-                var portrait = portraitTransform != null ? portraitTransform.GetComponent<RawImage>() : null;
-                if (portrait == null || portrait.texture == null) errors.Add("AI inventory player portrait is missing");
+                var previewTransform = _inventoryPanel.Find("CharacterPreview/VoxelCharacterPreview");
+                var previewImage = previewTransform != null ? previewTransform.GetComponent<RawImage>() : null;
+                var voxelPreview = previewTransform != null ? previewTransform.GetComponent<InventoryVoxelPreview>() : null;
+                if (previewImage == null || voxelPreview == null || !voxelPreview.IsBuilt || voxelPreview.PreviewTexture == null)
+                    errors.Add("Voxel inventory player preview is missing");
             }
             if (_hearts == null || _hearts.Length != 10 || _hungerIcons == null || _hungerIcons.Length != 10 ||
                 _saturationIcons == null || _saturationIcons.Length != 10)

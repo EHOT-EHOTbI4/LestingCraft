@@ -48,7 +48,7 @@ namespace LestingCraft
         BlockInteraction _interaction;
         readonly Dictionary<CanvasGroup, Coroutine> _fades = new Dictionary<CanvasGroup, Coroutine>();
 
-        Sprite _roundedWhite, _roundedDark;
+        Sprite _roundedWhite, _roundedDark, _aiButtonSprite;
         Texture2D _blurTexture;
 
         public bool MenuVisible => _mainMenuGroup != null && _mainMenuGroup.alpha > 0.5f;
@@ -103,6 +103,7 @@ namespace LestingCraft
         {
             _roundedWhite = MakeRoundedSprite(128, 6, Color.white);
             _roundedDark = MakeRoundedSprite(128, 6, new Color(0.12f, 0.14f, 0.20f, 0.75f));
+            _aiButtonSprite = Resources.Load<Sprite>("UI/Buttons/button_background") ?? _roundedWhite;
         }
 
         Sprite MakeRoundedSprite(int size, int radius, Color color)
@@ -491,7 +492,7 @@ namespace LestingCraft
             r.pivot = new Vector2(0.5f, 0.5f);
             r.sizeDelta = size;
             var img = go.GetComponent<Image>();
-            img.sprite = _roundedWhite;
+            img.sprite = _aiButtonSprite;
             img.color = color;
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;

@@ -34,15 +34,14 @@ namespace LestingCraft
         {
             var root = _ui.Panel(parent, "CharacterPreview", Vector2.one * 0.5f, position, new Vector2(250f, 330f), new Color(0.055f, 0.085f, 0.12f, 0.94f));
             _ui.Text(root.transform, "ПЕРСОНАЖ", new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(220f, 26f), 17, UIFactory.TextColor);
-            // AI-generated portrait is a Resources asset, so it is included in
-            // standalone players just like the main-menu artwork. RawImage
-            // avoids creating a runtime sprite from an imported texture.
-            var portraitRect = _ui.Rect(root.transform, "AI_InventoryPlayer", Vector2.one * 0.5f,
+            // The inventory shows the actual voxel model through a dedicated
+            // 3D camera and render texture, not a flat character illustration.
+            var previewRect = _ui.Rect(root.transform, "VoxelCharacterPreview", Vector2.one * 0.5f,
                 new Vector2(0f, 10f), new Vector2(176f, 235f));
-            var portrait = portraitRect.gameObject.AddComponent<RawImage>();
-            portrait.texture = Resources.Load<Texture2D>("UI/InventoryPlayer");
-            portrait.color = portrait.texture != null ? Color.white : new Color(0.055f, 0.085f, 0.12f, 1f);
-            portrait.raycastTarget = false;
+            var previewImage = previewRect.gameObject.AddComponent<RawImage>();
+            previewImage.raycastTarget = false;
+            var preview = previewRect.gameObject.AddComponent<InventoryVoxelPreview>();
+            preview.Initialize(previewImage);
         }
 
         void RefreshInventoryGrid()

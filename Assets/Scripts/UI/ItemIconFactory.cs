@@ -36,19 +36,30 @@ namespace LestingCraft
         public Sprite GetHeart(int half)
         {
             if (_hearts.TryGetValue(half, out var cached)) return cached;
-            var sprite = MakeStatusIcon(half, true);
+            string asset = half == 2 ? "heart_full" : half == 1 ? "heart_half" : "heart_empty";
+            var sprite = LoadUISprite(asset) ?? MakeStatusIcon(half, true);
             _hearts[half] = sprite; return sprite;
         }
 
         public Sprite GetHunger(int half)
         {
             if (_hunger.TryGetValue(half, out var cached)) return cached;
-            var sprite = MakeStatusIcon(half, false);
+            string asset = half == 2 ? "hunger_full" : half == 1 ? "hunger_half" : "hunger_empty";
+            var sprite = LoadUISprite(asset) ?? MakeStatusIcon(half, false);
             _hunger[half] = sprite; return sprite;
+        }
+
+        public Sprite GetCrosshair() => LoadUISprite("crosshair");
+
+        static Sprite LoadUISprite(string asset)
+        {
+            return Resources.Load<Sprite>("UI/Icons/" + asset);
         }
 
         public Sprite GetSaturation()
         {
+            if (_saturationIcon != null) return _saturationIcon;
+            _saturationIcon = LoadUISprite("saturation_leaf");
             if (_saturationIcon != null) return _saturationIcon;
             var texture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
             texture.filterMode = FilterMode.Bilinear;
@@ -69,14 +80,19 @@ namespace LestingCraft
         public Sprite GetArmor()
         {
             if (_armorIcon != null) return _armorIcon;
-            _armorIcon = MakeArmorIcon(-1);
+            _armorIcon = LoadUISprite("armor_generic") ?? MakeArmorIcon(-1);
             return _armorIcon;
         }
 
         public Sprite GetArmorSlot(int slot)
         {
             if (_armorSlots.TryGetValue(slot, out var cached)) return cached;
-            var sprite = MakeArmorIcon(slot);
+            string asset = slot == 0 ? "armor_head" : slot == 1 ? "armor_chest" : slot == 2 ? "armor_legs" : "armor_feet";
+            var sprite = LoadUISprite(asset);
+            // The generic AI chestplate is also a valid temporary fallback
+            // until the dedicated chest asset is generated.
+            if (sprite == null && slot == 1) sprite = LoadUISprite("armor_generic");
+            if (sprite == null) sprite = MakeArmorIcon(slot);
             _armorSlots[slot] = sprite;
             return sprite;
         }

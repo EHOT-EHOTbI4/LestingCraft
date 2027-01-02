@@ -50,6 +50,7 @@ namespace LestingCraft.Editor
             EnsureDirectories();
             EnsureFontImportSettings();
             EnsureAITextures();
+            EnsureUIAssetSettings();
             EnsureWaterAndSkyTextureSettings();
             EnsurePipelineAsset();
             EnsureScene();
@@ -229,6 +230,32 @@ namespace LestingCraft.Editor
                 importer.textureType = TextureImporterType.Default;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
                 importer.mipmapEnabled = true;
+                importer.SaveAndReimport();
+            }
+        }
+
+        static void EnsureUIAssetSettings()
+        {
+            ConfigureUISpriteFolder("Assets/Resources/UI/Icons");
+            ConfigureUISpriteFolder("Assets/Resources/UI/Buttons");
+        }
+
+        static void ConfigureUISpriteFolder(string folder)
+        {
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { folder });
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (importer == null) continue;
+                importer.isReadable = true;
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.spritePixelsPerUnit = 100f;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.mipmapEnabled = false;
+                importer.wrapMode = TextureWrapMode.Clamp;
                 importer.SaveAndReimport();
             }
         }

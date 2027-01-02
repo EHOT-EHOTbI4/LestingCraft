@@ -14,7 +14,7 @@ namespace LestingCraft
     {
         public readonly List<Texture2D> OwnedTextures = new List<Texture2D>();
         public readonly List<Sprite> OwnedSprites = new List<Sprite>();
-        Sprite _panelSprite, _slotSprite, _whiteSprite;
+        Sprite _panelSprite, _slotSprite, _whiteSprite, _buttonSprite;
         TMP_FontAsset _font;
 
         public static readonly Color PanelColor = new Color(0.035f, 0.055f, 0.085f, 0.78f);
@@ -30,6 +30,7 @@ namespace LestingCraft
             _panelSprite = MakeRounded(128, 6, Color.white);
             _slotSprite = MakeRounded(64, 6, Color.white);
             _whiteSprite = MakeRounded(32, 2, Color.white);
+            _buttonSprite = Resources.Load<Sprite>("UI/Buttons/button_background") ?? _slotSprite;
             _font = LoadDefaultFont();
         }
 
@@ -177,7 +178,7 @@ namespace LestingCraft
             color = new Color(color.r, color.g, color.b, Mathf.Min(color.a, 0.82f));
             var rect = Rect(parent, "Button_" + label, anchor, position, size);
             var image = rect.gameObject.AddComponent<Image>();
-            image.sprite = _slotSprite; image.color = color; image.raycastTarget = true;
+            image.sprite = _buttonSprite; image.color = color; image.raycastTarget = true;
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             // Keep the explicit fill instead of relying on a second color tint.
