@@ -15,35 +15,60 @@ namespace LestingCraft
             var dimRect = (RectTransform)dim.transform;
             dimRect.anchorMin = Vector2.zero; dimRect.anchorMax = Vector2.one; dimRect.offsetMin = Vector2.zero; dimRect.offsetMax = Vector2.zero;
             dim.raycastTarget = true;
-            var panel = _ui.Panel(_inventoryRoot.transform, "InventoryWindow", Vector2.one * 0.5f, Vector2.zero, new Vector2(1040f, 680f));
+
+            // The hotbar is the last row in the window. The 27 backpack slots
+            // sit directly above it; equipment and the 2x2 grid have their own
+            // columns so no panel depends on a stale absolute layout.
+            var panel = _ui.Panel(_inventoryRoot.transform, "InventoryWindow", Vector2.one * 0.5f, Vector2.zero, new Vector2(1120f, 700f));
             _inventoryPanel = panel.rectTransform;
-            _ui.Text(_inventoryPanel, "ИНВЕНТАРЬ", new Vector2(0.5f, 1f), new Vector2(0f, -32f), new Vector2(400f, 42f), 28, UIFactory.TextColor);
+            _ui.Text(_inventoryPanel, "ИНВЕНТАРЬ", new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(400f, 42f), 28, UIFactory.TextColor);
             _ui.Button(_inventoryPanel, "X", new Vector2(1f, 1f), new Vector2(-32f, -32f), new Vector2(42f, 42f), new Color(0.35f, 0.20f, 0.24f), ClosePanels);
-            _ui.Text(_inventoryPanel, "ОСНОВНОЙ ИНВЕНТАРЬ", new Vector2(0.5f, 0.5f), new Vector2(-190f, 220f), new Vector2(500f, 24f), 14, UIFactory.MutedColor);
+
+            var craft = _ui.Panel(_inventoryPanel, "InventoryCrafting2x2", Vector2.one * 0.5f, new Vector2(-405f, 105f), new Vector2(250f, 330f), new Color(0.045f, 0.075f, 0.11f, 0.94f));
+            _ui.Text(craft.transform, "РЕМЕСЛО 2 × 2", new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(230f, 28f), 18, UIFactory.TextColor);
+            _inventoryGrid = new CraftingGrid(Inventory);
+            for (int i = 0; i < CraftingGrid.SlotCount; i++)
+            {
+                int column = i % 2;
+                int row = i / 2;
+                CreateInventoryGridSlot(craft.transform, i, new Vector2((column - 0.5f) * 68f, 62f - row * 68f));
+            }
+            var resultCell = _ui.Slot(craft.transform, "InventoryCraftResult", Vector2.one * 0.5f, new Vector2(82f, 0f), new Vector2(58f, 58f));
+            _gridResultIcon = _ui.Image(resultCell.transform, "Icon", _icons.Get(ItemId.None), Vector2.one * 0.5f, Vector2.zero, new Vector2(46f, 46f), Color.white);
+            _gridResultCount = _ui.Text(resultCell.transform, "", new Vector2(1f, 0f), new Vector2(-7f, 7f), new Vector2(30f, 20f), 14, Color.white, TextAlignmentOptions.Right);
+            _gridResultButton = resultCell.gameObject.AddComponent<Button>();
+            _gridResultButton.onClick.AddListener(CraftInventoryGrid);
+            _gridStatus = _ui.Text(craft.transform, "Перетащите предметы в сетку", new Vector2(0.5f, 0f), new Vector2(-18f, 30f), new Vector2(190f, 42f), 12, UIFactory.MutedColor);
+            _ui.Button(craft.transform, "ВЕРСТАК", new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(220f, 40f), new Color(0.20f, 0.42f, 0.30f), OpenCrafting);
+
+            CreateCharacterPreview(_inventoryPanel, new Vector2(0f, 125f));
+
+            var armor = _ui.Panel(_inventoryPanel, "ArmorSlots", Vector2.one * 0.5f, new Vector2(405f, 145f), new Vector2(170f, 310f), new Color(0.045f, 0.075f, 0.11f, 0.94f));
+            _ui.Text(armor.transform, "БРОНЯ", new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(150f, 26f), 17, UIFactory.TextColor);
+            for (int i = 0; i < Inventory.EquipmentCount; i++)
+            {
+                var equipmentSlot = CreateSlot(armor.transform, 0, true, i, Vector2.one * 0.5f, new Vector2(0f, 102f - i * 65f));
+                equipmentSlot.EmptyIcon = _icons.GetArmorSlot(i);
+                equipmentSlot.EmptyIconColor = new Color(0.65f, 0.75f, 0.82f, 0.42f);
+                equipmentSlot.Refresh();
+            }
+
+            var backpack = _ui.Panel(_inventoryPanel, "BackpackSlots", Vector2.one * 0.5f, new Vector2(0f, -105f), new Vector2(590f, 220f), new Color(0.045f, 0.075f, 0.11f, 0.94f));
+            _ui.Text(backpack.transform, "РЮКЗАК · ОСНОВНОЙ ИНВЕНТАРЬ", new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(560f, 24f), 14, UIFactory.MutedColor);
             for (int i = 9; i < Inventory.SlotCount; i++)
             {
                 int n = i - 9;
                 int column = n % 9;
                 int row = n / 9;
-                CreateSlot(_inventoryPanel, i, false, 0, Vector2.one * 0.5f, new Vector2(-190f + (column - 4) * 60f, 155f - row * 62f));
+                CreateSlot(backpack.transform, i, false, 0, Vector2.one * 0.5f, new Vector2((column - 4) * 60f, 55f - row * 60f));
             }
-            _ui.Text(_inventoryPanel, "ХОТБАР", new Vector2(0.5f, 0.5f), new Vector2(-190f, -170f), new Vector2(300f, 24f), 14, UIFactory.MutedColor);
-            for (int i = 0; i < Inventory.HotbarSize; i++)
-                CreateSlot(_inventoryPanel, i, false, 0, Vector2.one * 0.5f, new Vector2(-190f + (i - 4) * 60f, -225f));
 
-            _ui.Text(_inventoryPanel, "ЭКИПИРОВКА", new Vector2(0.5f, 0.5f), new Vector2(350f, 220f), new Vector2(250f, 24f), 14, UIFactory.MutedColor);
-            for (int i = 0; i < Inventory.EquipmentCount; i++)
-            {
-                var equipmentSlot = CreateSlot(_inventoryPanel, 0, true, i, Vector2.one * 0.5f, new Vector2(350f, 155f - i * 70f));
-                equipmentSlot.EmptyIcon = _icons.GetArmorSlot(i);
-                equipmentSlot.EmptyIconColor = new Color(0.65f, 0.75f, 0.82f, 0.42f);
-                equipmentSlot.Refresh();
-            }
-            _ui.Button(_inventoryPanel, "КРАФТ", new Vector2(0.5f, 0.5f), new Vector2(350f, -135f), new Vector2(230f, 44f), new Color(0.20f, 0.42f, 0.30f), OpenCrafting);
-            _ui.Button(_inventoryPanel, "НИКНЕЙМ", new Vector2(0.5f, 0.5f), new Vector2(350f, -190f), new Vector2(230f, 44f), new Color(0.25f, 0.32f, 0.46f), OpenNickname);
-            _ui.Button(_inventoryPanel, "СОХРАНИТЬ", new Vector2(0.5f, 0.5f), new Vector2(350f, -245f), new Vector2(230f, 44f), new Color(0.20f, 0.38f, 0.42f), () => Game.SaveGame());
-            _ui.Button(_inventoryPanel, "ЗАГРУЗИТЬ", new Vector2(0.5f, 0.5f), new Vector2(350f, -300f), new Vector2(230f, 44f), new Color(0.32f, 0.28f, 0.42f), () => Game.LoadGame());
+            var hotbar = _ui.Panel(_inventoryPanel, "InventoryHotbar", Vector2.one * 0.5f, new Vector2(0f, -275f), new Vector2(590f, 76f), new Color(0.025f, 0.045f, 0.070f, 0.88f));
+            _ui.Text(hotbar.transform, "ХОТБАР", new Vector2(0.5f, 1f), new Vector2(0f, 8f), new Vector2(250f, 22f), 13, UIFactory.MutedColor);
+            for (int i = 0; i < Inventory.HotbarSize; i++)
+                CreateSlot(hotbar.transform, i, false, 0, Vector2.one * 0.5f, new Vector2((i - 4) * 60f, 0f));
             _inventoryRoot.SetActive(false);
+            RefreshInventoryGrid();
         }
 
         public void ClickSlot(InventorySlotView slot)
@@ -91,6 +116,12 @@ namespace LestingCraft
 
         void DropOnSlot(InventorySlotView source, InventorySlotView target)
         {
+            if (source == null || target == null) return;
+            if (source.IsCraftingGrid || target.IsCraftingGrid)
+            {
+                DropCraftingOnSlot(source, target);
+                return;
+            }
             if (source.Equipment && target.Equipment)
             {
                 if (source.EquipmentIndex == target.EquipmentIndex) return;
@@ -141,7 +172,7 @@ namespace LestingCraft
 
         public void DropSlot(InventorySlotView slot)
         {
-            if (slot == null || slot.Equipment || Inventory == null) return;
+            if (slot == null || slot.Equipment || slot.IsCraftingGrid || Inventory == null) return;
             var stack = slot.Stack;
             if (stack == null || stack.IsEmpty) return;
             var drops = FindAnyObjectByType<DropManager>();

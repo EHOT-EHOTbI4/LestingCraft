@@ -14,6 +14,7 @@ namespace LestingCraft
             var errors = new List<string>();
             TestInventory(errors);
             TestCrafting(errors);
+            TestCraftingGrid(errors);
             TestMining(errors);
             TestSurvival(errors);
             TestSerialization(errors);
@@ -70,6 +71,25 @@ namespace LestingCraft
             var fullCrafting = new CraftingSystem(full);
             Check(errors, !fullCrafting.CanCraft(fullCrafting.GetRecipe("wood_pickaxe"), out _), "full inventory should reject craft");
             Check(errors, full.CountItem(B(BlockType.Planks)) == 5 && full.CountItem(ItemId.Stick) == 5, "failed craft must not consume resources");
+        }
+
+        static void TestCraftingGrid(List<string> errors)
+        {
+            var inventory = new Inventory();
+            inventory.Add(B(BlockType.Planks), 3);
+            inventory.Add(ItemId.Stick, 2);
+            var grid = new CraftingGrid(inventory);
+            Check(errors, grid.MoveFromInventory(0, 0) && grid.MoveFromInventory(1, 1), "inventory items should enter the 2x2 grid");
+            Check(errors, inventory.CountItem(B(BlockType.Planks)) == 0 && inventory.CountItem(ItemId.Stick) == 0, "grid transfer must remove source stacks");
+            var result = grid.GetResult();
+            Check(errors, result != null && result.Id == ItemId.WoodenPickaxe, "2x2 grid should recognize a recipe");
+            Check(errors, grid.Craft() && inventory.CountItem(ItemId.WoodenPickaxe) == 1 && !grid.HasItems(), "grid craft should consume ingredients and deliver result");
+
+            var transferInventory = new Inventory();
+            transferInventory.Add(B(BlockType.Stone), 2);
+            var transferGrid = new CraftingGrid(transferInventory);
+            Check(errors, transferGrid.MoveFromInventory(0, 0) && transferInventory.CountItem(B(BlockType.Stone)) == 0, "grid source should be emptied");
+            Check(errors, transferGrid.MoveToInventory(0) && transferInventory.CountItem(B(BlockType.Stone)) == 2 && !transferGrid.HasItems(), "grid return should preserve the complete stack");
         }
 
         static void TestMining(List<string> errors)

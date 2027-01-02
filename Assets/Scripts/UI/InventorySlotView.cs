@@ -19,9 +19,14 @@ namespace LestingCraft
         public Color EmptyIconColor = new Color(0.65f, 0.75f, 0.82f, 0.38f);
         public TMP_Text CountLabel;
         public TMP_Text DurabilityLabel;
+        public CraftingGrid CraftingGrid;
+        public int CraftingIndex = -1;
 
-        public bool IsHotbar => !Equipment && SlotIndex < Inventory.HotbarSize;
-        public ItemStack Stack => Equipment ? UI.Inventory.GetEquipment(EquipmentIndex) : UI.Inventory.GetSlot(SlotIndex);
+        public bool IsCraftingGrid => CraftingGrid != null && CraftingIndex >= 0 && CraftingIndex < LestingCraft.CraftingGrid.SlotCount;
+        public bool IsHotbar => !Equipment && !IsCraftingGrid && SlotIndex >= 0 && SlotIndex < Inventory.HotbarSize;
+        public ItemStack Stack => IsCraftingGrid
+            ? CraftingGrid.GetSlot(CraftingIndex)
+            : Equipment ? UI.Inventory.GetEquipment(EquipmentIndex) : UI.Inventory.GetSlot(SlotIndex);
 
         public void Refresh()
         {
@@ -55,6 +60,12 @@ namespace LestingCraft
 
         public void OnPointerClick(PointerEventData eventData)
         {
+            if (IsCraftingGrid)
+            {
+                if (eventData.button == PointerEventData.InputButton.Right) UI.SplitCraftingGridSlot(this);
+                else if (eventData.button == PointerEventData.InputButton.Left) UI.ClickCraftingGridSlot(this);
+                return;
+            }
             if (eventData.button == PointerEventData.InputButton.Right)
             {
                 UI.SplitSlot(this);

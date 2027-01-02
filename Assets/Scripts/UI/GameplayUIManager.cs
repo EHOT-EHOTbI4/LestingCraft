@@ -180,6 +180,10 @@ namespace LestingCraft
 
         void HideAllPanels()
         {
+            // Items in the inventory's crafting grid belong to the player too.
+            // Return them before changing panels; overflow is dropped, never
+            // silently deleted when the inventory is full.
+            ReturnInventoryGrid();
             if (_inventoryRoot != null) _inventoryRoot.SetActive(false);
             if (_craftingRoot != null) _craftingRoot.SetActive(false);
             if (_chatRoot != null) _chatRoot.SetActive(false);
@@ -292,6 +296,8 @@ namespace LestingCraft
         public void RefreshSlots()
         {
             for (int i = 0; i < _slotViews.Count; i++) if (_slotViews[i] != null) _slotViews[i].Refresh();
+            for (int i = 0; i < _inventoryGridViews.Count; i++) if (_inventoryGridViews[i] != null) _inventoryGridViews[i].Refresh();
+            RefreshInventoryGrid();
             if (_craftingRoot != null && _craftingRoot.activeSelf) RefreshRecipeDetails();
         }
 
@@ -389,6 +395,12 @@ namespace LestingCraft
                 if (modalOpen && _hudRoot != null && view.transform.IsChildOf(_hudRoot.transform)) continue;
                 if (RectTransformUtility.RectangleContainsScreenPoint((RectTransform)view.transform, screenPosition, null)) return view;
             }
+            for (int i = 0; i < _inventoryGridViews.Count; i++)
+            {
+                var view = _inventoryGridViews[i];
+                if (view != null && view.gameObject.activeInHierarchy &&
+                    RectTransformUtility.RectangleContainsScreenPoint((RectTransform)view.transform, screenPosition, null)) return view;
+            }
             return null;
         }
 
@@ -433,6 +445,13 @@ namespace LestingCraft
             }
             int expectedSlots = Inventory.SlotCount + Inventory.HotbarSize + Inventory.EquipmentCount;
             if (_slotViews.Count != expectedSlots) errors.Add("Unexpected slot view count: " + _slotViews.Count);
+            if (_inventoryGridViews.Count != CraftingGrid.SlotCount) errors.Add("Inventory 2x2 crafting grid is incomplete");
+            if (_inventoryPanel != null)
+            {
+                string[] removedButtons = { "Button_НИКНЕЙМ", "Button_СОХРАНИТЬ", "Button_ЗАГРУЗИТЬ" };
+                for (int i = 0; i < removedButtons.Length; i++)
+                    if (_inventoryPanel.Find(removedButtons[i]) != null) errors.Add("Removed inventory button is still present: " + removedButtons[i]);
+            }
             if (_hearts == null || _hearts.Length != 10 || _hungerIcons == null || _hungerIcons.Length != 10 ||
                 _saturationIcons == null || _saturationIcons.Length != 10)
                 errors.Add("Survival status icon rows are incomplete");
