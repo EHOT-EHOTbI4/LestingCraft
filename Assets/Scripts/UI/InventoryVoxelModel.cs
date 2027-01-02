@@ -620,7 +620,7 @@ namespace LestingCraft
         const int AtlasSize = 256;
         const int TileSize = 64;
         const int TilesPerRow = 4;
-        const float Epsilon = 0.0000001f;
+        const float Epsilon = 0.00001f;
 
         [System.Flags]
         public enum FaceMask : byte
@@ -865,6 +865,10 @@ namespace LestingCraft
             Vector3 p1 = faceCenter + u * halfU - v * halfV;
             Vector3 p2 = faceCenter - u * halfU + v * halfV;
             Vector3 p3 = faceCenter + u * halfU + v * halfV;
+            // Rectangle subtraction can leave a numerical sliver at a shared
+            // plane. Do not emit a quad whose triangles fail the mesh audit.
+            if (Vector3.Cross(p1 - p0, p3 - p0).sqrMagnitude < 1e-12f ||
+                Vector3.Cross(p3 - p0, p2 - p0).sqrMagnitude < 1e-12f) return;
             int index = _vertices.Count;
             _vertices.Add(p0); _vertices.Add(p1); _vertices.Add(p2); _vertices.Add(p3);
             _normals.Add(normal); _normals.Add(normal); _normals.Add(normal); _normals.Add(normal);
