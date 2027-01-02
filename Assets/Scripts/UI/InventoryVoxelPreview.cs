@@ -1,65 +1,102 @@
-using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 namespace LestingCraft
 {
-    // A real voxel model rendered into a small texture for the inventory
-    // panel. The preview has its own layer, camera, lights and render target;
-    // it never renders the world or the UI canvas into itself.
-    public sealed class InventoryVoxelPreview : MonoBehaviour
+    // A real merged voxel model rendered into a dedicated texture. The preview
+    // owns its camera, lights, input and equipment state; it never renders the
+    // gameplay world or the UI canvas into itself.
+    public sealed class InventoryVoxelPreview : MonoBehaviour,
+        IPointerDownHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerUpHandler
     {
         const int PreviewLayer = 31;
         public RawImage Target;
+        public Inventory Inventory;
 
-        readonly List<Material> _materials = new List<Material>();
         GameObject _rig;
+        GameObject _modelRoot;
+        GameObject _platformRoot;
+        MeshFilter _modelFilter;
+        Mesh _modelMesh;
+        Mesh _platformMesh;
         Camera _camera;
         RenderTexture _texture;
+        Texture2D _atlas;
+        Material _material;
         bool _built;
+        bool _dragging;
+        Vector2 _lastPointerPosition;
+        float _orbitYaw = 0.48f;
+        float _orbitPitch = 0.16f;
+        int _boxCount;
+        int _platformBoxCount;
+        int _armorCount;
+        int _meshRevision;
+        string _equipmentSignature = "";
 
         public bool IsBuilt => _built;
         public Texture PreviewTexture => _texture;
+        public int BoxCount => _boxCount;
+        public int ArmorPieceCount => _armorCount;
+        public int MeshRevision => _meshRevision;
 
-        public void Initialize(RawImage target)
+        public void Initialize(RawImage target, Inventory inventory = null)
         {
             Target = target;
+            Inventory = inventory;
             if (_built) return;
             _built = true;
 
-            _texture = new RenderTexture(256, 340, 24, RenderTextureFormat.ARGB32)
+            _texture = new RenderTexture(512, 620, 24, RenderTextureFormat.ARGB32)
             {
-                name = "InventoryVoxelPreviewTexture",
-                antiAliasing = 1,
-                filterMode = FilterMode.Bilinear
+                name = "InventoryVoxelHeroTexture",
+                antiAliasing = 4,
+                filterMode = FilterMode.Trilinear
             };
             _texture.Create();
             if (Target != null)
             {
                 Target.texture = _texture;
                 Target.color = Color.white;
+                // The preview is outside every inventory slot, so enabling its
+                // raycast target does not steal equipment or backpack input.
+                Target.raycastTarget = true;
             }
 
-            _rig = new GameObject("InventoryVoxelPreviewRig");
-            // Keep the preview out of every gameplay/menu camera's view.
+            _atlas = InventoryVoxelModelFactory.CreateAtlas();
+            _material = MakeMaterial();
+            _rig = new GameObject("InventoryVoxelHeroRig");
+            // Keep the preview far away from every gameplay/menu camera.
             _rig.transform.position = new Vector3(1000f, 1000f, 1000f);
+            BuildPlatform();
             BuildModel();
             BuildCamera();
             BuildLights();
+            SetLayer(_rig.transform);
+            if (Inventory != null) Inventory.Changed += OnInventoryChanged;
             UpdateCameraEnabled();
         }
 
-        void OnEnable() => UpdateCameraEnabled();
+        void OnEnable()
+        {
+            UpdateCameraEnabled();
+            if (_built) OnInventoryChanged();
+        }
+
+        void OnDisable()
+        {
+            _dragging = false;
+            if (_camera != null) _camera.enabled = false;
+        }
 
         void LateUpdate() => UpdateCameraEnabled();
 
         void UpdateCameraEnabled()
         {
             if (!_built || _camera == null || Target == null) return;
-            // URP renders enabled texture cameras before the screen cameras.
-            // Keep this small preview pass active only while it is visible.
             bool visible = Target.gameObject.activeInHierarchy;
             if (_camera.enabled != visible) _camera.enabled = visible;
         }
@@ -68,12 +105,113 @@ namespace LestingCraft
         {
             if (!_built || _camera == null || _texture == null) return;
             _camera.targetTexture = _texture;
-            // Normally URP renders the enabled camera automatically. The
-            // manual path is only a fallback for an explicitly disabled camera.
-            if (!_camera.enabled) _camera.Render();
+            // An explicit render makes opening the panel and equipment changes
+            // deterministic even on the first frame before URP's camera pass.
+            _camera.Render();
         }
 
-        public string RenderAudit()
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (eventData.button != PointerEventData.InputButton.Left) return;
+            _dragging = true;
+            _lastPointerPosition = eventData.position;
+        }
+
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            if (eventData.button != PointerEventData.InputButton.Left) return;
+            _dragging = true;
+            _lastPointerPosition = eventData.position;
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (!_dragging) return;
+            Vector2 delta = eventData.position - _lastPointerPosition;
+            _lastPointerPosition = eventData.position;
+            _orbitYaw -= delta.x * 0.012f;
+            _orbitPitch = Mathf.Clamp(_orbitPitch + delta.y * 0.008f, -0.12f, 0.65f);
+            UpdateCameraTransform();
+            RenderNow();
+        }
+
+        public void OnEndDrag(PointerEventData eventData) => _dragging = false;
+        public void OnPointerUp(PointerEventData eventData) => _dragging = false;
+
+        void UpdateCameraTransform()
+        {
+            if (_camera == null) return;
+            Vector3 target = new Vector3(0f, 1.27f, 0f);
+            const float distance = 6.4f;
+            float horizontal = Mathf.Cos(_orbitPitch) * distance;
+            Vector3 offset = new Vector3(
+                Mathf.Sin(_orbitYaw) * horizontal,
+                Mathf.Sin(_orbitPitch) * distance,
+                Mathf.Cos(_orbitYaw) * horizontal);
+            _camera.transform.localPosition = target + offset;
+            _camera.transform.localRotation = Quaternion.LookRotation(
+                target - _camera.transform.localPosition, Vector3.up);
+        }
+
+        void OnInventoryChanged()
+        {
+            if (!_built) return;
+            string signature = EquipmentSignature();
+            if (signature == _equipmentSignature) return;
+            RebuildModel();
+            if (Target != null && Target.gameObject.activeInHierarchy) RenderNow();
+        }
+
+        string EquipmentSignature()
+        {
+            if (Inventory == null) return "none";
+            var equipment = Inventory.GetEquipmentSnapshot();
+            string signature = "";
+            for (int i = 0; i < equipment.Length; i++)
+                signature += equipment[i] == null || equipment[i].IsEmpty ? "-" : ((int)equipment[i].Id).ToString();
+            return signature;
+        }
+
+        void BuildPlatform()
+        {
+            _platformMesh = InventoryVoxelModelFactory.BuildPlatform(out _platformBoxCount);
+            _platformRoot = CreateMeshObject("VoxelHeroPlatform", _rig.transform, _platformMesh, _material, false);
+        }
+
+        void BuildModel()
+        {
+            _modelRoot = CreateMeshObject("VoxelHeroModel", _rig.transform, null, _material, true);
+            _modelFilter = _modelRoot.GetComponent<MeshFilter>();
+            RebuildModel();
+        }
+
+        void RebuildModel()
+        {
+            if (_modelFilter == null) return;
+            var equipment = Inventory != null ? Inventory.GetEquipmentSnapshot() : null;
+            Mesh mesh = InventoryVoxelModelFactory.Build(equipment, out _boxCount, out _armorCount);
+            Mesh old = _modelMesh;
+            _modelMesh = mesh;
+            _modelFilter.sharedMesh = mesh;
+            _equipmentSignature = EquipmentSignature();
+            _meshRevision++;
+            if (old != null) Object.Destroy(old);
+        }
+
+        static GameObject CreateMeshObject(string name, Transform parent, Mesh mesh, Material material, bool castShadows)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.layer = PreviewLayer;
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            renderer.receiveShadows = true;
+            return go;
+        }
+
+        public string RenderAudit(string outputFile = null)
         {
             if (_camera == null || _texture == null) return "unavailable";
             int variedPixels = 0;
@@ -83,8 +221,6 @@ namespace LestingCraft
             bool cameraWasEnabled = _camera.enabled;
             try
             {
-                // Force one explicit render with an enabled camera. This is
-                // diagnostic only; normal rendering remains URP-driven.
                 _camera.enabled = true;
                 _camera.targetTexture = _texture;
                 _camera.Render();
@@ -112,19 +248,25 @@ namespace LestingCraft
                 if (copy != null) Object.Destroy(copy);
             }
             if (pixels != null)
-                System.IO.File.WriteAllBytes("voxel_preview_render.png",
-                    PngEncoder.EncodePNG(_texture.width, _texture.height, pixels));
+            {
+                string file = string.IsNullOrEmpty(outputFile) ? "voxel_preview_render.png" : outputFile;
+                System.IO.File.WriteAllBytes(file, PngEncoder.EncodePNG(_texture.width, _texture.height, pixels));
+            }
             var renderers = _rig != null ? _rig.GetComponentsInChildren<MeshRenderer>() : new MeshRenderer[0];
             int enabledMeshes = 0;
             for (int i = 0; i < renderers.Length; i++) if (renderers[i] != null && renderers[i].enabled) enabledMeshes++;
             string modelInfo = "";
-            if (renderers.Length > 0 && renderers[0] != null)
+            if (_modelRoot != null)
             {
-                var renderer = renderers[0];
-                modelInfo = ",model=" + renderer.transform.position +
-                    ",active=" + renderer.gameObject.activeInHierarchy + ",layer=" + renderer.gameObject.layer +
-                    ",shader=" + (renderer.sharedMaterial != null && renderer.sharedMaterial.shader != null
-                        ? renderer.sharedMaterial.shader.name : "null");
+                modelInfo = ",model=" + _modelRoot.transform.position +
+                    ",active=" + _modelRoot.activeInHierarchy + ",layer=" + _modelRoot.layer +
+                    ",shader=" + (_material != null && _material.shader != null ? _material.shader.name : "null") +
+                    ",boxes=" + _boxCount + ",vertices=" + (_modelMesh != null ? _modelMesh.vertexCount : 0) +
+                    ",triangles=" + (_modelMesh != null ? _modelMesh.triangles.Length / 3 : 0) +
+                    ",platformBoxes=" + _platformBoxCount + ",armor=" + _armorCount +
+                    ",revision=" + _meshRevision +
+                    ",orbit=" + _orbitYaw.ToString("0.00") + "," + _orbitPitch.ToString("0.00") +
+                    ",raycast=" + (Target != null && Target.raycastTarget);
             }
             var cameraData = _camera.GetUniversalAdditionalCameraData();
             return "meshes=" + renderers.Length + ",enabledMeshes=" + enabledMeshes +
@@ -133,80 +275,25 @@ namespace LestingCraft
                 ",renderer=" + (cameraData != null ? RendererDiagnostic(cameraData) : "none") +
                 ",msaa=" + _texture.antiAliasing + ",camera=" + _camera.transform.position +
                 ",forward=" + _camera.transform.forward + ",enabled=" + _camera.enabled +
-                ",target=" + (_camera.targetTexture != null) + ",mask=" + _camera.cullingMask + modelInfo;
+                ",target=" + (_camera.targetTexture != null) + ",mask=" + _camera.cullingMask + modelInfo +
+                ",equipment=" + EquipmentDiagnostic();
         }
 
-        void BuildModel()
+        string EquipmentDiagnostic()
         {
-            var root = new GameObject("VoxelPlayerModel");
-            root.transform.SetParent(_rig.transform, false);
-
-            Color cloth = new Color(0.16f, 0.43f, 0.38f);
-            Color clothDark = new Color(0.09f, 0.25f, 0.24f);
-            Color shirt = new Color(0.16f, 0.18f, 0.20f);
-            Color skin = new Color(0.78f, 0.58f, 0.40f);
-            Color skinDark = new Color(0.58f, 0.38f, 0.25f);
-            Color hair = new Color(0.16f, 0.09f, 0.055f);
-            Color pants = new Color(0.16f, 0.20f, 0.30f);
-            Color boots = new Color(0.30f, 0.17f, 0.08f);
-            Color belt = new Color(0.24f, 0.13f, 0.07f);
-            Color eye = new Color(0.025f, 0.035f, 0.045f);
-
-            Cube("Torso", root.transform, new Vector3(0f, 1.15f, 0f), new Vector3(0.62f, 0.62f, 0.32f), cloth);
-            Cube("ShirtFront", root.transform, new Vector3(0f, 1.16f, 0.171f), new Vector3(0.20f, 0.46f, 0.025f), shirt);
-            Cube("Belt", root.transform, new Vector3(0f, 0.83f, 0f), new Vector3(0.65f, 0.10f, 0.35f), belt);
-            Cube("BeltBuckle", root.transform, new Vector3(0f, 0.83f, 0.185f), new Vector3(0.12f, 0.08f, 0.025f), new Color(0.65f, 0.48f, 0.20f));
-            Cube("PocketLeft", root.transform, new Vector3(-0.18f, 1.05f, 0.171f), new Vector3(0.16f, 0.16f, 0.025f), clothDark);
-            Cube("PocketRight", root.transform, new Vector3(0.18f, 1.05f, 0.171f), new Vector3(0.16f, 0.16f, 0.025f), clothDark);
-            Cube("JacketButtonTop", root.transform, new Vector3(0f, 1.34f, 0.19f), new Vector3(0.045f, 0.045f, 0.025f), belt);
-            Cube("JacketButtonBottom", root.transform, new Vector3(0f, 1.10f, 0.19f), new Vector3(0.045f, 0.045f, 0.025f), belt);
-
-            Cube("Head", root.transform, new Vector3(0f, 1.67f, 0f), new Vector3(0.44f, 0.44f, 0.44f), skin);
-            Cube("HairTop", root.transform, new Vector3(0f, 1.91f, -0.02f), new Vector3(0.46f, 0.12f, 0.46f), hair);
-            Cube("HairBack", root.transform, new Vector3(0f, 1.73f, -0.22f), new Vector3(0.46f, 0.34f, 0.08f), hair);
-            Cube("HairSideLeft", root.transform, new Vector3(-0.22f, 1.77f, 0.02f), new Vector3(0.06f, 0.22f, 0.38f), hair);
-            Cube("HairSideRight", root.transform, new Vector3(0.22f, 1.77f, 0.02f), new Vector3(0.06f, 0.22f, 0.38f), hair);
-            Cube("EyeLeft", root.transform, new Vector3(-0.10f, 1.70f, 0.226f), new Vector3(0.055f, 0.065f, 0.018f), eye);
-            Cube("EyeRight", root.transform, new Vector3(0.10f, 1.70f, 0.226f), new Vector3(0.055f, 0.065f, 0.018f), eye);
-            Cube("Nose", root.transform, new Vector3(0f, 1.62f, 0.235f), new Vector3(0.07f, 0.09f, 0.055f), skinDark);
-            Cube("Mouth", root.transform, new Vector3(0f, 1.53f, 0.226f), new Vector3(0.12f, 0.025f, 0.018f), skinDark);
-
-            BuildArm(root.transform, -1f, cloth, clothDark, skin);
-            BuildArm(root.transform, 1f, cloth, clothDark, skin);
-            BuildLeg(root.transform, -1f, pants, boots);
-            BuildLeg(root.transform, 1f, pants, boots);
-
-            Cube("PreviewPlatform", root.transform, new Vector3(0f, -0.07f, 0f), new Vector3(1.15f, 0.12f, 1.0f), new Color(0.035f, 0.055f, 0.075f));
-            SetLayer(root.transform);
-        }
-
-        void BuildArm(Transform root, float side, Color cloth, Color dark, Color skin)
-        {
-            var pivot = new GameObject(side < 0f ? "LeftArmPivot" : "RightArmPivot");
-            pivot.transform.SetParent(root, false);
-            pivot.transform.localPosition = new Vector3(side * 0.40f, 1.42f, 0f);
-            pivot.transform.localRotation = Quaternion.Euler(0f, 0f, side * -7f);
-            Cube("Arm", pivot.transform, Vector3.zero, new Vector3(0.20f, 0.58f, 0.20f), cloth);
-            Cube("Cuff", pivot.transform, new Vector3(0f, -0.25f, 0f), new Vector3(0.22f, 0.10f, 0.22f), dark);
-            Cube("Hand", pivot.transform, new Vector3(0f, -0.38f, 0.02f), new Vector3(0.20f, 0.18f, 0.20f), skin);
-            Cube("Shoulder", root, new Vector3(side * 0.34f, 1.43f, 0f), new Vector3(0.22f, 0.12f, 0.34f), dark);
-        }
-
-        void BuildLeg(Transform root, float side, Color pants, Color boots)
-        {
-            var pivot = new GameObject(side < 0f ? "LeftLegPivot" : "RightLegPivot");
-            pivot.transform.SetParent(root, false);
-            pivot.transform.localPosition = new Vector3(side * 0.17f, 0.75f, 0f);
-            Cube("Leg", pivot.transform, new Vector3(0f, -0.30f, 0f), new Vector3(0.24f, 0.65f, 0.25f), pants);
-            Cube("Boot", pivot.transform, new Vector3(0f, -0.68f, 0.06f), new Vector3(0.26f, 0.16f, 0.36f), boots);
-            Cube("BootSole", pivot.transform, new Vector3(0f, -0.77f, 0.07f), new Vector3(0.27f, 0.04f, 0.38f), new Color(0.08f, 0.055f, 0.035f));
+            if (Inventory == null) return "none";
+            var equipment = Inventory.GetEquipmentSnapshot();
+            string result = "";
+            for (int i = 0; i < equipment.Length; i++)
+            {
+                if (i > 0) result += ",";
+                result += equipment[i] == null || equipment[i].IsEmpty ? "-" : equipment[i].Id.ToString();
+            }
+            return result;
         }
 
         static void SetTextureCameraOutput(UniversalAdditionalCameraData cameraData)
         {
-            // Some URP versions expose CameraOutput, while others only use
-            // Camera.targetTexture. Set it reflectively when available so the
-            // same project compiles against both APIs.
             var property = cameraData.GetType().GetProperty("cameraOutput");
             if (property == null || !property.CanWrite || !property.PropertyType.IsEnum) return;
             property.SetValue(cameraData, System.Enum.Parse(property.PropertyType, "Texture"), null);
@@ -248,26 +335,23 @@ namespace LestingCraft
 
         void BuildCamera()
         {
-            var cameraGo = new GameObject("InventoryVoxelPreviewCamera");
+            var cameraGo = new GameObject("InventoryVoxelHeroCamera");
             cameraGo.transform.SetParent(_rig.transform, false);
             cameraGo.layer = PreviewLayer;
             _camera = cameraGo.AddComponent<Camera>();
             _camera.clearFlags = CameraClearFlags.SolidColor;
-            _camera.backgroundColor = new Color(0.055f, 0.085f, 0.12f, 1f);
+            _camera.backgroundColor = new Color(0.035f, 0.055f, 0.085f, 1f);
             _camera.orthographic = true;
             _camera.allowHDR = false;
-            _camera.allowMSAA = false;
-            _camera.orthographicSize = 1.25f;
+            _camera.allowMSAA = true;
+            _camera.orthographicSize = 1.42f;
+            _camera.aspect = (float)_texture.width / _texture.height;
             _camera.nearClipPlane = 0.05f;
             _camera.farClipPlane = 100f;
-            // Render only the preview model. Layer 31 is addressed by bit even
-            // when it has no name, and the world must never leak into the target.
             _camera.cullingMask = 1 << PreviewLayer;
             _camera.targetTexture = _texture;
-            _camera.transform.localPosition = new Vector3(3.2f, 2.3f, 5.5f);
-            _camera.transform.localRotation = Quaternion.LookRotation(
-                new Vector3(0f, 1.0f, 0f) - _camera.transform.localPosition, Vector3.up);
             _camera.enabled = false;
+            UpdateCameraTransform();
             var cameraData = _camera.GetUniversalAdditionalCameraData();
             if (cameraData != null)
             {
@@ -279,11 +363,18 @@ namespace LestingCraft
 
         void BuildLights()
         {
-            AddLight("PreviewKey", Quaternion.Euler(45f, -35f, 0f), new Color(1f, 0.96f, 0.88f), 1.35f);
-            AddLight("PreviewFill", Quaternion.Euler(25f, 145f, 0f), new Color(0.55f, 0.70f, 1f), 0.65f);
+            // Directional studio lights are restricted to layer 31. The world
+            // sun explicitly excludes this layer in RuntimeBootstrap, so the
+            // preview has its own key/fill/rim setup and real cast shadows.
+            AddDirectional("PreviewKey", Quaternion.Euler(42f, -32f, 0f),
+                new Color(1f, 0.91f, 0.78f), 1.65f, true);
+            AddDirectional("PreviewFill", Quaternion.Euler(25f, 145f, 0f),
+                new Color(0.45f, 0.62f, 1f), 0.62f, false);
+            AddDirectional("PreviewRim", Quaternion.Euler(65f, 178f, 0f),
+                new Color(1f, 0.55f, 0.30f), 0.85f, false);
         }
 
-        void AddLight(string name, Quaternion rotation, Color color, float intensity)
+        void AddDirectional(string name, Quaternion rotation, Color color, float intensity, bool shadows)
         {
             var lightGo = new GameObject(name);
             lightGo.transform.SetParent(_rig.transform, false);
@@ -293,28 +384,15 @@ namespace LestingCraft
             light.type = LightType.Directional;
             light.color = color;
             light.intensity = intensity;
-            light.shadows = LightShadows.None;
-            // Directional lights affect every camera unless their layer mask is
-            // restricted. Keep these preview lights out of gameplay rendering.
+            light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
+            light.shadowResolution = LightShadowResolution.High;
+            light.shadowStrength = 0.85f;
+            light.shadowBias = 0.035f;
+            light.shadowNormalBias = 0.35f;
             light.cullingMask = 1 << PreviewLayer;
         }
 
-        void Cube(string name, Transform parent, Vector3 position, Vector3 scale, Color color)
-        {
-            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            cube.name = name;
-            cube.transform.SetParent(parent, false);
-            cube.transform.localPosition = position;
-            cube.transform.localScale = scale;
-            var collider = cube.GetComponent<Collider>();
-            if (collider != null) Object.Destroy(collider);
-            var renderer = cube.GetComponent<MeshRenderer>();
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            renderer.sharedMaterial = MakeMaterial(color);
-        }
-
-        Material MakeMaterial(Color color)
+        Material MakeMaterial()
         {
             // The Resources material keeps the URP shader alive in standalone
             // builds. Runtime Shader.Find alone can otherwise fall back to a
@@ -329,10 +407,11 @@ namespace LestingCraft
                 if (shader != null) material = new Material(shader);
             }
             if (material == null) return null;
-            material.name = "LC_InventoryVoxelMaterial";
-            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
-            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
-            _materials.Add(material);
+            material.name = "LC_InventoryHeroMaterial";
+            if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", _atlas);
+            if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", _atlas);
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
+            if (material.HasProperty("_Color")) material.SetColor("_Color", Color.white);
             return material;
         }
 
@@ -344,15 +423,17 @@ namespace LestingCraft
 
         void OnDestroy()
         {
+            if (Inventory != null) Inventory.Changed -= OnInventoryChanged;
             if (_rig != null) Object.Destroy(_rig);
+            if (_modelMesh != null) Object.Destroy(_modelMesh);
+            if (_platformMesh != null) Object.Destroy(_platformMesh);
+            if (_material != null) Object.Destroy(_material);
+            if (_atlas != null) Object.Destroy(_atlas);
             if (_texture != null)
             {
                 _texture.Release();
                 Object.Destroy(_texture);
             }
-            for (int i = 0; i < _materials.Count; i++)
-                if (_materials[i] != null) Object.Destroy(_materials[i]);
-            _materials.Clear();
         }
     }
 }

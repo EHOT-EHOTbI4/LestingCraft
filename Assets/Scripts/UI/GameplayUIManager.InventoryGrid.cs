@@ -32,16 +32,19 @@ namespace LestingCraft
 
         void CreateCharacterPreview(Transform parent, Vector2 position)
         {
-            var root = _ui.Panel(parent, "CharacterPreview", Vector2.one * 0.5f, position, new Vector2(250f, 330f), new Color(0.055f, 0.085f, 0.12f, 0.94f));
-            _ui.Text(root.transform, "ПЕРСОНАЖ", new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(220f, 26f), 17, UIFactory.TextColor);
+            // The central column reserves a separate, larger viewport. Its
+            // bottom edge meets the backpack panel without overlapping it.
+            var root = _ui.Panel(parent, "CharacterPreview", Vector2.one * 0.5f, position, new Vector2(270f, 370f), new Color(0.055f, 0.085f, 0.12f, 0.94f));
+            _ui.Text(root.transform, "ПЕРСОНАЖ", new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(240f, 26f), 17, UIFactory.TextColor);
             // The inventory shows the actual voxel model through a dedicated
             // 3D camera and render texture, not a flat character illustration.
             var previewRect = _ui.Rect(root.transform, "VoxelCharacterPreview", Vector2.one * 0.5f,
-                new Vector2(0f, 10f), new Vector2(176f, 235f));
+                new Vector2(0f, -5f), new Vector2(240f, 290f));
             var previewImage = previewRect.gameObject.AddComponent<RawImage>();
             previewImage.raycastTarget = false;
             var preview = previewRect.gameObject.AddComponent<InventoryVoxelPreview>();
-            preview.Initialize(previewImage);
+            preview.Initialize(previewImage, Inventory);
+            _ui.Text(root.transform, "ЛКМ · поворот", new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(240f, 18f), 12, UIFactory.MutedColor);
         }
 
         void RefreshInventoryGrid()

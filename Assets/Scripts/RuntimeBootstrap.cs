@@ -152,6 +152,10 @@ namespace LestingCraft
             light.shadowBias = 0.08f;
             light.shadowNormalBias = 0.65f;
             light.intensity = 1.15f;
+            // Layer 31 is reserved for the isolated inventory studio. Excluding
+            // it here prevents the world sun from flattening the preview's
+            // dedicated key/fill/rim lighting and shadows.
+            light.cullingMask = ~(1 << 31);
             light.color = new Color(1.0f, 0.98f, 0.95f);
             // Keep the sun behind the CI camera's left shoulder. The capture
             // looks toward +X, so the visible -X faces receive direct light.

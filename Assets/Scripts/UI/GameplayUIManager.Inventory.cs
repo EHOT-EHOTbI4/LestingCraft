@@ -41,9 +41,9 @@ namespace LestingCraft
             _gridStatus = _ui.Text(craft.transform, "Перетащите предметы в сетку", new Vector2(0.5f, 0f), new Vector2(-18f, 30f), new Vector2(190f, 42f), 12, UIFactory.MutedColor);
             _ui.Button(craft.transform, "КРАФТ", new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(220f, 40f), new Color(0.20f, 0.42f, 0.30f), OpenCrafting);
 
-            CreateCharacterPreview(_inventoryPanel, new Vector2(0f, 125f));
+            CreateCharacterPreview(_inventoryPanel, new Vector2(0f, 115f));
 
-            var armor = _ui.Panel(_inventoryPanel, "ArmorSlots", Vector2.one * 0.5f, new Vector2(405f, 145f), new Vector2(170f, 310f), new Color(0.045f, 0.075f, 0.11f, 0.94f));
+            var armor = _ui.Panel(_inventoryPanel, "ArmorSlots", Vector2.one * 0.5f, new Vector2(420f, 145f), new Vector2(170f, 310f), new Color(0.045f, 0.075f, 0.11f, 0.94f));
             _ui.Text(armor.transform, "БРОНЯ", new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(150f, 26f), 17, UIFactory.TextColor);
             for (int i = 0; i < Inventory.EquipmentCount; i++)
             {
