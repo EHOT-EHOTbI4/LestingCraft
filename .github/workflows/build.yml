@@ -176,7 +176,11 @@ jobs:
             build/StandaloneWindows64/screenshot_settings.png
             build/StandaloneWindows64/screenshot_pause.png
             build/StandaloneWindows64/screenshot_survival_inventory.png
+            build/StandaloneWindows64/screenshot_survival_inventory_armor.png
+            build/StandaloneWindows64/screenshot_survival_inventory_rotated.png
             build/StandaloneWindows64/voxel_preview_render.png
+            build/StandaloneWindows64/voxel_preview_armor.png
+            build/StandaloneWindows64/voxel_preview_rotated.png
             build/StandaloneWindows64/screenshot_survival_crafting.png
             build/StandaloneWindows64/screenshot_survival_chat.png
             build/StandaloneWindows64/screenshot_overview.png

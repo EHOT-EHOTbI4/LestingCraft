@@ -42,6 +42,8 @@ namespace LestingCraft
         public int BoxCount => _boxCount;
         public int ArmorPieceCount => _armorCount;
         public int MeshRevision => _meshRevision;
+        public float OrbitYaw => _orbitYaw;
+        public float OrbitPitch => _orbitPitch;
 
         public void Initialize(RawImage target, Inventory inventory = null)
         {
@@ -168,7 +170,7 @@ namespace LestingCraft
             var equipment = Inventory.GetEquipmentSnapshot();
             string signature = "";
             for (int i = 0; i < equipment.Length; i++)
-                signature += equipment[i] == null || equipment[i].IsEmpty ? "-" : ((int)equipment[i].Id).ToString();
+                signature += (equipment[i] == null || equipment[i].IsEmpty ? "-" : ((int)equipment[i].Id).ToString()) + ",";
             return signature;
         }
 
@@ -217,16 +219,28 @@ namespace LestingCraft
             int variedPixels = 0;
             Color32[] pixels = null;
             RenderTexture previous = RenderTexture.active;
+            RenderTexture previousTarget = _camera.targetTexture;
+            RenderTexture auditTarget = null;
             Texture2D copy = null;
             bool cameraWasEnabled = _camera.enabled;
             try
             {
                 _camera.enabled = true;
-                _camera.targetTexture = _texture;
+                // Read from a non-MSAA target as well as keeping MSAA on the
+                // visible preview. This avoids driver-dependent black reads
+                // from multisampled render textures in standalone players.
+                auditTarget = new RenderTexture(_texture.width, _texture.height, 24, RenderTextureFormat.ARGB32)
+                {
+                    name = "InventoryVoxelHeroAuditTexture",
+                    antiAliasing = 1,
+                    filterMode = FilterMode.Trilinear
+                };
+                auditTarget.Create();
+                _camera.targetTexture = auditTarget;
                 _camera.Render();
-                RenderTexture.active = _texture;
-                copy = new Texture2D(_texture.width, _texture.height, TextureFormat.RGBA32, false);
-                copy.ReadPixels(new Rect(0, 0, _texture.width, _texture.height), 0, 0);
+                RenderTexture.active = auditTarget;
+                copy = new Texture2D(auditTarget.width, auditTarget.height, TextureFormat.RGBA32, false);
+                copy.ReadPixels(new Rect(0, 0, auditTarget.width, auditTarget.height), 0, 0);
                 copy.Apply();
                 pixels = copy.GetPixels32();
                 if (pixels.Length > 0)
@@ -243,9 +257,15 @@ namespace LestingCraft
             }
             finally
             {
+                _camera.targetTexture = previousTarget;
                 _camera.enabled = cameraWasEnabled;
                 RenderTexture.active = previous;
                 if (copy != null) Object.Destroy(copy);
+                if (auditTarget != null)
+                {
+                    auditTarget.Release();
+                    Object.Destroy(auditTarget);
+                }
             }
             if (pixels != null)
             {

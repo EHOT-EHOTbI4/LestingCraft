@@ -24,7 +24,7 @@ namespace LestingCraft
             _ui.Text(_inventoryPanel, "ИНВЕНТАРЬ", new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(400f, 42f), 28, UIFactory.TextColor);
             _ui.Button(_inventoryPanel, "X", new Vector2(1f, 1f), new Vector2(-32f, -32f), new Vector2(42f, 42f), new Color(0.35f, 0.20f, 0.24f), ClosePanels);
 
-            var craft = _ui.Panel(_inventoryPanel, "InventoryCrafting2x2", Vector2.one * 0.5f, new Vector2(-405f, 105f), new Vector2(250f, 330f), new Color(0.045f, 0.075f, 0.11f, 0.94f));
+            var craft = _ui.Panel(_inventoryPanel, "InventoryCrafting2x2", Vector2.one * 0.5f, new Vector2(-420f, 105f), new Vector2(250f, 330f), new Color(0.045f, 0.075f, 0.11f, 0.94f));
             _ui.Text(craft.transform, "РЕМЕСЛО 2 × 2", new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(230f, 28f), 18, UIFactory.TextColor);
             _inventoryGrid = new CraftingGrid(Inventory);
             for (int i = 0; i < CraftingGrid.SlotCount; i++)
@@ -53,20 +53,20 @@ namespace LestingCraft
                 equipmentSlot.Refresh();
             }
 
-            var backpack = _ui.Panel(_inventoryPanel, "BackpackSlots", Vector2.one * 0.5f, new Vector2(0f, -105f), new Vector2(590f, 220f), new Color(0.045f, 0.075f, 0.11f, 0.94f));
-            _ui.Text(backpack.transform, "РЮКЗАК · ОСНОВНОЙ ИНВЕНТАРЬ", new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(560f, 24f), 14, UIFactory.MutedColor);
+            var backpack = _ui.Panel(_inventoryPanel, "BackpackSlots", Vector2.one * 0.5f, new Vector2(0f, -165f), new Vector2(570f, 190f), new Color(0.045f, 0.075f, 0.11f, 0.94f));
+            _ui.Text(backpack.transform, "РЮКЗАК · ОСНОВНОЙ ИНВЕНТАРЬ", new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(540f, 20f), 14, UIFactory.MutedColor);
             for (int i = 9; i < Inventory.SlotCount; i++)
             {
                 int n = i - 9;
                 int column = n % 9;
                 int row = n / 9;
-                CreateSlot(backpack.transform, i, false, 0, Vector2.one * 0.5f, new Vector2((column - 4) * 60f, 55f - row * 60f));
+                CreateSlot(backpack.transform, i, false, 0, Vector2.one * 0.5f, new Vector2((column - 4) * 60f, 40f - row * 50f));
             }
 
-            var hotbar = _ui.Panel(_inventoryPanel, "InventoryHotbar", Vector2.one * 0.5f, new Vector2(0f, -275f), new Vector2(590f, 76f), new Color(0.025f, 0.045f, 0.070f, 0.88f));
-            _ui.Text(hotbar.transform, "ХОТБАР", new Vector2(0.5f, 1f), new Vector2(0f, 8f), new Vector2(250f, 22f), 13, UIFactory.MutedColor);
+            var hotbar = _ui.Panel(_inventoryPanel, "InventoryHotbar", Vector2.one * 0.5f, new Vector2(0f, -305f), new Vector2(570f, 76f), new Color(0.025f, 0.045f, 0.070f, 0.88f));
+            _ui.Text(hotbar.transform, "ХОТБАР", new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(250f, 18f), 13, UIFactory.MutedColor);
             for (int i = 0; i < Inventory.HotbarSize; i++)
-                CreateSlot(hotbar.transform, i, false, 0, Vector2.one * 0.5f, new Vector2((i - 4) * 60f, 0f));
+                CreateSlot(hotbar.transform, i, false, 0, Vector2.one * 0.5f, new Vector2((i - 4) * 60f, -8f));
             _inventoryRoot.SetActive(false);
             RefreshInventoryGrid();
         }

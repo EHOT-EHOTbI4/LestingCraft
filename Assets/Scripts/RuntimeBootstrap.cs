@@ -302,6 +302,7 @@ namespace LestingCraft
     public class ScreenshotRunner : MonoBehaviour
     {
         bool _lastUICaptureOk;
+        bool _inventoryEquipmentOk = true;
         Camera _uiCaptureCamera;
 
         // This point is deliberately selected from the deterministic height
@@ -430,6 +431,8 @@ namespace LestingCraft
                 yield return CaptureUIFrame("screenshot_survival_inventory.png");
                 uiCapturesOk &= _lastUICaptureOk;
                 File.AppendAllText("ui_capture_state.txt", "inventory " + gameplayUI.RuntimeStateDiagnostic() + "\n");
+                yield return CaptureInventoryArmor(gameplayUI);
+                uiCapturesOk &= _inventoryEquipmentOk;
                 gameplayUI.ClosePanels();
                 gm.SetUIOpen(true);
                 yield return WaitForUIRender();
@@ -1001,6 +1004,97 @@ namespace LestingCraft
             string line = System.FormattableString.Invariant(
                 $"CAPTURE|{path}|mode={mode}|min={minSlice}|max={maxSlice}|wind={wind}|leafId={leafId}|opaqueId={opaqueId}|waterId={waterId}|leafRenderers={leafRenderers}|leafEnabled={leafEnabled}|leafVertices={leafVertices}|opaqueRenderers={opaqueRenderers}|opaqueEnabled={opaqueEnabled}|liquidRenderers={liquidRenderers}|liquidEnabled={liquidEnabled}|cam={cameraPosition}|camRot={cameraRotation}|timeScale={Time.timeScale}") + "\n";
             File.AppendAllText("render_audit.txt", line);
+        }
+
+        IEnumerator CaptureInventoryArmor(GameplayUIManager gameplayUI)
+        {
+            _inventoryEquipmentOk = true;
+            if (gameplayUI == null || gameplayUI.Inventory == null || gameplayUI.CanvasRoot == null)
+            {
+                _inventoryEquipmentOk = false;
+                File.AppendAllText("ui_capture_state.txt", "voxelEquipment FAIL missing inventory or canvas\n");
+                yield break;
+            }
+            var inventory = gameplayUI.Inventory;
+            var preview = gameplayUI.CanvasRoot.GetComponentInChildren<InventoryVoxelPreview>(true);
+            if (preview == null || !preview.IsBuilt)
+            {
+                _inventoryEquipmentOk = false;
+                File.AppendAllText("ui_capture_state.txt", "voxelEquipment FAIL preview is missing\n");
+                yield break;
+            }
+
+            var originalSlots = inventory.GetSlotsSnapshot();
+            var originalEquipment = inventory.GetEquipmentSnapshot();
+            var emptyEquipment = new ItemStack[Inventory.EquipmentCount];
+            for (int i = 0; i < emptyEquipment.Length; i++) emptyEquipment[i] = new ItemStack();
+            ItemId[] armorIds =
+            {
+                ItemId.WovenCap, ItemId.WovenTunic, ItemId.WovenPants, ItemId.WovenBoots
+            };
+            string details = "";
+
+            // Exercise the real equipment API independently for every body
+            // part. A mesh revision must change on both equip and unequip;
+            // checking only the final picture would miss a missing subscription.
+            for (int i = 0; i < armorIds.Length; i++)
+            {
+                inventory.Restore(originalSlots, emptyEquipment);
+                inventory.SetSlot(0, new ItemStack(armorIds[i], 1));
+                int before = preview.MeshRevision;
+                bool equipped = inventory.Equip(0, i);
+                int equippedRevision = preview.MeshRevision;
+                bool equipVisual = equipped && preview.ArmorPieceCount == 1 && equippedRevision > before;
+                bool unequipped = inventory.Unequip(i);
+                bool removeVisual = unequipped && preview.ArmorPieceCount == 0 &&
+                    preview.MeshRevision > equippedRevision;
+                bool slotOk = equipVisual && removeVisual;
+                details += "slot" + i + "=" + (slotOk ? "OK" : "FAIL") +
+                    "(equip=" + equipped + ",unequip=" + unequipped +
+                    ",armor=" + preview.ArmorPieceCount + ",revision=" + preview.MeshRevision + ") ";
+                if (!slotOk) _inventoryEquipmentOk = false;
+            }
+
+            inventory.Restore(originalSlots, emptyEquipment);
+            for (int i = 0; i < armorIds.Length; i++)
+            {
+                inventory.SetSlot(i, new ItemStack(armorIds[i], 1));
+                if (!inventory.Equip(i, i)) _inventoryEquipmentOk = false;
+            }
+            if (preview.ArmorPieceCount != 4) _inventoryEquipmentOk = false;
+            string armorAudit = preview.RenderAudit("voxel_preview_armor.png");
+            details += "all=" + armorAudit;
+            File.AppendAllText("ui_capture_state.txt", "voxelEquipment " + details + "\n");
+
+            yield return WaitForUIRender();
+            yield return CaptureUIFrame("screenshot_survival_inventory_armor.png");
+            _inventoryEquipmentOk &= _lastUICaptureOk;
+
+            // Send actual UI pointer events through the preview handlers. This
+            // verifies the same mouse path used by the player, not a camera
+            // reposition hidden inside the test.
+            float oldYaw = preview.OrbitYaw;
+            float oldPitch = preview.OrbitPitch;
+            var pointer = new PointerEventData(EventSystem.current);
+            pointer.button = PointerEventData.InputButton.Left;
+            pointer.position = new Vector2(100f, 100f);
+            preview.OnPointerDown(pointer);
+            pointer.position = new Vector2(180f, 120f);
+            preview.OnDrag(pointer);
+            preview.OnPointerUp(pointer);
+            bool rotationOk = Mathf.Abs(preview.OrbitYaw - oldYaw) > 0.1f &&
+                Mathf.Abs(preview.OrbitPitch - oldPitch) > 0.01f;
+            if (!rotationOk) _inventoryEquipmentOk = false;
+            string rotatedAudit = preview.RenderAudit("voxel_preview_rotated.png");
+            File.AppendAllText("ui_capture_state.txt", "voxelRotation=" + (rotationOk ? "OK" : "FAIL") +
+                " orbit=" + preview.OrbitYaw.ToString("0.00") + "," + preview.OrbitPitch.ToString("0.00") +
+                " " + rotatedAudit + "\n");
+            yield return WaitForUIRender();
+            yield return CaptureUIFrame("screenshot_survival_inventory_rotated.png");
+            _inventoryEquipmentOk &= _lastUICaptureOk;
+
+            // CI must not leak its equipment test into later panel captures.
+            inventory.Restore(originalSlots, originalEquipment);
         }
 
         IEnumerator WaitForUIRender()
