@@ -26,7 +26,7 @@ namespace LestingCraft
                 ? _slots[index].Clone() : new ItemStack();
         }
 
-        public CraftingRecipe GetResult()
+        public ItemStack GetResult()
         {
             var recipe = FindRecipe();
             return recipe != null ? new ItemStack(recipe.Result, recipe.ResultCount) : null;

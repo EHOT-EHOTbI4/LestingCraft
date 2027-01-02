@@ -65,7 +65,8 @@ namespace LestingCraft
             _gridResultIcon.enabled = hasResult;
             if (hasResult) _gridResultIcon.sprite = _icons.Get(result.Id);
             if (_gridResultCount != null) _gridResultCount.text = hasResult && result.Count > 1 ? result.Count.ToString() : "";
-            bool canCraft = hasResult && _inventoryGrid.CanCraft(out string reason);
+            string reason = "";
+            bool canCraft = hasResult && _inventoryGrid.CanCraft(out reason);
             if (!hasResult) reason = "Перетащите предметы в сетку";
             if (_gridResultButton != null) _gridResultButton.interactable = canCraft;
             if (_gridStatus != null) _gridStatus.text = hasResult ? (canCraft ? "Рецепт готов" : reason) : reason;
