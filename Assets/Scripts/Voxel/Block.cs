@@ -48,7 +48,34 @@ namespace LestingCraft
         Reed = 40,
         Flower = 41,
         Rock = 42,
-        Bush = 43
+        Bush = 43,
+        Workbench = 44,
+        Furnace = 45,
+        Torch = 46,
+        DeepStone = 47,
+        CaveSand = 48,
+        CrystalStone = 49,
+        LavaStone = 50,
+        IronOre = 51,
+        CopperOre = 52,
+        GoldOre = 53,
+        SilverOre = 54,
+        TinOre = 55,
+        LeadOre = 56,
+        ZincOre = 57,
+        NickelOre = 58,
+        CobaltOre = 59,
+        ChromiteOre = 60,
+        ManganeseOre = 61,
+        BauxiteOre = 62,
+        TitaniumOre = 63,
+        TungstenOre = 64,
+        MolybdenumOre = 65,
+        UraniumOre = 66,
+        PlatinumOre = 67,
+        PalladiumOre = 68,
+        AntimonyOre = 69,
+        MercuryOre = 70
     }
 
     public enum MeshCategory : byte { Opaque = 0, Leaf = 1, Liquid = 2 }
@@ -71,7 +98,7 @@ namespace LestingCraft
 
     public static class BlockDatabase
     {
-        public const int Count = 44;
+        public const int Count = 71;
         // Immutable block metadata is intentionally shared across Play sessions.
         [NoAutoStaticsCleanup]
         public static readonly BlockDef[] Defs = Build();
@@ -131,6 +158,33 @@ namespace LestingCraft
             Set(41, "Flower", false, false, false, true, 0.85f, 0.90f, 0f, new Color(0.75f,0.35f,0.55f), true);
             Set(42, "Rock", true, true, false, false, 0.82f, 0.80f, 0f, new Color(0.38f,0.40f,0.42f));
             Set(43, "Bush", false, false, false, true, 0.88f, 0.86f, 0f, new Color(0.18f,0.43f,0.16f), true);
+            Set(44, "Workbench", true, true, false, false, 0.78f, 0.88f, 0f, new Color(0.56f,0.40f,0.24f));
+            Set(45, "Furnace", true, true, false, false, 0.82f, 0.78f, 0.12f, new Color(0.38f,0.38f,0.40f));
+            Set(46, "Torch", false, false, false, true, 0.80f, 0.90f, 1f, new Color(1.0f,0.62f,0.20f), true);
+            Set(47, "DeepStone", true, true, false, false, 0.72f, 0.72f, 0f, new Color(0.25f,0.27f,0.31f));
+            Set(48, "CaveSand", true, true, false, false, 0.94f, 0.92f, 0f, new Color(0.56f,0.48f,0.34f));
+            Set(49, "CrystalStone", true, true, false, false, 0.42f, 0.76f, 0.18f, new Color(0.30f,0.42f,0.48f));
+            Set(50, "LavaStone", true, true, false, false, 0.68f, 0.74f, 0.35f, new Color(0.30f,0.16f,0.12f));
+            Set(51, "IronOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(52, "CopperOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(53, "GoldOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(54, "SilverOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(55, "TinOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(56, "LeadOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(57, "ZincOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(58, "NickelOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(59, "CobaltOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(60, "ChromiteOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(61, "ManganeseOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(62, "BauxiteOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(63, "TitaniumOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(64, "TungstenOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(65, "MolybdenumOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(66, "UraniumOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(67, "PlatinumOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(68, "PalladiumOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(69, "AntimonyOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
+            Set(70, "MercuryOre", true, true, false, false, 0.68f, 0.80f, 0f, new Color(0.45f,0.45f,0.47f));
             return d;
         }
 

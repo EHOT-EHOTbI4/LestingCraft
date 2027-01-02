@@ -44,6 +44,7 @@ namespace LestingCraft
             BuildHUD();
             BuildInventoryPanel();
             BuildCraftingPanel();
+            BuildFurnacePanel();
             BuildChatPanel();
             BuildNicknamePanel();
             BuildDeathPanel();
@@ -80,6 +81,7 @@ namespace LestingCraft
             if (Survival != null && Survival.Stats.IsDead) ShowDeath();
             HandleInput();
             RefreshHud();
+            if (_furnaceRoot != null && _furnaceRoot.activeSelf) RefreshFurnace();
             if (_statusTimer > 0f)
             {
                 _statusTimer -= Time.unscaledDeltaTime;
@@ -180,12 +182,14 @@ namespace LestingCraft
 
         void HideAllPanels()
         {
+            if (Game != null && Game.Crafting != null) Game.Crafting.AvailableStation = CraftingStation.None;
             // Items in the inventory's crafting grid belong to the player too.
             // Return them before changing panels; overflow is dropped, never
             // silently deleted when the inventory is full.
             ReturnInventoryGrid();
             if (_inventoryRoot != null) _inventoryRoot.SetActive(false);
             if (_craftingRoot != null) _craftingRoot.SetActive(false);
+            if (_furnaceRoot != null) _furnaceRoot.SetActive(false);
             if (_chatRoot != null) _chatRoot.SetActive(false);
             if (_nicknameRoot != null) _nicknameRoot.SetActive(false);
             if (_deathRoot != null) _deathRoot.SetActive(false);
@@ -201,8 +205,15 @@ namespace LestingCraft
         }
         public void OpenCrafting()
         {
-            RefreshRecipeList();
             OpenPanel(_craftingRoot);
+            if (Game != null && Game.Crafting != null) Game.Crafting.AvailableStation = CraftingStation.None;
+            RefreshRecipeList();
+        }
+        public void OpenWorkbench()
+        {
+            OpenPanel(_craftingRoot);
+            if (Game != null && Game.Crafting != null) Game.Crafting.AvailableStation = CraftingStation.Workbench;
+            RefreshRecipeList();
         }
         public void OpenChat()
         {
@@ -385,6 +396,7 @@ namespace LestingCraft
         {
             bool modalOpen = (_inventoryRoot != null && _inventoryRoot.activeSelf) ||
                 (_craftingRoot != null && _craftingRoot.activeSelf) ||
+                (_furnaceRoot != null && _furnaceRoot.activeSelf) ||
                 (_chatRoot != null && _chatRoot.activeSelf) ||
                 (_nicknameRoot != null && _nicknameRoot.activeSelf) ||
                 (_deathRoot != null && _deathRoot.activeSelf);
@@ -458,7 +470,7 @@ namespace LestingCraft
             if (_armorIcons == null || _armorIcons.Length != Inventory.EquipmentCount)
                 errors.Add("Armor equipment icons are incomplete");
             if (_hudRoot == null || _inventoryRoot == null || _craftingRoot == null ||
-                _chatRoot == null || _nicknameRoot == null || _deathRoot == null) errors.Add("A gameplay panel is missing");
+                _furnaceRoot == null || _chatRoot == null || _nicknameRoot == null || _deathRoot == null) errors.Add("A gameplay panel is missing");
             if (_chatInput == null || _nicknameInput == null || _chatScroll == null) errors.Add("Chat or nickname input is missing");
             if (_ui == null || !_ui.HasFont) errors.Add("UI font is missing (" + UIFactory.FontDiagnostic + ")");
             if (_selectedLabel != null && !UIFactory.IsFontUsable(_selectedLabel.font))
@@ -479,6 +491,13 @@ namespace LestingCraft
             if (!Game.UIOpen || _craftingRoot == null || !_craftingRoot.activeSelf) errors.Add("Crafting did not open");
             ClosePanels();
             if (Game.UIOpen) errors.Add("Crafting did not close");
+            OpenWorkbench();
+            if (Game.Crafting.AvailableStation != CraftingStation.Workbench) errors.Add("Workbench station context was not activated");
+            ClosePanels();
+            OpenFurnace(Vector3Int.zero);
+            if (!Game.UIOpen || _furnaceRoot == null || !_furnaceRoot.activeSelf) errors.Add("Furnace did not open");
+            ClosePanels();
+            if (Game.UIOpen) errors.Add("Furnace did not close");
             RefreshSlots();
             return errors;
         }

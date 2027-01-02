@@ -293,6 +293,7 @@ namespace LestingCraft
 
             TerrainField field = new TerrainField { seed = seed, biomes = biomes };
             ColumnInfo c = field.GetHeight(wx, wz);
+            CaveColumn caveColumn = CaveGenerator.CreateColumn(wx, wz, seed);
             biomeIds[(lx + 1) + W2 * (lz + 1)] = (byte)c.biome;
             int h = c.height;
 
@@ -311,6 +312,12 @@ namespace LestingCraft
                     else block = (byte)BlockType.Stone;
                 }
                 else block = c.water;
+                if (block != (byte)BlockType.Air && block != (byte)BlockType.Water)
+                {
+                    block = CaveGenerator.GetBlock(wx, y, wz, h, seed, caveColumn, block);
+                    if (block != (byte)BlockType.Air && block != (byte)BlockType.Water && y < h - 2 &&
+                        OreDatabase.TryGetVeinBlock(wx, y, wz, seed, out byte oreBlock)) block = oreBlock;
+                }
                 voxels[HaloIndex(lx, y, lz, W2, D2)] = block;
             }
         }

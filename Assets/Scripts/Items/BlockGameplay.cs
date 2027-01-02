@@ -4,8 +4,9 @@ namespace LestingCraft
 {
     public enum BlockMaterial : byte { Soil, Stone, Wood, Sand, Plant, Ice, Other }
 
-    // Gameplay metadata is separate from rendering metadata. In particular,
-    // this file does not alter BlockTextureFactory or any texture slice.
+    // Gameplay metadata is separate from rendering metadata. Ore definitions
+    // provide hardness, required tier and processing data without changing the
+    // established block/item ID mapping.
     public static class BlockGameplay
     {
         public static bool IsUnbreakable(byte blockId) => blockId == (byte)BlockType.Bedrock;
@@ -13,10 +14,18 @@ namespace LestingCraft
 
         public static float GetHardness(byte blockId)
         {
+            var ore = OreDatabase.Get(blockId);
+            if (ore.HasValue) return ore.Value.hardness;
             switch ((BlockType)blockId)
             {
                 case BlockType.Bedrock: return -1f;
                 case BlockType.Obsidian: return 8f;
+                case BlockType.DeepStone:
+                case BlockType.CrystalStone:
+                case BlockType.LavaStone: return 4.5f;
+                case BlockType.Workbench: return 2.2f;
+                case BlockType.Furnace: return 3.5f;
+                case BlockType.Torch: return 0.15f;
                 case BlockType.Stone:
                 case BlockType.Cobblestone:
                 case BlockType.Rock:
@@ -42,7 +51,8 @@ namespace LestingCraft
                 case BlockType.Bush: return 0.35f;
                 case BlockType.Sand:
                 case BlockType.Sandstone:
-                case BlockType.CoralSand: return 0.8f;
+                case BlockType.CoralSand:
+                case BlockType.CaveSand: return 0.8f;
                 case BlockType.Dirt:
                 case BlockType.Grass:
                 case BlockType.Clay:
@@ -58,6 +68,7 @@ namespace LestingCraft
 
         public static BlockMaterial GetMaterial(byte blockId)
         {
+            if (OreDatabase.IsOre(blockId)) return BlockMaterial.Stone;
             switch ((BlockType)blockId)
             {
                 case BlockType.Dirt:
@@ -71,17 +82,23 @@ namespace LestingCraft
                 case BlockType.Rock:
                 case BlockType.Basalt:
                 case BlockType.Obsidian:
-                case BlockType.MossyStone: return BlockMaterial.Stone;
+                case BlockType.MossyStone:
+                case BlockType.DeepStone:
+                case BlockType.CrystalStone:
+                case BlockType.LavaStone:
+                case BlockType.Furnace: return BlockMaterial.Stone;
                 case BlockType.OakWood:
                 case BlockType.PineWood:
                 case BlockType.BirchWood:
                 case BlockType.AcaciaWood:
                 case BlockType.JungleWood:
                 case BlockType.Bamboo:
-                case BlockType.Planks: return BlockMaterial.Wood;
+                case BlockType.Planks:
+                case BlockType.Workbench: return BlockMaterial.Wood;
                 case BlockType.Sand:
                 case BlockType.Sandstone:
                 case BlockType.CoralSand:
+                case BlockType.CaveSand:
                 case BlockType.Gravel:
                 case BlockType.Ash: return BlockMaterial.Sand;
                 case BlockType.Ice:
@@ -97,7 +114,8 @@ namespace LestingCraft
                 case BlockType.Fern:
                 case BlockType.Reed:
                 case BlockType.Flower:
-                case BlockType.Bush: return BlockMaterial.Plant;
+                case BlockType.Bush:
+                case BlockType.Torch: return BlockMaterial.Plant;
                 default: return BlockMaterial.Other;
             }
         }
@@ -108,15 +126,19 @@ namespace LestingCraft
             if (IsUnbreakable(blockId)) { reason = "Этот блок нельзя разрушить"; return false; }
             if (IsLiquid(blockId)) { reason = "Жидкость нельзя разрушить как блок"; return false; }
             var type = (BlockType)blockId;
-            bool needsPickaxe = type == BlockType.Stone || type == BlockType.Cobblestone ||
+            var ore = OreDatabase.Get(blockId);
+            bool needsPickaxe = ore.HasValue || type == BlockType.Stone || type == BlockType.Cobblestone ||
                 type == BlockType.Rock || type == BlockType.Basalt || type == BlockType.MossyStone ||
-                type == BlockType.Obsidian;
+                type == BlockType.Obsidian || type == BlockType.DeepStone || type == BlockType.CrystalStone ||
+                type == BlockType.LavaStone || type == BlockType.Furnace;
             if (!needsPickaxe) return true;
             var def = tool != null ? ItemDatabase.Get(tool.Id) : ItemDatabase.Get(ItemId.None);
-            ToolTier required = type == BlockType.Obsidian ? ToolTier.Stone : ToolTier.Wood;
+            ToolTier required = ore.HasValue ? ore.Value.requiredTier :
+                (type == BlockType.Obsidian || type == BlockType.DeepStone || type == BlockType.CrystalStone ||
+                 type == BlockType.LavaStone || type == BlockType.Furnace) ? ToolTier.Stone : ToolTier.Wood;
             if (def.toolKind != ToolKind.Pickaxe || def.toolTier < required)
             {
-                reason = required == ToolTier.Stone ? "Нужна каменная кирка" : "Нужна кирка";
+                reason = required == ToolTier.Hand ? "Нужна кирка" : "Нужна кирка более высокого уровня";
                 return false;
             }
             return true;
@@ -132,11 +154,15 @@ namespace LestingCraft
             {
                 var def = ItemDatabase.Get(tool.Id);
                 multiplier = def.miningMultiplier > 0f ? def.miningMultiplier : 1f;
-                // A non-matching tool still works, but is not an advantage.
-                if ((GetMaterial(blockId) == BlockMaterial.Stone && def.toolKind != ToolKind.Pickaxe) ||
-                    (GetMaterial(blockId) == BlockMaterial.Wood && def.toolKind != ToolKind.Axe) ||
-                    ((GetMaterial(blockId) == BlockMaterial.Soil || GetMaterial(blockId) == BlockMaterial.Sand) && def.toolKind != ToolKind.Shovel))
-                    multiplier = 0.65f;
+                var material = GetMaterial(blockId);
+                bool matching = (material == BlockMaterial.Stone && def.toolKind == ToolKind.Pickaxe) ||
+                    (material == BlockMaterial.Wood && def.toolKind == ToolKind.Axe) ||
+                    ((material == BlockMaterial.Soil || material == BlockMaterial.Sand) && def.toolKind == ToolKind.Shovel) ||
+                    (material == BlockMaterial.Plant && (def.toolKind == ToolKind.Axe || def.toolKind == ToolKind.Hoe));
+                if (!matching) multiplier = 0.65f;
+                var ore = OreDatabase.Get(blockId);
+                if (ore.HasValue && def.toolKind == ToolKind.Pickaxe)
+                    multiplier *= 1f + 0.04f * Mathf.Max(0, (int)def.toolTier - (int)ore.Value.requiredTier);
             }
             return Mathf.Max(0.08f, hardness / multiplier);
         }
@@ -161,7 +187,11 @@ namespace LestingCraft
             return 1;
         }
 
-        public static Color GetParticleColor(byte blockId) => BlockDatabase.Get(blockId).tint;
+        public static Color GetParticleColor(byte blockId)
+        {
+            var ore = OreDatabase.Get(blockId);
+            return ore.HasValue ? ore.Value.mineralColor : BlockDatabase.Get(blockId).tint;
+        }
 
         public static bool IsPlaceable(ItemDef item)
         {

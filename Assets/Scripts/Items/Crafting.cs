@@ -38,6 +38,12 @@ namespace LestingCraft
             return new CraftingRecipe { Id = id, Name = name, Category = category, Result = result, ResultCount = count, Station = CraftingStation.None, Ingredients = ingredients };
         }
 
+        static CraftingRecipe S(string id, string name, string category, ItemId result, int count,
+            CraftingStation station, params CraftingIngredient[] ingredients)
+        {
+            return new CraftingRecipe { Id = id, Name = name, Category = category, Result = result, ResultCount = count, Station = station, Ingredients = ingredients };
+        }
+
         static CraftingRecipe[] Build()
         {
             var list = new List<CraftingRecipe>();
@@ -59,6 +65,33 @@ namespace LestingCraft
             list.Add(R("woven_tunic", "Плетёная куртка", "Броня", ItemId.WovenTunic, 1, I(ItemId.Cloth, 4), I(ItemId.Fiber, 3)));
             list.Add(R("woven_pants", "Плетёные штаны", "Броня", ItemId.WovenPants, 1, I(ItemId.Cloth, 3), I(ItemId.Fiber, 3)));
             list.Add(R("woven_boots", "Плетёные ботинки", "Броня", ItemId.WovenBoots, 1, I(ItemId.Cloth, 2), I(ItemId.Fiber, 2)));
+            list.Add(R("workbench", "Верстак", "Строительство", B(BlockType.Workbench), 1, I(B(BlockType.Planks), 4), I(B(BlockType.Cobblestone), 2)));
+            list.Add(R("furnace", "Печь", "Строительство", B(BlockType.Furnace), 1, I(B(BlockType.Cobblestone), 8), I(B(BlockType.Planks), 2)));
+            list.Add(R("torches", "Факелы", "Строительство", B(BlockType.Torch), 4, I(ItemId.Stick, 1), I(B(BlockType.Planks), 1)));
+            list.Add(R("wood_hoe", "Деревянная мотыга", "Инструменты", ItemId.WoodenHoe, 1, I(B(BlockType.Planks), 1), I(ItemId.Stick, 2)));
+            list.Add(R("stone_hoe", "Каменная мотыга", "Инструменты", ItemId.StoneHoe, 1, I(B(BlockType.Stone), 1), I(ItemId.Stick, 2)));
+            list.Add(S("steel_ingot", "Стальной слиток", "Инструменты", ItemId.SteelIngot, 1,
+                CraftingStation.Workbench, I(ItemId.IronIngot, 2), I(ItemId.CopperIngot, 1)));
+
+            ItemId[] advancedTools =
+            {
+                ItemId.CopperPickaxe, ItemId.CopperAxe, ItemId.CopperShovel, ItemId.CopperHoe,
+                ItemId.IronPickaxe, ItemId.IronAxe, ItemId.IronShovel, ItemId.IronHoe,
+                ItemId.SteelPickaxe, ItemId.SteelAxe, ItemId.SteelShovel, ItemId.SteelHoe,
+                ItemId.GoldPickaxe, ItemId.GoldAxe, ItemId.GoldShovel, ItemId.GoldHoe,
+                ItemId.DiamondPickaxe, ItemId.DiamondAxe, ItemId.DiamondShovel, ItemId.DiamondHoe
+            };
+            ItemId[] materials = { ItemId.CopperIngot, ItemId.IronIngot, ItemId.SteelIngot, ItemId.GoldIngot, ItemId.Diamond };
+            string[] materialNames = { "Медный", "Железный", "Стальной", "Золотой", "Алмазный" };
+            string[] toolNames = { "кирка", "топор", "лопата", "мотыга" };
+            for (int i = 0; i < advancedTools.Length; i++)
+            {
+                int material = i / 4;
+                int kind = i % 4;
+                int materialCount = kind < 2 ? 3 : 1;
+                list.Add(S("advanced_" + i, materialNames[material] + " " + toolNames[kind], "Инструменты",
+                    advancedTools[i], 1, CraftingStation.Workbench, I(materials[material], materialCount), I(ItemId.Stick, 2)));
+            }
             return list.ToArray();
         }
     }
@@ -78,11 +111,13 @@ namespace LestingCraft
     public sealed class CraftingSystem
     {
         public Inventory Inventory { get; private set; }
+        public CraftingStation AvailableStation { get; set; }
         public event Action Changed;
 
-        public CraftingSystem(Inventory inventory)
+        public CraftingSystem(Inventory inventory, CraftingStation station = CraftingStation.None)
         {
             Inventory = inventory ?? throw new ArgumentNullException(nameof(inventory));
+            AvailableStation = station;
             Inventory.Changed += () => Changed?.Invoke();
         }
 
@@ -129,7 +164,7 @@ namespace LestingCraft
         {
             reason = "";
             if (recipe == null) { reason = "Рецепт не найден"; return false; }
-            if (recipe.Station != CraftingStation.None)
+            if (recipe.Station != CraftingStation.None && recipe.Station != AvailableStation)
             {
                 reason = "Требуется станция: " + recipe.Station;
                 return false;

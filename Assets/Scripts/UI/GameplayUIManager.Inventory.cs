@@ -39,7 +39,7 @@ namespace LestingCraft
             _gridResultButton = resultCell.gameObject.AddComponent<Button>();
             _gridResultButton.onClick.AddListener(CraftInventoryGrid);
             _gridStatus = _ui.Text(craft.transform, "Перетащите предметы в сетку", new Vector2(0.5f, 0f), new Vector2(-18f, 30f), new Vector2(190f, 42f), 12, UIFactory.MutedColor);
-            _ui.Button(craft.transform, "ВЕРСТАК", new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(220f, 40f), new Color(0.20f, 0.42f, 0.30f), OpenCrafting);
+            _ui.Button(craft.transform, "КРАФТ", new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(220f, 40f), new Color(0.20f, 0.42f, 0.30f), OpenCrafting);
 
             CreateCharacterPreview(_inventoryPanel, new Vector2(0f, 125f));
 

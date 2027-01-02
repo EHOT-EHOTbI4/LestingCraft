@@ -14,7 +14,7 @@ namespace LestingCraft
     public static class BlockTextureFactory
     {
         public const int TexSize = 128;
-        public const int SliceCount = 64; // power-of-two slice capacity
+        public const int SliceCount = 128; // power-of-two capacity for ores and stations
 
         public static (Texture2DArray albedo, Texture2DArray normal) Build()
         {
@@ -82,7 +82,18 @@ namespace LestingCraft
 
                     if (leaf)
                     {
-                        if (block == BlockType.GrassTuft || block == BlockType.Fern ||
+                        if (block == BlockType.Torch)
+                        {
+                            float stick = Mathf.Abs(u - 0.5f) < 0.055f && v < 0.70f;
+                            float flame = ((u - 0.5f) * (u - 0.5f) / 0.018f +
+                                (v - 0.80f) * (v - 0.80f) / 0.035f) < 1f;
+                            cutout = !stick && !flame;
+                            col = stick ? new Color(0.42f, 0.25f, 0.10f) :
+                                new Color(1.0f, lerp(0.30f, 0.92f, v), 0.08f);
+                            col.a = cutout ? 0f : 1f;
+                            nrm = AoNormal(ao, n3, rough);
+                        }
+                        else if (block == BlockType.GrassTuft || block == BlockType.Fern ||
                             block == BlockType.Reed || block == BlockType.Flower || block == BlockType.Bush)
                         {
                             // A plant texture is a mask, not a green cube. Each
@@ -164,6 +175,57 @@ namespace LestingCraft
                             col.a = cutout ? 0f : 1f;
                             nrm = AoNormal(ao, n3, rough);
                         }
+                    }
+                    else if (OreDatabase.IsOre((byte)block))
+                    {
+                        var ore = OreDatabase.Get((byte)block).Value;
+                        float rock = n1 * 0.55f + n2 * 0.45f;
+                        float inclusion;
+                        if (ore.pattern == 0) inclusion = 1f - Mathf.Abs(n1) * 2.8f + n2 * 0.18f;
+                        else if (ore.pattern == 1) inclusion = n2 * 1.25f + n3 * 0.35f;
+                        else if (ore.pattern == 2) inclusion = Mathf.Abs(n3) * 1.8f + n1 * 0.22f;
+                        else inclusion = Mathf.Sin((x + y) * 0.19f + n1 * 2f) * 0.65f + n2 * 0.35f;
+                        float mask = smoothstep(0.18f, 0.72f, inclusion);
+                        Color rockColor = tint * lerp(0.68f, 1.16f, (rock + 1f) * 0.5f);
+                        Color mineral = ore.mineralColor * lerp(0.72f, 1.35f, (n2 + 1f) * 0.5f);
+                        col = Color.Lerp(rockColor, mineral, mask);
+                        if (n3 > 0.58f) col = Color.Lerp(col, mineral * 1.35f, 0.55f);
+                        col.a = 1f;
+                        nrm = AoNormal(ao, n3 + mask * 0.35f, rough);
+                    }
+                    else if (block == BlockType.Workbench)
+                    {
+                        float plank = Mathf.Abs(Mathf.Sin(y * 0.20f + n1 * 0.3f));
+                        col = tint * lerp(0.72f, 1.18f, plank);
+                        if (x < 7 || x > TexSize - 8 || y < 7 || y > TexSize - 8 ||
+                            Mathf.Abs(y - TexSize * 0.5f) < 3f) col *= 0.48f;
+                        if (Mathf.Abs(u - 0.28f) < 0.045f && v > 0.25f && v < 0.75f) col = new Color(0.30f, 0.32f, 0.34f);
+                        col.a = 1f;
+                        nrm = AoNormal(ao, n3, rough);
+                    }
+                    else if (block == BlockType.Furnace)
+                    {
+                        float stone = n1 * 0.6f + n2 * 0.4f;
+                        col = tint * lerp(0.62f, 1.12f, (stone + 1f) * 0.5f);
+                        bool opening = v < 0.52f && Mathf.Abs(u - 0.5f) < 0.29f - v * 0.12f;
+                        if (opening) col = new Color(0.055f, 0.045f, 0.040f);
+                        if (opening && n3 > 0.32f) col = new Color(1.0f, 0.30f, 0.045f);
+                        if (y < 8 || y > TexSize - 8) col *= 0.55f;
+                        col.a = 1f;
+                        nrm = AoNormal(ao, n3, rough);
+                    }
+                    else if (block == BlockType.DeepStone || block == BlockType.CrystalStone ||
+                             block == BlockType.LavaStone || block == BlockType.CaveSand)
+                    {
+                        float grain = n1 * 0.5f + n2 * 0.5f;
+                        col = tint * lerp(0.68f, 1.18f, (grain + 1f) * 0.5f);
+                        if (block == BlockType.CrystalStone && n3 > 0.42f)
+                            col = Color.Lerp(col, new Color(0.36f, 0.82f, 0.88f), 0.72f);
+                        if (block == BlockType.LavaStone && n3 > 0.48f)
+                            col = Color.Lerp(col, new Color(1.0f, 0.24f, 0.035f), 0.82f);
+                        if (block == BlockType.DeepStone && Mathf.Abs(n1) < 0.10f) col *= 0.52f;
+                        col.a = 1f;
+                        nrm = AoNormal(ao, n3, rough);
                     }
                     else if (block == BlockType.Lava)
                     {

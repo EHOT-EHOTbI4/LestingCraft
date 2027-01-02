@@ -104,6 +104,7 @@ namespace LestingCraft
             var drops = worldGo.AddComponent<DropManager>();
             drops.World = chunkMgr;
             drops.Player = player;
+            var furnaces = worldGo.AddComponent<FurnaceManager>();
 
             // ---- UI root ----
             // Keep the UI inactive until all references have been assigned.
@@ -213,6 +214,7 @@ namespace LestingCraft
             gm.Player = player;
             gm.UI = uiMgr;
             gm.MenuCamera = menuCam;
+            furnaces.Game = gm;
             var save = gmGo.AddComponent<SaveSystem>();
             save.Game = gm;
             gm.Save = save;

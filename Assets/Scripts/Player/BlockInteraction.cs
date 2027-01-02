@@ -28,6 +28,7 @@ namespace LestingCraft
         DropManager _drops;
         GameAudio _audio;
         PlayerSurvival _survival;
+        FurnaceManager _furnaces;
 
         public int Selected => _inventory != null ? _inventory.SelectedIndex : 0;
         public ItemStack SelectedItem => _inventory != null ? _inventory.Selected : null;
@@ -72,6 +73,7 @@ namespace LestingCraft
             _drops = FindAnyObjectByType<DropManager>();
             _audio = FindAnyObjectByType<GameAudio>();
             _survival = GetComponent<PlayerSurvival>();
+            _furnaces = FindAnyObjectByType<FurnaceManager>();
             CreateHighlight();
             CreateGhost();
             CreateDamageOverlay();
@@ -112,7 +114,10 @@ namespace LestingCraft
             if (Input.GetMouseButtonUp(0)) StopMining();
             if (Input.GetMouseButtonDown(1))
             {
-                if (!PlaceBlock()) UseSelectedItem();
+                if (!TryUseBlock())
+                {
+                    if (!PlaceBlock()) UseSelectedItem();
+                }
             }
             if (Input.GetKeyDown(KeyCode.Q)) DropSelected();
             if (Input.GetKeyDown(KeyCode.R)) UseSelectedItem();
@@ -243,6 +248,8 @@ namespace LestingCraft
         {
             byte block = _miningBlock;
             Vector3 center = new Vector3(_miningX + 0.5f, _miningY + 0.5f, _miningZ + 0.5f);
+            if (block == (byte)BlockType.Furnace && _furnaces != null)
+                _furnaces.BreakFurnace(new Vector3Int(_miningX, _miningY, _miningZ));
             World.SetBlock(_miningX, _miningY, _miningZ, (byte)BlockType.Air);
             SpawnDrop(block, center);
             SpawnParticles(center, BlockGameplay.GetParticleColor(block));
@@ -275,6 +282,27 @@ namespace LestingCraft
                 _drops.Spawn(new ItemStack(ItemId.Apple), center, new Vector3(0f, 2.2f, 0f));
             if (block == (byte)BlockType.Bush && UnityEngine.Random.value < 0.45f)
                 _drops.Spawn(new ItemStack(ItemId.Fiber), center, new Vector3(0.5f, 2f, 0.5f));
+            if (block == (byte)BlockType.CrystalStone && UnityEngine.Random.value < 0.08f)
+                _drops.Spawn(new ItemStack(ItemId.Diamond), center, new Vector3(0f, 2.4f, 0f));
+        }
+
+        bool TryUseBlock()
+        {
+            if (!_hasCurrentHit) return false;
+            var ui = FindAnyObjectByType<GameplayUIManager>();
+            if (_currentHit.Block == (byte)BlockType.Workbench)
+            {
+                if (ui == null) return false;
+                ui.OpenWorkbench();
+                return true;
+            }
+            if (_currentHit.Block == (byte)BlockType.Furnace)
+            {
+                if (ui == null || _furnaces == null) return false;
+                ui.OpenFurnace(new Vector3Int(_currentHit.X, _currentHit.Y, _currentHit.Z));
+                return true;
+            }
+            return false;
         }
 
         bool PlaceBlock()

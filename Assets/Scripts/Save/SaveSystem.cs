@@ -16,6 +16,7 @@ namespace LestingCraft
         public string Nickname = "Player";
         public List<BlockEditSaveData> BlockEdits = new List<BlockEditSaveData>();
         public List<DropSaveData> Drops = new List<DropSaveData>();
+        public List<FurnaceSaveData> Furnaces = new List<FurnaceSaveData>();
     }
 
     [Serializable] public class PlayerSaveData
@@ -51,6 +52,42 @@ namespace LestingCraft
         public float X;
         public float Y;
         public float Z;
+    }
+
+    [Serializable] public class FurnaceSaveData
+    {
+        public int X;
+        public int Y;
+        public int Z;
+        public ItemSaveData Input = new ItemSaveData();
+        public ItemSaveData Fuel = new ItemSaveData();
+        public ItemSaveData Output = new ItemSaveData();
+        public float Progress;
+        public float BurnRemaining;
+        public float BurnDuration;
+
+        public static FurnaceSaveData FromState(Vector3Int position, FurnaceState state)
+        {
+            return new FurnaceSaveData
+            {
+                X = position.x, Y = position.y, Z = position.z,
+                Input = ItemSaveData.FromStack(state.Input), Fuel = ItemSaveData.FromStack(state.Fuel),
+                Output = ItemSaveData.FromStack(state.Output), Progress = state.Progress,
+                BurnRemaining = state.BurnRemaining, BurnDuration = state.BurnDuration
+            };
+        }
+
+        public FurnaceState ToState()
+        {
+            return new FurnaceState
+            {
+                Input = Input != null ? Input.ToStack() : new ItemStack(),
+                Fuel = Fuel != null ? Fuel.ToStack() : new ItemStack(),
+                Output = Output != null ? Output.ToStack() : new ItemStack(),
+                Progress = Math.Max(0f, Progress), BurnRemaining = Math.Max(0f, BurnRemaining),
+                BurnDuration = Math.Max(0f, BurnDuration)
+            };
+        }
     }
 
     [Serializable] public class ItemSaveData
@@ -181,6 +218,12 @@ namespace LestingCraft
                         });
                     }
                 }
+                var furnaceManager = FindAnyObjectByType<FurnaceManager>();
+                if (furnaceManager != null)
+                {
+                    foreach (var pair in furnaceManager.GetStatesSnapshot())
+                        data.Furnaces.Add(FurnaceSaveData.FromState(pair.Key, pair.Value));
+                }
 
                 string directory = SaveDirectory;
                 Directory.CreateDirectory(directory);
@@ -221,6 +264,15 @@ namespace LestingCraft
                     var checkedStack = new ItemSaveData { Id = savedDrop.Id, Count = savedDrop.Count, Durability = savedDrop.Durability }.ToStack();
                     if (checkedStack.IsEmpty && savedDrop.Count > 0) throw new InvalidDataException("Invalid drop item");
                 }
+                var validatedFurnaces = new List<KeyValuePair<Vector3Int, FurnaceState>>();
+                for (int i = 0; i < data.Furnaces.Count; i++)
+                {
+                    var savedFurnace = data.Furnaces[i];
+                    if (savedFurnace == null || savedFurnace.Y < 0 || savedFurnace.Y >= Constants.ChunkHeight)
+                        throw new InvalidDataException("Invalid furnace entry");
+                    var position = new Vector3Int(savedFurnace.X, savedFurnace.Y, savedFurnace.Z);
+                    validatedFurnaces.Add(new KeyValuePair<Vector3Int, FurnaceState>(position, savedFurnace.ToState()));
+                }
 
                 // StartGame establishes the normal camera/UI/state transition;
                 // the saved world overlay and player state are then restored.
@@ -246,6 +298,8 @@ namespace LestingCraft
                         if (!stack.IsEmpty) dropManager.Spawn(stack, new Vector3(savedDrop.X, savedDrop.Y, savedDrop.Z), Vector3.zero);
                     }
                 }
+                var furnaceManager = FindAnyObjectByType<FurnaceManager>();
+                if (furnaceManager != null) furnaceManager.Restore(validatedFurnaces);
                 var survival = Game.Player.GetComponent<PlayerSurvival>();
                 if (survival != null) survival.Stats.Restore(data.Stats.Health, data.Stats.Hunger, data.Stats.Saturation);
                 var profile = Game.Player.GetComponent<PlayerProfile>();
@@ -275,6 +329,7 @@ namespace LestingCraft
             if (data.Player == null || data.Inventory == null || data.Stats == null) throw new InvalidDataException("Incomplete save data");
             if (data.BlockEdits == null) data.BlockEdits = new List<BlockEditSaveData>();
             if (data.Drops == null) data.Drops = new List<DropSaveData>();
+            if (data.Furnaces == null) data.Furnaces = new List<FurnaceSaveData>();
             if (data.Stats.Health < 0f || data.Stats.Health > SurvivalStats.MaxHealth ||
                 data.Stats.Hunger < 0f || data.Stats.Hunger > SurvivalStats.MaxHunger ||
                 data.Stats.Saturation < 0f || data.Stats.Saturation > SurvivalStats.MaxHunger)

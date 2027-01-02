@@ -16,6 +16,7 @@ namespace LestingCraft
             TestCrafting(errors);
             TestCraftingGrid(errors);
             TestMining(errors);
+            TestPhaseTwo(errors);
             TestSurvival(errors);
             TestSerialization(errors);
             TestInventorySerialization(errors);
@@ -100,6 +101,51 @@ namespace LestingCraft
             float stone = BlockGameplay.GetMiningTime((byte)BlockType.Stone, new ItemStack(ItemId.StonePickaxe));
             Check(errors, stone < wooden, "stone pickaxe should be faster");
             Check(errors, !BlockGameplay.CanMine((byte)BlockType.Bedrock, new ItemStack(ItemId.StonePickaxe), out _), "bedrock should be unbreakable");
+        }
+
+        static void TestPhaseTwo(List<string> errors)
+        {
+            Check(errors, OreDatabase.Defs.Length == 20, "exactly twenty ore definitions are required");
+            bool uniqueOres = true;
+            for (int i = 0; i < OreDatabase.Defs.Length; i++)
+            {
+                var ore = OreDatabase.Defs[i];
+                if (ItemDatabase.GetBlockItem((byte)ore.block) == ItemId.None || !FurnaceRecipes.Get(ItemDatabase.GetBlockItem((byte)ore.block)).HasValue)
+                    uniqueOres = false;
+                for (int j = i + 1; j < OreDatabase.Defs.Length; j++)
+                    if (ore.block == OreDatabase.Defs[j].block) uniqueOres = false;
+            }
+            Check(errors, uniqueOres, "every ore needs a distinct block, drop and smelting path");
+            Check(errors, BlockGameplay.CanMine((byte)BlockType.IronOre, new ItemStack(ItemId.WoodenPickaxe), out _), "wood pickaxe should mine iron ore");
+            Check(errors, !BlockGameplay.CanMine((byte)BlockType.NickelOre, new ItemStack(ItemId.StonePickaxe), out _), "nickel ore should require a higher-tier pickaxe");
+            Check(errors, BlockGameplay.CanMine((byte)BlockType.NickelOre, new ItemStack(ItemId.IronPickaxe), out _), "iron pickaxe should mine nickel ore");
+
+            var furnace = new FurnaceState
+            {
+                Input = new ItemStack(ItemDatabase.GetBlockItem((byte)BlockType.IronOre), 1),
+                Fuel = new ItemStack(B(BlockType.OakWood), 1)
+            };
+            for (int i = 0; i < 100; i++) furnace.Tick(0.1f);
+            Check(errors, furnace.Output.Id == ItemId.IronIngot && furnace.Output.Count == 1, "furnace should produce a real iron ingot");
+            Check(errors, furnace.Input.IsEmpty && furnace.Fuel.IsEmpty, "smelting should consume one ore and one fuel item");
+
+            var fullOutput = new FurnaceState
+            {
+                Input = new ItemStack(ItemDatabase.GetBlockItem((byte)BlockType.CopperOre), 1),
+                Fuel = new ItemStack(B(BlockType.OakWood), 1),
+                Output = new ItemStack(ItemId.CopperIngot, 64)
+            };
+            fullOutput.Tick(1f);
+            Check(errors, fullOutput.Input.Count == 1 && fullOutput.Output.Count == 64, "full furnace output must not duplicate or consume ore");
+
+            var toolInventory = new Inventory();
+            toolInventory.Add(ItemId.CopperIngot, 3);
+            toolInventory.Add(ItemId.Stick, 2);
+            var stationCrafting = new CraftingSystem(toolInventory);
+            var copperRecipe = stationCrafting.GetRecipe("advanced_0");
+            Check(errors, !stationCrafting.CanCraft(copperRecipe, out _), "workbench recipe must be locked without a workbench");
+            stationCrafting.AvailableStation = CraftingStation.Workbench;
+            Check(errors, stationCrafting.Craft("advanced_0") && toolInventory.CountItem(ItemId.CopperPickaxe) == 1, "workbench should craft a copper tool");
         }
 
         static void TestSurvival(List<string> errors)

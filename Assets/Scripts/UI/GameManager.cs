@@ -155,9 +155,14 @@ namespace LestingCraft
             Player.Dead = false;
             Player.SetFlyMode(false);
             Player.SetThirdPerson(false);
+            // Close the old panels before clearing the new world's inventory;
+            // otherwise a grid overflow could be returned into the fresh game.
+            if (GameplayUI != null) GameplayUI.ClosePanels();
             if (Inventory != null) Inventory.Clear();
             var drops = FindAnyObjectByType<DropManager>();
             if (drops != null) drops.Clear();
+            var furnaces = FindAnyObjectByType<FurnaceManager>();
+            if (furnaces != null) furnaces.Clear();
             var survival = Player.GetComponent<PlayerSurvival>();
             if (survival != null) survival.Stats.Respawn();
             State = GameState.Playing;
@@ -165,7 +170,6 @@ namespace LestingCraft
 
             SetCameraMode(false);
             if (UI != null) UI.HideAll();
-            if (GameplayUI != null) GameplayUI.ClosePanels();
             Player.Paused = false;
             Player.ReacquireCursor();
             Player.TeleportToSpawn();

@@ -26,12 +26,56 @@ namespace LestingCraft
         WovenTunic = 31,
         WovenPants = 32,
         WovenBoots = 33,
+        WoodenHoe = 17,
+        StoneHoe = 18,
+        IronIngot = 200,
+        CopperIngot = 201,
+        GoldIngot = 202,
+        SilverIngot = 203,
+        TinIngot = 204,
+        LeadIngot = 205,
+        ZincIngot = 206,
+        NickelIngot = 207,
+        CobaltIngot = 208,
+        ChromiumIngot = 209,
+        ManganeseIngot = 210,
+        AluminiumIngot = 211,
+        TitaniumIngot = 212,
+        TungstenIngot = 213,
+        MolybdenumIngot = 214,
+        UraniumIngot = 215,
+        PlatinumIngot = 216,
+        PalladiumIngot = 217,
+        AntimonyIngot = 218,
+        MercuryIngot = 219,
+        SteelIngot = 220,
+        Diamond = 221,
+        CopperPickaxe = 300,
+        CopperAxe = 301,
+        CopperShovel = 302,
+        CopperHoe = 303,
+        IronPickaxe = 304,
+        IronAxe = 305,
+        IronShovel = 306,
+        IronHoe = 307,
+        SteelPickaxe = 308,
+        SteelAxe = 309,
+        SteelShovel = 310,
+        SteelHoe = 311,
+        GoldPickaxe = 312,
+        GoldAxe = 313,
+        GoldShovel = 314,
+        GoldHoe = 315,
+        DiamondPickaxe = 316,
+        DiamondAxe = 317,
+        DiamondShovel = 318,
+        DiamondHoe = 319,
         BlockItemBase = 100
     }
 
     public enum ItemCategory : byte { Block, Material, Tool, Weapon, Food, Armor }
-    public enum ToolKind : byte { None, Pickaxe, Axe, Shovel, Sword }
-    public enum ToolTier : byte { Hand = 0, Wood = 1, Stone = 2 }
+    public enum ToolKind : byte { None, Pickaxe, Axe, Shovel, Sword, Hoe }
+    public enum ToolTier : byte { Hand = 0, Wood = 1, Stone = 2, Copper = 3, Iron = 4, Steel = 5, Gold = 6, Diamond = 7 }
     public enum EquipmentSlot : byte { None, Head, Chest, Legs, Feet }
 
     [Serializable]
@@ -136,13 +180,14 @@ namespace LestingCraft
         static Dictionary<ItemId, ItemDef> BuildSpecialLookup()
         {
             var result = new Dictionary<ItemId, ItemDef>();
-            foreach (var def in SpecialDefs) result[def.id] = def;
+            foreach (var def in SpecialDefs)
+                if (def.id != ItemId.None || def.name == "Пусто") result[def.id] = def;
             return result;
         }
 
         static ItemDef[] BuildSpecialDefs()
         {
-            var defs = new ItemDef[34];
+            var defs = new ItemDef[320];
             defs[0] = new ItemDef
             {
                 id = ItemId.None, name = "Пусто", description = "Пустой слот",
@@ -180,13 +225,95 @@ namespace LestingCraft
             Add(ItemId.WovenTunic, "Плетёная куртка", "Защита туловища из плотной ткани.", ItemCategory.Armor, 1, new Color(0.68f, 0.62f, 0.42f), armor: 3, equipment: EquipmentSlot.Chest);
             Add(ItemId.WovenPants, "Плетёные штаны", "Защита ног из волокна.", ItemCategory.Armor, 1, new Color(0.68f, 0.62f, 0.42f), armor: 2, equipment: EquipmentSlot.Legs);
             Add(ItemId.WovenBoots, "Плетёные ботинки", "Защита стоп и смягчение падений.", ItemCategory.Armor, 1, new Color(0.68f, 0.62f, 0.42f), armor: 1, equipment: EquipmentSlot.Feet);
+
+            ItemId[] ingotIds =
+            {
+                ItemId.IronIngot, ItemId.CopperIngot, ItemId.GoldIngot, ItemId.SilverIngot,
+                ItemId.TinIngot, ItemId.LeadIngot, ItemId.ZincIngot, ItemId.NickelIngot,
+                ItemId.CobaltIngot, ItemId.ChromiumIngot, ItemId.ManganeseIngot, ItemId.AluminiumIngot,
+                ItemId.TitaniumIngot, ItemId.TungstenIngot, ItemId.MolybdenumIngot, ItemId.UraniumIngot,
+                ItemId.PlatinumIngot, ItemId.PalladiumIngot, ItemId.AntimonyIngot, ItemId.MercuryIngot,
+                ItemId.SteelIngot
+            };
+            string[] ingotNames =
+            {
+                "Железный", "Медный", "Золотой", "Серебряный", "Оловянный",
+                "Свинецовый", "Цинковый", "Никелевый", "Кобальтовый", "Хромовый",
+                "Марганцевый", "Алюминиевый", "Титановый", "Вольфрамовый", "Молибденовый",
+                "Урановый", "Платиновый", "Палладиевый", "Сурьмяный", "Ртутный", "Стальной"
+            };
+            Color[] ingotColors =
+            {
+                new Color(0.62f, 0.48f, 0.36f), new Color(0.85f, 0.36f, 0.16f),
+                new Color(1.00f, 0.78f, 0.18f), new Color(0.82f, 0.86f, 0.90f),
+                new Color(0.65f, 0.72f, 0.72f), new Color(0.38f, 0.42f, 0.48f),
+                new Color(0.55f, 0.65f, 0.62f), new Color(0.62f, 0.68f, 0.58f),
+                new Color(0.20f, 0.35f, 0.75f), new Color(0.25f, 0.18f, 0.12f),
+                new Color(0.48f, 0.32f, 0.58f), new Color(0.72f, 0.48f, 0.28f),
+                new Color(0.55f, 0.58f, 0.62f), new Color(0.30f, 0.32f, 0.36f),
+                new Color(0.42f, 0.48f, 0.52f), new Color(0.30f, 0.75f, 0.30f),
+                new Color(0.82f, 0.80f, 0.72f), new Color(0.72f, 0.76f, 0.82f),
+                new Color(0.58f, 0.62f, 0.68f), new Color(0.65f, 0.72f, 0.78f),
+                new Color(0.42f, 0.46f, 0.52f)
+            };
+            for (int i = 0; i < ingotIds.Length; i++)
+                Add(ingotIds[i], ingotNames[i] + " слиток", "Продукт плавки руды в печи.", ItemCategory.Material, 64, ingotColors[i]);
+            Add(ItemId.Diamond, "Алмаз", "Редкий кристалл, выпадающий из кристального подземного камня.", ItemCategory.Material, 16, new Color(0.30f, 0.85f, 0.72f));
+
+            void AddTool(ItemId id, string name, ToolKind kind, ToolTier tier, int durability,
+                float mining, float damage, Color color)
+            {
+                Add(id, name, "Инструмент с собственной прочностью и скоростью работы.", ItemCategory.Tool, 1,
+                    color, kind, tier, mining, damage, durability: durability);
+            }
+            AddTool(ItemId.WoodenHoe, "Деревянная мотыга", ToolKind.Hoe, ToolTier.Wood, 60, 1.4f, 1f, new Color(0.62f, 0.43f, 0.22f));
+            AddTool(ItemId.StoneHoe, "Каменная мотыга", ToolKind.Hoe, ToolTier.Stone, 140, 2.2f, 2f, new Color(0.48f, 0.50f, 0.54f));
+
+            ItemId[] toolIds =
+            {
+                ItemId.CopperPickaxe, ItemId.CopperAxe, ItemId.CopperShovel, ItemId.CopperHoe,
+                ItemId.IronPickaxe, ItemId.IronAxe, ItemId.IronShovel, ItemId.IronHoe,
+                ItemId.SteelPickaxe, ItemId.SteelAxe, ItemId.SteelShovel, ItemId.SteelHoe,
+                ItemId.GoldPickaxe, ItemId.GoldAxe, ItemId.GoldShovel, ItemId.GoldHoe,
+                ItemId.DiamondPickaxe, ItemId.DiamondAxe, ItemId.DiamondShovel, ItemId.DiamondHoe
+            };
+            string[] materialNames = { "Медный", "Железный", "Стальной", "Золотой", "Алмазный" };
+            string[] toolNames = { "кирка", "топор", "лопата", "мотыга" };
+            ToolKind[] kinds = { ToolKind.Pickaxe, ToolKind.Axe, ToolKind.Shovel, ToolKind.Hoe };
+            ToolTier[] tiers = { ToolTier.Copper, ToolTier.Iron, ToolTier.Steel, ToolTier.Gold, ToolTier.Diamond };
+            int[] durability = { 180, 240, 360, 100, 600 };
+            float[] materialSpeed = { 5f, 6f, 8f, 7f, 10f };
+            float[] kindSpeed = { 1f, 1.15f, 0.90f, 0.45f };
+            Color[] toolColors =
+            {
+                new Color(0.85f, 0.36f, 0.16f), new Color(0.62f, 0.64f, 0.66f),
+                new Color(0.42f, 0.46f, 0.52f), new Color(1.00f, 0.78f, 0.18f),
+                new Color(0.30f, 0.85f, 0.72f)
+            };
+            for (int i = 0; i < toolIds.Length; i++)
+            {
+                int material = i / 4;
+                int kind = i % 4;
+                AddTool(toolIds[i], materialNames[material] + " " + toolNames[kind], kinds[kind], tiers[material],
+                    durability[material], materialSpeed[material] * kindSpeed[kind],
+                    2f + material * 1.5f + kind, toolColors[material]);
+            }
             return defs;
         }
 
         static string GetBlockDisplayName(byte id, string fallback)
         {
+            var ore = OreDatabase.Get(id);
+            if (ore.HasValue) return ore.Value.name;
             switch ((BlockType)id)
             {
+                case BlockType.Workbench: return "Верстак";
+                case BlockType.Furnace: return "Печь";
+                case BlockType.Torch: return "Факел";
+                case BlockType.DeepStone: return "Глубинный камень";
+                case BlockType.CaveSand: return "Подземный песок";
+                case BlockType.CrystalStone: return "Кристальный камень";
+                case BlockType.LavaStone: return "Лавовый камень";
                 case BlockType.Grass: return "Трава";
                 case BlockType.Dirt: return "Земля";
                 case BlockType.Stone: return "Камень";
