@@ -196,11 +196,8 @@ namespace LestingCraft
             {
                 int inset = Mathf.Abs(z) > 7 ? 2 : Mathf.Abs(z) > 5 ? 1 : 0;
                 int halfWidth = 11 - inset;
-                var faces = VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom;
-                if (z > -8) faces &= ~VoxelMeshBuilder.FaceMask.Back;
-                if (z < 8) faces &= ~VoxelMeshBuilder.FaceMask.Front;
                 builder.Box(0f, -0.5f, z, halfWidth * 2f, 1f, 1f,
-                    VoxelTile.Platform, z % 2 == 0 ? PlatformColor : PlatformEdge, faces);
+                    VoxelTile.Platform, z % 2 == 0 ? PlatformColor : PlatformEdge);
             }
             boxCount = builder.BoxCount;
             return builder.Build("LC_InventoryHeroPlatform");
@@ -264,12 +261,14 @@ namespace LestingCraft
                     FrontDetail(b, x + rivet * 1.35f, 13.25f, 3.4f,
                         0.35f, 0.35f, 0.15f, VoxelTile.Metal, Brass);
 
-                // Side pouches hang from the hips and have their own attached
-                // flaps; the old intersecting front pouch blocks are gone.
-                SideDetail(b, side > 0, side * 6f, 26.5f, 0f,
-                    4f, 3f, 1.2f, VoxelTile.Canvas, side > 0 ? Canvas : CanvasDark);
-                SideDetail(b, side > 0, side * 7.2f, 27.5f, 0f,
-                    1f, 3.2f, 0.2f, VoxelTile.Leather, LeatherLight);
+                // Front hip pouches are broad, attached pockets rather than
+                // thin side tabs. Their flaps and buttons are symmetric.
+                FrontDetail(b, side * 4f, 26.5f, 3f, 3f, 3f, 0.6f,
+                    VoxelTile.Canvas, side > 0 ? Canvas : CanvasDark);
+                FrontDetail(b, side * 4f, 27.75f, 3.6f, 3.2f, 1f, 0.3f,
+                    VoxelTile.Leather, LeatherLight);
+                FrontDetail(b, side * 4f, 27.8f, 3.9f, 0.5f, 0.5f, 0.1f,
+                    VoxelTile.Metal, Brass);
 
                 BuildBoot(b, x, feetArmor, feetArmorColor);
             }
@@ -293,7 +292,8 @@ namespace LestingCraft
             B(b, x, 3f, -2.75f, 5f, 4f, 0.5f, upperTile, upperDark,
                 VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom &
                 ~VoxelMeshBuilder.FaceMask.Front);
-            FrontDetail(b, x, 1.8f, 5f, 4.5f, 1.2f, 0.15f, upperTile, upperDark);
+            // The toe cap is left clean; a large dark front inset read as a
+            // hole rather than as part of the boot.
 
             // Laces and eyelets sit on the exposed front part of the boot top,
             // clear of the ankle volume and the toe cap.
@@ -354,7 +354,7 @@ namespace LestingCraft
                 float pocketX = side * 4.5f;
                 // Pocket and flap share a clean seam; their internal horizontal
                 // faces are omitted instead of z-fighting.
-                B(b, pocketX, 35f, 4.15f, 3.5f, 3f, 0.3f, clothTile, clothDark,
+                B(b, pocketX, 35f, 4.15f, 3.5f, 3f, 0.3f, clothTile, cloth,
                     VoxelMeshBuilder.FaceMask.Right | VoxelMeshBuilder.FaceMask.Left |
                     VoxelMeshBuilder.FaceMask.Bottom | VoxelMeshBuilder.FaceMask.Front);
                 B(b, pocketX, 36.75f, 4.15f, 3.8f, 0.5f, 0.3f, clothTile, clothLight,
@@ -412,30 +412,31 @@ namespace LestingCraft
                 float x = side * 10f;
                 var inner = side > 0 ? VoxelMeshBuilder.FaceMask.Left : VoxelMeshBuilder.FaceMask.Right;
                 // The inner sleeve face is omitted where it meets the torso.
-                B(b, x, 38.25f, 0f, 4f, 9.5f, 4f, upperTile, upper,
+                B(b, x, 38.25f, 0f, 4f, 9.5f, 7f, upperTile, upper,
                     VoxelMeshBuilder.FaceMask.All & ~inner & ~VoxelMeshBuilder.FaceMask.Bottom);
-                B(b, x, 29.25f, 0f, 4f, 8.5f, 4f, VoxelTile.Jacket, Jacket,
+                B(b, x, 29.25f, 0f, 4f, 8.5f, 6f, VoxelTile.Jacket, Jacket,
                     VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
                 B(b, x, 24.5f, 0f, 4.5f, 1f, 4.5f, VoxelTile.JacketDark, JacketDark,
                     VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
-                B(b, x, 43.5f, 0f, 4.5f, 1f, 4.5f, upperTile, upperLight,
+                B(b, x, 43.5f, 0f, 4.5f, 1f, 7f, upperTile, upperLight,
                     VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
 
                 // One symmetrical elbow patch and cuff strap replace the old
                 // intersecting shoulder pads and dark random sleeve blocks.
-                FrontDetail(b, x, 29.25f, 2f, 2.5f, 3f, 0.2f, VoxelTile.JacketDark, JacketDark);
+                FrontDetail(b, x, 29.25f, 3f, 2.2f, 2.2f, 0.12f, VoxelTile.Jacket, JacketLight);
                 FrontDetail(b, x, 24.5f, 2.25f, 3.2f, 0.4f, 0.15f, VoxelTile.Cloth, JacketLight);
 
-                // Palm, fingers and thumb form a connected hand. Fingers touch
-                // the palm at their tops; the thumb points inward on both hands.
+                // Palm, fingers and thumb form a connected hand. Fingers share
+                // the palm's front plane and have small, deliberate gaps.
                 B(b, x, 22f, 0f, 4f, 4f, 4f, VoxelTile.Skin, Skin);
                 for (int finger = -1; finger <= 1; finger++)
-                    B(b, x + finger * 1.2f, 19.1f, 1f, 0.9f, 1.8f, 1.2f,
-                        VoxelTile.Skin, SkinLight,
-                        VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Top);
-                SideDetail(b, side < 0, side * 8f, 22f, 0.8f,
-                    2f, 1.6f, 1.2f, VoxelTile.Skin, SkinShadow);
-                FrontDetail(b, x, 22.5f, 2f, 2.5f, 1.2f, 0.1f, VoxelTile.Skin, SkinLight);
+                {
+                    float length = finger == 0 ? 1.8f : 1.5f;
+                    B(b, x + finger * 1.2f, 20f - length * 0.5f, 1.4f,
+                        0.9f, length, 1.2f, VoxelTile.Skin, SkinLight);
+                }
+                SideDetail(b, side < 0, side * 8f, 21.5f, 1.1f,
+                    1.4f, 1.2f, 0.8f, VoxelTile.Skin, SkinShadow);
             }
         }
 
@@ -463,20 +464,22 @@ namespace LestingCraft
             // identical dimensions on both sides and no random stubble/scar.
             for (int side = -1; side <= 1; side += 2)
             {
-                FrontDetail(b, side * 3f, 48.5f, 4f, 1.4f, 1.4f, 0.1f, VoxelTile.Skin, SkinLight);
+                FrontDetail(b, side * 3f, 48.5f, 4f, 1.2f, 1f, 0.06f, VoxelTile.Skin, SkinLight);
                 FrontDetail(b, side * 2f, 51.2f, 4f, 2.2f, 1.4f, 0.15f, VoxelTile.Skin, SkinShadow);
                 FrontDetail(b, side * 2f, 51.2f, 4.15f, 1.3f, 0.55f, 0.1f, VoxelTile.Cloth, EyeWhite);
                 FrontDetail(b, side * 2f, 51.2f, 4.25f, 0.45f, 0.65f, 0.1f, VoxelTile.Hair, Iris);
                 FrontDetail(b, side * 2f, 52.2f, 4f, 2.6f, 0.4f, 0.25f, VoxelTile.Hair, Hair);
             }
-            FrontDetail(b, 0f, 50.3f, 4f, 1.2f, 3f, 0.9f, VoxelTile.Skin, SkinLight);
-            FrontDetail(b, 0f, 49.2f, 4.9f, 1.6f, 1.2f, 0.5f, VoxelTile.Skin, Skin);
+            // A shorter, attached nose preserves the voxel face without the
+            // previous long protruding column.
+            FrontDetail(b, 0f, 50.1f, 4f, 1.1f, 2.2f, 0.45f, VoxelTile.Skin, SkinLight);
+            FrontDetail(b, 0f, 49.35f, 4.45f, 1.5f, 0.7f, 0.2f, VoxelTile.Skin, Skin);
             for (int side = -1; side <= 1; side += 2)
-                FrontDetail(b, side * 0.4f, 48.9f, 5.4f, 0.25f, 0.25f, 0.1f,
+                FrontDetail(b, side * 0.4f, 49.25f, 4.65f, 0.18f, 0.18f, 0.05f,
                     VoxelTile.Skin, SkinShadow);
-            FrontDetail(b, 0f, 47.4f, 4f, 3f, 0.45f, 0.2f, VoxelTile.Cloth, Mouth);
-            FrontDetail(b, 0f, 47f, 4f, 2.4f, 0.3f, 0.15f, VoxelTile.Skin, SkinLight);
-            FrontDetail(b, 0f, 46.55f, 4f, 4f, 0.4f, 0.1f, VoxelTile.Skin, SkinShadow);
+            FrontDetail(b, 0f, 47.5f, 4f, 2.4f, 0.35f, 0.12f, VoxelTile.Cloth, Mouth);
+            FrontDetail(b, 0f, 47.15f, 4f, 2f, 0.18f, 0.08f, VoxelTile.Skin, SkinLight);
+            FrontDetail(b, 0f, 46.55f, 4f, 4f, 0.4f, 0.06f, VoxelTile.Skin, SkinShadow);
 
             if (headArmor)
             {
@@ -506,7 +509,7 @@ namespace LestingCraft
             else
             {
                 // Original short dark hairstyle, rebuilt as a coherent cap and
-                // side/back shell. Three aligned ridges replace random spikes.
+                // side/back shell without protruding random spikes.
                 B(b, 0f, 55f, -0.5f, 11f, 2f, 9f, VoxelTile.Hair, Hair,
                     VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
                 B(b, 0f, 50f, -4.5f, 9f, 8f, 1f, VoxelTile.Hair, Hair,
@@ -516,12 +519,7 @@ namespace LestingCraft
                     var inner = side > 0 ? VoxelMeshBuilder.FaceMask.Left : VoxelMeshBuilder.FaceMask.Right;
                     B(b, side * 5f, 52.5f, 0f, 1f, 3f, 8f, VoxelTile.Hair, Hair,
                         VoxelMeshBuilder.FaceMask.All & ~inner);
-                    SideDetail(b, side > 0, side * 4.5f, 50f, 3.5f,
-                        1f, 1f, 0.3f, VoxelTile.Hair, Hair);
                 }
-                for (int ridge = -1; ridge <= 1; ridge++)
-                    TopDetail(b, ridge * 3f, 56f, -0.5f, 2f, 6f, 0.6f,
-                        VoxelTile.HairLight, HairLight);
 
                 // A continuous fringe with one restrained highlight preserves
                 // the original asymmetric hairstyle without stray geometry.
@@ -537,14 +535,14 @@ namespace LestingCraft
             B(b, 0f, 38.25f, -5f, 10f, 9.5f, 3f, VoxelTile.Canvas, Canvas,
                 VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Front);
             BackDetail(b, 0f, 38f, -6.5f, 8f, 7f, 0.2f, VoxelTile.Canvas, CanvasDark);
-            B(b, 0f, 44f, -5.25f, 12f, 2f, 3.5f, VoxelTile.Cloth, CanvasLight,
+            B(b, 0f, 43.75f, -5.25f, 9f, 1.5f, 3.5f, VoxelTile.Cloth, CanvasLight,
                 VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom &
                 ~VoxelMeshBuilder.FaceMask.Front);
             for (int side = -1; side <= 1; side += 2)
             {
                 BackDetail(b, side * 4f, 37.5f, -6.7f, 1f, 8f, 0.2f,
                     VoxelTile.Leather, LeatherDark);
-                BackDetail(b, side * 4f, 44f, -7f, 1f, 2f, 0.3f,
+                BackDetail(b, side * 4f, 43.75f, -7f, 1f, 1.5f, 0.3f,
                     VoxelTile.Leather, LeatherDark);
             }
         }
@@ -553,7 +551,9 @@ namespace LestingCraft
             float sx, float sy, float sz, VoxelTile tile, Color color,
             VoxelMeshBuilder.FaceMask faces = VoxelMeshBuilder.FaceMask.All)
         {
-            b.Box(x, y, z, sx, sy, sz, tile, color, faces);
+            // Visibility is resolved by the union mesher from complete boxes;
+            // source face masks must not remove exposed rim faces.
+            b.Box(x, y, z, sx, sy, sz, tile, color, VoxelMeshBuilder.FaceMask.All);
         }
 
         static void FrontDetail(VoxelMeshBuilder b, float x, float y, float surfaceZ,
@@ -620,6 +620,7 @@ namespace LestingCraft
         const int AtlasSize = 256;
         const int TileSize = 64;
         const int TilesPerRow = 4;
+        const float Epsilon = 0.0000001f;
 
         [System.Flags]
         public enum FaceMask : byte
@@ -634,6 +635,29 @@ namespace LestingCraft
             All = 63
         }
 
+        struct BoxData
+        {
+            public Vector3 Min;
+            public Vector3 Max;
+            public InventoryVoxelModelFactory.VoxelTile Tile;
+            public Color Color;
+            public FaceMask Faces;
+        }
+
+        struct Rect2
+        {
+            public float MinU;
+            public float MaxU;
+            public float MinV;
+            public float MaxV;
+
+            public Rect2(float minU, float maxU, float minV, float maxV)
+            {
+                MinU = minU; MaxU = maxU; MinV = minV; MaxV = maxV;
+            }
+        }
+
+        readonly List<BoxData> _boxes = new List<BoxData>();
         readonly List<Vector3> _vertices = new List<Vector3>();
         readonly List<Vector3> _normals = new List<Vector3>();
         readonly List<Vector2> _uvs = new List<Vector2>();
@@ -651,30 +675,192 @@ namespace LestingCraft
             float variation = 1f + Mathf.Sin(x * 12.9898f + y * 78.233f + z * 37.719f) * 0.025f;
             color = new Color(Mathf.Clamp01(color.r * variation), Mathf.Clamp01(color.g * variation),
                 Mathf.Clamp01(color.b * variation), color.a);
-            // p0, p1=+u, p2=+v, p3=+u+v. These axes match the project's
-            // terrain mesher: cross(u,v) is the outward face normal.
-            if ((faces & FaceMask.Right) != 0)
-                AddFace(center, half, Vector3.back, Vector3.up, half.z, half.y, Vector3.right, tile, color);
-            if ((faces & FaceMask.Left) != 0)
-                AddFace(center, half, Vector3.forward, Vector3.up, half.z, half.y, Vector3.left, tile, color);
-            if ((faces & FaceMask.Top) != 0)
-                AddFace(center, half, Vector3.forward, Vector3.right, half.z, half.x, Vector3.up, tile, color);
-            if ((faces & FaceMask.Bottom) != 0)
-                AddFace(center, half, Vector3.right, Vector3.forward, half.x, half.z, Vector3.down, tile, color);
-            if ((faces & FaceMask.Front) != 0)
-                AddFace(center, half, Vector3.right, Vector3.up, half.x, half.y, Vector3.forward, tile, color);
-            if ((faces & FaceMask.Back) != 0)
-                AddFace(center, half, Vector3.left, Vector3.up, half.x, half.y, Vector3.back, tile, color);
+            _boxes.Add(new BoxData
+            {
+                Min = center - half,
+                Max = center + half,
+                Tile = tile,
+                Color = color,
+                Faces = faces
+            });
             BoxCount++;
         }
 
-        void AddFace(Vector3 center, Vector3 half, Vector3 u, Vector3 v,
-            float halfU, float halfV, Vector3 normal,
-            InventoryVoxelModelFactory.VoxelTile tile, Color color)
+        public void AppendScaled(VoxelMeshBuilder other, Vector3 pivot, float scale)
         {
+            if (other == null || other == this) return;
+            for (int i = 0; i < other._boxes.Count; i++)
+            {
+                BoxData source = other._boxes[i];
+                Vector3 center = (source.Min + source.Max) * 0.5f;
+                Vector3 half = (source.Max - source.Min) * 0.5f;
+                center = pivot + (center - pivot) * scale;
+                half *= scale;
+                _boxes.Add(new BoxData
+                {
+                    Min = center - half,
+                    Max = center + half,
+                    Tile = source.Tile,
+                    Color = source.Color,
+                    Faces = source.Faces
+                });
+            }
+            BoxCount += other.BoxCount;
+        }
+
+        public Mesh Build(string name)
+        {
+            _vertices.Clear();
+            _normals.Clear();
+            _uvs.Clear();
+            _colors.Clear();
+            _triangles.Clear();
+            for (int i = 0; i < _boxes.Count; i++) EmitBox(_boxes[i], i);
+            var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
+            mesh.SetVertices(_vertices);
+            mesh.SetNormals(_normals);
+            mesh.SetUVs(0, _uvs);
+            mesh.SetColors(_colors);
+            mesh.SetTriangles(_triangles, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        void EmitBox(BoxData box, int boxIndex)
+        {
+            // These frames intentionally match the project's terrain mesher:
+            // cross(u,v) is the outward normal and the triangle winding is
+            // identical to the previously validated inventory mesh.
+            EmitFace(box, boxIndex, Vector3.right, Vector3.back, Vector3.up, FaceMask.Right);
+            EmitFace(box, boxIndex, Vector3.left, Vector3.forward, Vector3.up, FaceMask.Left);
+            EmitFace(box, boxIndex, Vector3.up, Vector3.forward, Vector3.right, FaceMask.Top);
+            EmitFace(box, boxIndex, Vector3.down, Vector3.right, Vector3.forward, FaceMask.Bottom);
+            EmitFace(box, boxIndex, Vector3.forward, Vector3.right, Vector3.up, FaceMask.Front);
+            EmitFace(box, boxIndex, Vector3.back, Vector3.left, Vector3.up, FaceMask.Back);
+        }
+
+        void EmitFace(BoxData box, int boxIndex, Vector3 normal, Vector3 u, Vector3 v, FaceMask mask)
+        {
+            if ((box.Faces & mask) == 0) return;
+            int axis = normal.x != 0f ? 0 : normal.y != 0f ? 1 : 2;
+            Vector3 half = (box.Max - box.Min) * 0.5f;
+            Vector3 center = (box.Min + box.Max) * 0.5f;
+            float plane = AxisValue(box.Min, box.Max, axis, normal);
+            float direction = axis == 0 ? normal.x : axis == 1 ? normal.y : normal.z;
             float halfNormal = Mathf.Abs(normal.x) * half.x +
                 Mathf.Abs(normal.y) * half.y + Mathf.Abs(normal.z) * half.z;
             Vector3 faceCenter = center + normal * halfNormal;
+
+            Projection(box.Min, box.Max, u, out float fullMinU, out float fullMaxU);
+            Projection(box.Min, box.Max, v, out float fullMinV, out float fullMaxV);
+            var rectangles = new List<Rect2>
+            {
+                new Rect2(fullMinU, fullMaxU, fullMinV, fullMaxV)
+            };
+
+            // Only a box with volume on the exterior side can cover this
+            // face. Coplanar overlaps are resolved deterministically in favor
+            // of the later detail, preventing both z-fighting and erased rims.
+            for (int i = 0; i < _boxes.Count && rectangles.Count > 0; i++)
+            {
+                if (i == boxIndex) continue;
+                BoxData other = _boxes[i];
+                if (!CoversFace(other, axis, plane, direction, boxIndex, i)) continue;
+                Projection(other.Min, other.Max, u, out float minU, out float maxU);
+                Projection(other.Min, other.Max, v, out float minV, out float maxV);
+                rectangles = Subtract(rectangles, new Rect2(minU, maxU, minV, maxV));
+            }
+
+            float sizeU = fullMaxU - fullMinU;
+            float sizeV = fullMaxV - fullMinV;
+            if (sizeU <= Epsilon || sizeV <= Epsilon) return;
+            float fullCenterU = (fullMinU + fullMaxU) * 0.5f;
+            float fullCenterV = (fullMinV + fullMaxV) * 0.5f;
+            for (int i = 0; i < rectangles.Count; i++)
+            {
+                Rect2 rect = rectangles[i];
+                float width = rect.MaxU - rect.MinU;
+                float height = rect.MaxV - rect.MinV;
+                if (width <= Epsilon || height <= Epsilon) continue;
+                float centerU = (rect.MinU + rect.MaxU) * 0.5f;
+                float centerV = (rect.MinV + rect.MaxV) * 0.5f;
+                Vector3 adjustedCenter = faceCenter + u * (centerU - fullCenterU) + v * (centerV - fullCenterV);
+                float u0 = (rect.MinU - fullMinU) / sizeU;
+                float u1 = (rect.MaxU - fullMinU) / sizeU;
+                float v0 = (rect.MinV - fullMinV) / sizeV;
+                float v1 = (rect.MaxV - fullMinV) / sizeV;
+                AddFace(adjustedCenter, u, v, width * 0.5f, height * 0.5f, normal,
+                    box.Tile, box.Color, u0, v0, u1, v1);
+            }
+        }
+
+        static float AxisValue(Vector3 min, Vector3 max, int axis, Vector3 normal)
+        {
+            if (axis == 0) return normal.x > 0f ? max.x : min.x;
+            if (axis == 1) return normal.y > 0f ? max.y : min.y;
+            return normal.z > 0f ? max.z : min.z;
+        }
+
+        static bool CoversFace(BoxData other, int axis, float plane, float direction,
+            int currentIndex, int otherIndex)
+        {
+            float min = axis == 0 ? other.Min.x : axis == 1 ? other.Min.y : other.Min.z;
+            float max = axis == 0 ? other.Max.x : axis == 1 ? other.Max.y : other.Max.z;
+            if (max < plane - Epsilon || min > plane + Epsilon) return false;
+            if (direction > 0f)
+            {
+                bool extendsOutside = max > plane + Epsilon;
+                bool coplanar = Mathf.Abs(max - plane) <= Epsilon;
+                if (!extendsOutside && !coplanar) return false;
+                if (coplanar && !extendsOutside) return otherIndex > currentIndex;
+                return true;
+            }
+            bool extendsOutsideNegative = min < plane - Epsilon;
+            bool coplanarNegative = Mathf.Abs(min - plane) <= Epsilon;
+            if (!extendsOutsideNegative && !coplanarNegative) return false;
+            if (coplanarNegative && !extendsOutsideNegative) return otherIndex > currentIndex;
+            return true;
+        }
+
+        static void Projection(Vector3 min, Vector3 max, Vector3 axis, out float minProjection, out float maxProjection)
+        {
+            float a = Vector3.Dot(min, axis);
+            float b = Vector3.Dot(max, axis);
+            minProjection = Mathf.Min(a, b);
+            maxProjection = Mathf.Max(a, b);
+        }
+
+        static List<Rect2> Subtract(List<Rect2> source, Rect2 cut)
+        {
+            var result = new List<Rect2>();
+            for (int i = 0; i < source.Count; i++)
+            {
+                Rect2 rect = source[i];
+                float left = Mathf.Max(rect.MinU, cut.MinU);
+                float right = Mathf.Min(rect.MaxU, cut.MaxU);
+                float bottom = Mathf.Max(rect.MinV, cut.MinV);
+                float top = Mathf.Min(rect.MaxV, cut.MaxV);
+                if (right <= left + Epsilon || top <= bottom + Epsilon)
+                {
+                    result.Add(rect);
+                    continue;
+                }
+                if (bottom > rect.MinV + Epsilon)
+                    result.Add(new Rect2(rect.MinU, rect.MaxU, rect.MinV, bottom));
+                if (top < rect.MaxV - Epsilon)
+                    result.Add(new Rect2(rect.MinU, rect.MaxU, top, rect.MaxV));
+                if (left > rect.MinU + Epsilon)
+                    result.Add(new Rect2(rect.MinU, left, bottom, top));
+                if (right < rect.MaxU - Epsilon)
+                    result.Add(new Rect2(right, rect.MaxU, bottom, top));
+            }
+            return result;
+        }
+
+        void AddFace(Vector3 faceCenter, Vector3 u, Vector3 v, float halfU, float halfV,
+            Vector3 normal, InventoryVoxelModelFactory.VoxelTile tile, Color color,
+            float u0, float v0, float u1, float v1)
+        {
             Vector3 p0 = faceCenter - u * halfU - v * halfV;
             Vector3 p1 = faceCenter + u * halfU - v * halfV;
             Vector3 p2 = faceCenter - u * halfU + v * halfV;
@@ -682,8 +868,8 @@ namespace LestingCraft
             int index = _vertices.Count;
             _vertices.Add(p0); _vertices.Add(p1); _vertices.Add(p2); _vertices.Add(p3);
             _normals.Add(normal); _normals.Add(normal); _normals.Add(normal); _normals.Add(normal);
-            _uvs.Add(TileUV(tile, 0f, 0f)); _uvs.Add(TileUV(tile, 1f, 0f));
-            _uvs.Add(TileUV(tile, 0f, 1f)); _uvs.Add(TileUV(tile, 1f, 1f));
+            _uvs.Add(TileUV(tile, u0, v0)); _uvs.Add(TileUV(tile, u1, v0));
+            _uvs.Add(TileUV(tile, u0, v1)); _uvs.Add(TileUV(tile, u1, v1));
             _colors.Add(color); _colors.Add(color); _colors.Add(color); _colors.Add(color);
             _triangles.Add(index); _triangles.Add(index + 1); _triangles.Add(index + 3);
             _triangles.Add(index); _triangles.Add(index + 3); _triangles.Add(index + 2);
@@ -698,32 +884,6 @@ namespace LestingCraft
             float span = (TileSize - margin * 2f) / AtlasSize;
             return new Vector2((tileX * TileSize + margin) / AtlasSize + u * span,
                 (tileY * TileSize + margin) / AtlasSize + v * span);
-        }
-
-        public void AppendScaled(VoxelMeshBuilder other, Vector3 pivot, float scale)
-        {
-            if (other == null || other == this) return;
-            int offset = _vertices.Count;
-            for (int i = 0; i < other._vertices.Count; i++)
-                _vertices.Add(pivot + (other._vertices[i] - pivot) * scale);
-            _normals.AddRange(other._normals);
-            _uvs.AddRange(other._uvs);
-            _colors.AddRange(other._colors);
-            for (int i = 0; i < other._triangles.Count; i++)
-                _triangles.Add(other._triangles[i] + offset);
-            BoxCount += other.BoxCount;
-        }
-
-        public Mesh Build(string name)
-        {
-            var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
-            mesh.SetVertices(_vertices);
-            mesh.SetNormals(_normals);
-            mesh.SetUVs(0, _uvs);
-            mesh.SetColors(_colors);
-            mesh.SetTriangles(_triangles, 0);
-            mesh.RecalculateBounds();
-            return mesh;
         }
     }
 }
