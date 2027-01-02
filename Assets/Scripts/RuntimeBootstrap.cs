@@ -396,6 +396,9 @@ namespace LestingCraft
                 if (uiCamera != null)
                 {
                     if (gm.MenuCamera != null && playerCamera != null) playerCamera.enabled = false;
+                    // SetCameraMode(false) also deactivates MenuCamera's
+                    // GameObject. Enabling the component alone is not enough.
+                    uiCamera.gameObject.SetActive(true);
                     uiCamera.enabled = true;
                     Vector3 uiSpawn = gm.Player.transform.position;
                     int uiSurface = chunks.GetSurfaceHeight(Mathf.FloorToInt(uiSpawn.x), Mathf.FloorToInt(uiSpawn.z));
