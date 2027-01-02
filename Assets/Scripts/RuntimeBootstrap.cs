@@ -352,6 +352,10 @@ namespace LestingCraft
             // A slightly larger CI-only streaming radius gives the overview a
             // meaningful landscape while normal gameplay keeps ViewDistance=6.
             gm.StartGame(gm.DefaultSeed);
+            // Keep the CI player frozen while the world streams and while
+            // individual panels are being captured. ClosePanels briefly
+            // resumes the player, so restore UIOpen before every yield below.
+            gm.SetUIOpen(true);
             // StartGame starts the menu/HUD fades. Capture only after those
             // transitions have finished; otherwise the first UI frame can be
             // recorded halfway through the transition in a standalone player.
@@ -379,6 +383,7 @@ namespace LestingCraft
                 Application.Quit(1);
                 yield break;
             }
+            gm.SetUIOpen(true);
             if (gameplayUI != null)
             {
                 // UI acceptance captures need a terrain view too. Use the
@@ -420,6 +425,7 @@ namespace LestingCraft
                 uiCapturesOk &= _lastUICaptureOk;
                 File.AppendAllText("ui_capture_state.txt", "inventory " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
+                gm.SetUIOpen(true);
                 yield return WaitForUIRender();
 
                 gameplayUI.OpenCrafting();
@@ -428,6 +434,7 @@ namespace LestingCraft
                 uiCapturesOk &= _lastUICaptureOk;
                 File.AppendAllText("ui_capture_state.txt", "crafting " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
+                gm.SetUIOpen(true);
                 yield return WaitForUIRender();
 
                 if (gm.Chat != null)
@@ -438,6 +445,7 @@ namespace LestingCraft
                 uiCapturesOk &= _lastUICaptureOk;
                 File.AppendAllText("ui_capture_state.txt", "chat " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gameplayUI.ClosePanels();
+                gm.SetUIOpen(true);
                 yield return WaitForUIRender();
 
                 // Capture pause last so CaptureBlur cannot leave a render
@@ -448,6 +456,7 @@ namespace LestingCraft
                 uiCapturesOk &= _lastUICaptureOk;
                 File.AppendAllText("ui_capture_state.txt", "pause " + gameplayUI.RuntimeStateDiagnostic() + "\n");
                 gm.Resume();
+                gm.SetUIOpen(true);
                 yield return WaitForUIRender();
             }
             if (!uiCapturesOk)
