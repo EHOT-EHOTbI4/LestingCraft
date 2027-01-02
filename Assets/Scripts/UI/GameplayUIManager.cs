@@ -157,6 +157,8 @@ namespace LestingCraft
             HideAllPanels();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             panel.SetActive(true);
+            var voxelPreview = panel.GetComponentInChildren<InventoryVoxelPreview>(true);
+            if (voxelPreview != null) voxelPreview.RenderNow();
             Game.SetUIOpen(true);
             SyncHudVisibility();
             Canvas.ForceUpdateCanvases();
@@ -430,6 +432,12 @@ namespace LestingCraft
 
         public string RuntimeStateDiagnostic()
         {
+            string voxelAudit = "";
+            if (_inventoryRoot != null && _inventoryRoot.activeInHierarchy && _inventoryPanel != null)
+            {
+                var preview = _inventoryPanel.GetComponentInChildren<InventoryVoxelPreview>(true);
+                if (preview != null) voxelAudit = ",voxelAudit=" + preview.RenderAudit();
+            }
             return "frame=" + Time.frameCount +
                 ",state=" + (Game != null ? Game.State.ToString() : "null") +
                 ",uiOpen=" + (Game != null && Game.UIOpen) +
@@ -437,7 +445,7 @@ namespace LestingCraft
                 ",inventory=" + (_inventoryRoot != null && _inventoryRoot.activeInHierarchy) +
                 ",crafting=" + (_craftingRoot != null && _craftingRoot.activeInHierarchy) +
                 ",chat=" + (_chatRoot != null && _chatRoot.activeInHierarchy) +
-                ",built=" + _built;
+                ",built=" + _built + voxelAudit;
         }
 
         // Runs in the standalone screenshot runner before that runner hides the

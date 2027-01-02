@@ -30,8 +30,18 @@ namespace LestingCraft
             _panelSprite = MakeRounded(128, 6, Color.white);
             _slotSprite = MakeRounded(64, 6, Color.white);
             _whiteSprite = MakeRounded(32, 2, Color.white);
-            _buttonSprite = Resources.Load<Sprite>("UI/Buttons/button_background") ?? _slotSprite;
+            _buttonSprite = LoadButtonSprite() ?? _slotSprite;
             _font = LoadDefaultFont();
+        }
+
+        Sprite LoadButtonSprite()
+        {
+            var texture = Resources.Load<Texture2D>("UI/Buttons/button_background");
+            if (texture == null) return null;
+            var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
+                new Vector2(0.5f, 0.5f), 100f);
+            OwnedSprites.Add(sprite);
+            return sprite;
         }
 
         public static string FontDiagnostic { get; private set; } = "";

@@ -44,11 +44,14 @@ namespace LestingCraft
 
             _rig = new GameObject("InventoryVoxelPreviewRig");
             // Keep the preview out of every gameplay/menu camera's view.
-            _rig.transform.position = new Vector3(10000f, 10000f, 10000f);
+            _rig.transform.position = new Vector3(1000f, 1000f, 1000f);
             BuildModel();
             BuildCamera();
             BuildLights();
+            RenderNow();
         }
+
+        void OnEnable() => RenderNow();
 
         void LateUpdate()
         {
@@ -56,7 +59,50 @@ namespace LestingCraft
             // The camera is deliberately disabled for automatic rendering.
             // Rendering only while the inventory is visible avoids a second
             // full-scene camera pass in the main game.
+            RenderNow();
+        }
+
+        public void RenderNow()
+        {
+            if (!_built || _camera == null || _texture == null) return;
+            _camera.targetTexture = _texture;
             _camera.Render();
+        }
+
+        public string RenderAudit()
+        {
+            if (_camera == null || _texture == null) return "unavailable";
+            RenderNow();
+            int variedPixels = 0;
+            RenderTexture previous = RenderTexture.active;
+            Texture2D copy = null;
+            try
+            {
+                RenderTexture.active = _texture;
+                copy = new Texture2D(_texture.width, _texture.height, TextureFormat.RGBA32, false);
+                copy.ReadPixels(new Rect(0, 0, _texture.width, _texture.height), 0, 0);
+                copy.Apply();
+                Color32[] pixels = copy.GetPixels32();
+                if (pixels.Length > 0)
+                {
+                    Color32 reference = pixels[0];
+                    for (int i = 1; i < pixels.Length; i++)
+                    {
+                        int difference = Mathf.Abs((int)pixels[i].r - (int)reference.r) +
+                            Mathf.Abs((int)pixels[i].g - (int)reference.g) +
+                            Mathf.Abs((int)pixels[i].b - (int)reference.b);
+                        if (difference > 36) variedPixels++;
+                    }
+                }
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                if (copy != null) Object.Destroy(copy);
+            }
+            int meshes = _rig != null ? _rig.GetComponentsInChildren<MeshRenderer>().Length : 0;
+            return "meshes=" + meshes + ",variedPixels=" + variedPixels +
+                ",camera=" + _camera.transform.position + ",mask=" + _camera.cullingMask;
         }
 
         void BuildModel()
@@ -137,7 +183,9 @@ namespace LestingCraft
             _camera.orthographicSize = 1.25f;
             _camera.nearClipPlane = 0.05f;
             _camera.farClipPlane = 100f;
-            _camera.cullingMask = 1 << PreviewLayer;
+            // The rig is outside the world camera's far plane. Using all
+            // layers here also works in projects where layer 31 has no name.
+            _camera.cullingMask = ~0;
             _camera.targetTexture = _texture;
             _camera.transform.localPosition = new Vector3(3.2f, 2.3f, 5.5f);
             _camera.transform.localRotation = Quaternion.LookRotation(
@@ -164,7 +212,7 @@ namespace LestingCraft
             light.color = color;
             light.intensity = intensity;
             light.shadows = LightShadows.None;
-            light.cullingMask = 1 << PreviewLayer;
+            light.cullingMask = ~0;
         }
 
         void Cube(string name, Transform parent, Vector3 position, Vector3 scale, Color color)

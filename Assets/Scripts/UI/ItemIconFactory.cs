@@ -51,9 +51,16 @@ namespace LestingCraft
 
         public Sprite GetCrosshair() => LoadUISprite("crosshair");
 
-        static Sprite LoadUISprite(string asset)
+        Sprite LoadUISprite(string asset)
         {
-            return Resources.Load<Sprite>("UI/Icons/" + asset);
+            // Load the imported texture first. Creating the sprite at runtime
+            // also works on clean CI checkouts that do not commit .meta files.
+            var texture = Resources.Load<Texture2D>("UI/Icons/" + asset);
+            if (texture == null) return null;
+            var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
+                new Vector2(0.5f, 0.5f), 100f);
+            OwnedSprites.Add(sprite);
+            return sprite;
         }
 
         public Sprite GetSaturation()

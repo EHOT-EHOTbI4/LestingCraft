@@ -250,9 +250,10 @@ namespace LestingCraft.Editor
                 var importer = AssetImporter.GetAtPath(path) as TextureImporter;
                 if (importer == null) continue;
                 importer.isReadable = true;
-                importer.textureType = TextureImporterType.Sprite;
-                importer.spriteImportMode = SpriteImportMode.Single;
-                importer.spritePixelsPerUnit = 100f;
+                // Runtime UI creates sprites from these textures. Keeping the
+                // main asset as Texture2D makes Resources.Load<Texture2D>
+                // reliable even when the repository has no .meta files.
+                importer.textureType = TextureImporterType.Default;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
                 importer.mipmapEnabled = false;
                 importer.wrapMode = TextureWrapMode.Clamp;

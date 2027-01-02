@@ -44,6 +44,7 @@ namespace LestingCraft
 
         readonly List<TMP_Text> _allTexts = new List<TMP_Text>();
         readonly List<Texture2D> _ownedTextures = new List<Texture2D>();
+        readonly List<Sprite> _ownedSprites = new List<Sprite>();
         TMP_FontAsset _font;
         BlockInteraction _interaction;
         readonly Dictionary<CanvasGroup, Coroutine> _fades = new Dictionary<CanvasGroup, Coroutine>();
@@ -73,6 +74,9 @@ namespace LestingCraft
 
         void OnDestroy()
         {
+            foreach (var sprite in _ownedSprites)
+                if (sprite != null) Destroy(sprite);
+            _ownedSprites.Clear();
             foreach (var texture in _ownedTextures)
                 if (texture != null) Destroy(texture);
             _ownedTextures.Clear();
@@ -103,7 +107,17 @@ namespace LestingCraft
         {
             _roundedWhite = MakeRoundedSprite(128, 6, Color.white);
             _roundedDark = MakeRoundedSprite(128, 6, new Color(0.12f, 0.14f, 0.20f, 0.75f));
-            _aiButtonSprite = Resources.Load<Sprite>("UI/Buttons/button_background") ?? _roundedWhite;
+            _aiButtonSprite = LoadAIButtonSprite() ?? _roundedWhite;
+        }
+
+        Sprite LoadAIButtonSprite()
+        {
+            var texture = Resources.Load<Texture2D>("UI/Buttons/button_background");
+            if (texture == null) return null;
+            var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
+                new Vector2(0.5f, 0.5f), 100f);
+            _ownedSprites.Add(sprite);
+            return sprite;
         }
 
         Sprite MakeRoundedSprite(int size, int radius, Color color)
