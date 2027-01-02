@@ -106,7 +106,7 @@ namespace LestingCraft
             var cameraData = _camera.GetUniversalAdditionalCameraData();
             return "meshes=" + renderers.Length + ",enabledMeshes=" + enabledMeshes +
                 ",variedPixels=" + variedPixels + ",output=" +
-                (cameraData != null ? cameraData.cameraOutput.ToString() : "none") +
+                (cameraData != null ? CameraOutputDiagnostic(cameraData) : "none") +
                 ",msaa=" + _texture.antiAliasing + ",camera=" + _camera.transform.position +
                 ",mask=" + _camera.cullingMask;
         }
@@ -177,6 +177,24 @@ namespace LestingCraft
             Cube("BootSole", pivot.transform, new Vector3(0f, -0.77f, 0.07f), new Vector3(0.27f, 0.04f, 0.38f), new Color(0.08f, 0.055f, 0.035f));
         }
 
+        static void SetTextureCameraOutput(UniversalAdditionalCameraData cameraData)
+        {
+            // Some URP versions expose CameraOutput, while others only use
+            // Camera.targetTexture. Set it reflectively when available so the
+            // same project compiles against both APIs.
+            var property = cameraData.GetType().GetProperty("cameraOutput");
+            if (property == null || !property.CanWrite || !property.PropertyType.IsEnum) return;
+            property.SetValue(cameraData, System.Enum.Parse(property.PropertyType, "Texture"), null);
+        }
+
+        static string CameraOutputDiagnostic(UniversalAdditionalCameraData cameraData)
+        {
+            var property = cameraData.GetType().GetProperty("cameraOutput");
+            if (property == null) return "targetTexture";
+            var value = property.GetValue(cameraData, null);
+            return value != null ? value.ToString() : "unknown";
+        }
+
         void BuildCamera()
         {
             var cameraGo = new GameObject("InventoryVoxelPreviewCamera");
@@ -200,7 +218,7 @@ namespace LestingCraft
             var cameraData = _camera.GetUniversalAdditionalCameraData();
             if (cameraData != null)
             {
-                cameraData.cameraOutput = CameraOutput.Texture;
+                SetTextureCameraOutput(cameraData);
                 cameraData.volumeLayerMask = 0;
             }
         }
