@@ -132,6 +132,11 @@ jobs:
               Write-Host "::endgroup::"
             }
           }
+          if (Test-Path "build\StandaloneWindows64\voxel_geometry_audit.txt") {
+            Write-Host "::group::voxel_geometry_audit.txt"
+            Get-Content "build\StandaloneWindows64\voxel_geometry_audit.txt"
+            Write-Host "::endgroup::"
+          }
 
           # Runtime diagnostics are acceptance evidence, not optional noise.
           # Do not let a green job hide a failed mesh/texture/diagnostic pass.
@@ -175,12 +180,8 @@ jobs:
             build/StandaloneWindows64/screenshot_main_menu.png
             build/StandaloneWindows64/screenshot_settings.png
             build/StandaloneWindows64/screenshot_pause.png
-            build/StandaloneWindows64/screenshot_survival_inventory.png
-            build/StandaloneWindows64/screenshot_survival_inventory_armor.png
-            build/StandaloneWindows64/screenshot_survival_inventory_rotated.png
-            build/StandaloneWindows64/voxel_preview_render.png
-            build/StandaloneWindows64/voxel_preview_armor.png
-            build/StandaloneWindows64/voxel_preview_rotated.png
+            build/StandaloneWindows64/screenshot_survival_inventory*.png
+            build/StandaloneWindows64/voxel_preview_*.png
             build/StandaloneWindows64/screenshot_survival_crafting.png
             build/StandaloneWindows64/screenshot_survival_chat.png
             build/StandaloneWindows64/screenshot_overview.png
@@ -206,6 +207,7 @@ jobs:
             build/StandaloneWindows64/performance_audit.txt
             build/StandaloneWindows64/survival_selftest.txt
             build/StandaloneWindows64/survival_ui_selftest.txt
+            build/StandaloneWindows64/voxel_geometry_audit.txt
             build/StandaloneWindows64/ui_capture_state.txt
           if-no-files-found: error
           retention-days: 7

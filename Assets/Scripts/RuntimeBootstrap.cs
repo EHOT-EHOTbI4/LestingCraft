@@ -1034,6 +1034,14 @@ namespace LestingCraft
             };
             string details = "";
 
+            string baseGeometry = preview.GeometryAudit();
+            File.WriteAllText("voxel_geometry_audit.txt", baseGeometry + "\n");
+            if (!baseGeometry.StartsWith("geometry=OK")) _inventoryEquipmentOk = false;
+            details += "baseGeometry=" + baseGeometry + " ";
+            // Inspect the actual base clothing from every side before the
+            // equipment test changes the outer materials.
+            yield return CaptureInventoryGeometryViews(preview, "base_");
+
             // Exercise the real equipment API independently for every body
             // part. A mesh revision must change on both equip and unequip;
             // checking only the final picture would miss a missing subscription.
@@ -1062,13 +1070,19 @@ namespace LestingCraft
                 if (!inventory.Equip(i, i)) _inventoryEquipmentOk = false;
             }
             if (preview.ArmorPieceCount != 4) _inventoryEquipmentOk = false;
+            string armorGeometry = preview.GeometryAudit();
+            File.AppendAllText("voxel_geometry_audit.txt", armorGeometry + "\n");
+            if (!armorGeometry.StartsWith("geometry=OK")) _inventoryEquipmentOk = false;
             string armorAudit = preview.RenderAudit("voxel_preview_armor.png");
-            details += "all=" + armorAudit;
+            details += "armorGeometry=" + armorGeometry + " all=" + armorAudit;
             File.AppendAllText("ui_capture_state.txt", "voxelEquipment " + details + "\n");
 
             yield return WaitForUIRender();
             yield return CaptureUIFrame("screenshot_survival_inventory_armor.png");
             _inventoryEquipmentOk &= _lastUICaptureOk;
+            // The armored outer volumes need the same all-side inspection as
+            // the base model, including the back and both silhouettes.
+            yield return CaptureInventoryGeometryViews(preview, "armor_");
 
             // Send actual UI pointer events through the preview handlers. This
             // verifies the same mouse path used by the player, not a camera
@@ -1095,6 +1109,35 @@ namespace LestingCraft
 
             // CI must not leak its equipment test into later panel captures.
             inventory.Restore(originalSlots, originalEquipment);
+        }
+
+        IEnumerator CaptureInventoryGeometryViews(InventoryVoxelPreview preview, string prefix)
+        {
+            float oldYaw = preview.OrbitYaw;
+            float oldPitch = preview.OrbitPitch;
+            var views = new[]
+            {
+                new { Name = "front", Yaw = 0f, Pitch = 0.12f },
+                new { Name = "back", Yaw = Mathf.PI, Pitch = 0.12f },
+                new { Name = "left", Yaw = -Mathf.PI * 0.5f, Pitch = 0.12f },
+                new { Name = "right", Yaw = Mathf.PI * 0.5f, Pitch = 0.12f },
+                new { Name = "perspective", Yaw = 0.65f, Pitch = 0.28f }
+            };
+            for (int i = 0; i < views.Length; i++)
+            {
+                preview.SetOrbitForCapture(views[i].Yaw, views[i].Pitch);
+                preview.RenderNow();
+                yield return WaitForUIRender();
+                string audit = preview.RenderAudit("voxel_preview_" + prefix + views[i].Name + ".png");
+                File.AppendAllText("ui_capture_state.txt",
+                    "voxelView " + prefix + views[i].Name + "=" + audit + "\n");
+                preview.RenderNow();
+                yield return CaptureUIFrame(
+                    "screenshot_survival_inventory_" + prefix + views[i].Name + ".png");
+                _inventoryEquipmentOk &= _lastUICaptureOk;
+            }
+            preview.SetOrbitForCapture(oldYaw, oldPitch);
+            preview.RenderNow();
         }
 
         IEnumerator WaitForUIRender()

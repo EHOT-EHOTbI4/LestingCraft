@@ -4,9 +4,10 @@ using UnityEngine.Rendering;
 
 namespace LestingCraft
 {
-    // Original inventory hero geometry. Every visible detail is a box in one
-    // merged mesh; there are no sprite cards, primitive GameObjects or per-part
-    // materials. Coordinates are voxel units and are scaled only at mesh upload.
+    // Inventory hero geometry. Every visible detail is an axis-aligned voxel
+    // box in one merged mesh. Primary volumes meet at explicit joins; surface
+    // details omit their hidden face so overlapping internal geometry cannot
+    // produce z-fighting or dark seams.
     internal static class InventoryVoxelModelFactory
     {
         const int AtlasSize = 256;
@@ -164,19 +165,25 @@ namespace LestingCraft
         public static Mesh Build(ItemStack[] equipment, out int boxCount, out int armorCount)
         {
             var builder = new VoxelMeshBuilder();
-            bool headArmor = TryGetArmor(equipment, 0, EquipmentSlot.Head, out _);
-            bool feetArmor = TryGetArmor(equipment, 3, EquipmentSlot.Feet, out _);
-            BuildLegs(builder, feetArmor);
-            BuildTorso(builder);
-            BuildArms(builder);
-            // Scale the complete head assembly around the neck, including its
-            // hair/face details. The body keeps its adult length and the head
-            // no longer reads as a child's oversized cube.
+            bool headArmor = TryGetArmor(equipment, 0, EquipmentSlot.Head, out ItemDef headDef);
+            bool chestArmor = TryGetArmor(equipment, 1, EquipmentSlot.Chest, out ItemDef chestDef);
+            bool legsArmor = TryGetArmor(equipment, 2, EquipmentSlot.Legs, out ItemDef legsDef);
+            bool feetArmor = TryGetArmor(equipment, 3, EquipmentSlot.Feet, out ItemDef feetDef);
+            armorCount = (headArmor ? 1 : 0) + (chestArmor ? 1 : 0) +
+                (legsArmor ? 1 : 0) + (feetArmor ? 1 : 0);
+
+            // Equipment selects the outer material of the actual body volumes.
+            // There is no second, intersecting armor mesh underneath the cloth.
+            BuildLegs(builder, legsArmor, legsDef.color, feetArmor, feetDef.color);
+            BuildTorso(builder, chestArmor, chestDef.color);
+            BuildArms(builder, chestArmor, chestDef.color);
+
+            // The head remains a separate assembly only so the established
+            // 0.75 head scale and neck pivot are preserved exactly.
             var headGeometry = new VoxelMeshBuilder();
-            BuildHead(headGeometry, headArmor);
+            BuildHead(headGeometry, headArmor, headDef.color);
             builder.AppendScaled(headGeometry, HeadPivot(), 0.75f);
             BuildBackpack(builder);
-            armorCount = BuildArmor(builder, equipment);
             boxCount = builder.BoxCount;
             return builder.Build("LC_InventoryHeroMesh");
         }
@@ -184,15 +191,16 @@ namespace LestingCraft
         public static Mesh BuildPlatform(out int boxCount)
         {
             var builder = new VoxelMeshBuilder();
-            // The stepped octagonal display base gives the feet a grounded
-            // surface and gives the preview key light a real shadow receiver.
             builder.Box(0f, -1.5f, 0f, 22f, 1f, 16f, VoxelTile.Platform, PlatformEdge);
             for (int z = -8; z <= 8; z++)
             {
                 int inset = Mathf.Abs(z) > 7 ? 2 : Mathf.Abs(z) > 5 ? 1 : 0;
                 int halfWidth = 11 - inset;
+                var faces = VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom;
+                if (z > -8) faces &= ~VoxelMeshBuilder.FaceMask.Back;
+                if (z < 8) faces &= ~VoxelMeshBuilder.FaceMask.Front;
                 builder.Box(0f, -0.5f, z, halfWidth * 2f, 1f, 1f,
-                    VoxelTile.Platform, z % 2 == 0 ? PlatformColor : PlatformEdge);
+                    VoxelTile.Platform, z % 2 == 0 ? PlatformColor : PlatformEdge, faces);
             }
             boxCount = builder.BoxCount;
             return builder.Build("LC_InventoryHeroPlatform");
@@ -207,283 +215,380 @@ namespace LestingCraft
             return def.category == ItemCategory.Armor && def.equipmentSlot == slot;
         }
 
-        static int BuildArmor(VoxelMeshBuilder b, ItemStack[] equipment)
+        static void BuildLegs(VoxelMeshBuilder b, bool legsArmor, Color legArmor,
+            bool feetArmor, Color feetArmorColor)
         {
-            int count = 0;
-            for (int i = 0; i < 4; i++)
-            {
-                EquipmentSlot slot = (EquipmentSlot)(i + 1);
-                if (!TryGetArmor(equipment, i, slot, out ItemDef def)) continue;
-                count++;
-                Color armor = def.color;
-                Color light = Shade(armor, 1.16f);
-                Color dark = Shade(armor, 0.62f);
-                if (slot == EquipmentSlot.Head)
-                {
-                    var headArmorGeometry = new VoxelMeshBuilder();
-                    BuildHeadArmor(headArmorGeometry, armor, light, dark);
-                    b.AppendScaled(headArmorGeometry, HeadPivot(), 0.75f);
-                }
-                else if (slot == EquipmentSlot.Chest) BuildChestArmor(b, armor, light, dark);
-                else if (slot == EquipmentSlot.Legs) BuildLegArmor(b, armor, light, dark);
-                else if (slot == EquipmentSlot.Feet) BuildFeetArmor(b, armor, light, dark);
-            }
-            return count;
-        }
+            VoxelTile legTile = legsArmor ? VoxelTile.Woven : VoxelTile.Pants;
+            Color legBase = legsArmor ? legArmor : Pants;
+            Color legLight = legsArmor ? Shade(legArmor, 1.16f) : PantsLight;
+            Color legDark = legsArmor ? Shade(legArmor, 0.62f) : PantsDark;
 
-        static void BuildLegs(VoxelMeshBuilder b, bool feetArmor)
-        {
-            B(b, 0f, 27f, 0f, 12f, 5f, 6f, VoxelTile.PantsDark, PantsDark);
-            B(b, 0f, 29.5f, 0f, 13f, 2f, 6.5f, VoxelTile.Leather, LeatherDark);
+            // Pelvis and belt meet the torso and legs without overlapping
+            // volumes. The pelvis bottom remains visible between the legs.
+            B(b, 0f, 26.25f, 0f, 12f, 4.5f, 6f, legTile, legDark);
+            B(b, 0f, 29.5f, 0f, 13f, 2f, 6.5f, VoxelTile.Leather, LeatherDark,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+            FrontDetail(b, 0f, 29.5f, 3.25f, 2.2f, 2f, 0.3f, VoxelTile.Metal, Brass);
+            FrontDetail(b, 0f, 29.5f, 3.55f, 1.1f, 1.1f, 0.15f, VoxelTile.Cloth, LeatherDark);
+
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * 3.1f;
-                B(b, x, 21f, 0f, 5.2f, 12f, 5.2f, VoxelTile.Pants, Pants);
-                B(b, x + side * 2.7f, 21f, 0f, 0.6f, 10f, 5f, VoxelTile.PantsDark, PantsDark);
-                B(b, x, 14f, 0.3f, 5.4f, 5f, 5.4f, VoxelTile.Pants, PantsLight);
-                B(b, x, 8.5f, 0f, 4.8f, 7f, 4.8f, VoxelTile.Pants, Pants);
-                B(b, x, 5.8f, 0f, 5.1f, 1.5f, 5.1f, VoxelTile.PantsDark, PantsDark);
-                // Cargo pocket, flap, knee reinforcement and stitched straps.
-                B(b, x + side * 2.9f, 18f, 1.2f, 1.2f, 5f, 3f, VoxelTile.PantsDark, PantsDark);
-                B(b, x + side * 2.9f, 20.2f, 1.3f, 1.4f, 1f, 3.2f, VoxelTile.Pants, PantsLight);
-                B(b, x, 14f, 3.0f, 4.2f, 3f, 1f, VoxelTile.Leather, LeatherDark);
-                B(b, x, 14f, 3.6f, 3.2f, 1.2f, 0.4f, VoxelTile.Leather, LeatherLight);
-                B(b, x - 2.6f, 14f, 0.5f, 0.5f, 1f, 5.5f, VoxelTile.Leather, LeatherDark);
-                B(b, x + 2.6f, 14f, 0.5f, 0.5f, 1f, 5.5f, VoxelTile.Leather, LeatherDark);
-                if (!feetArmor) BuildBoot(b, x);
+                // Each join emits only one of the two touching faces. This
+                // keeps the outer rim while removing internal coincident faces.
+                B(b, x, 19.5f, 0f, 5.2f, 9f, 5.2f, legTile, legBase,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Top &
+                    ~VoxelMeshBuilder.FaceMask.Bottom);
+                B(b, x, 13.25f, 0f, 5.4f, 3.5f, 5.4f, legTile, legLight,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+                B(b, x, 8.75f, 0f, 4.8f, 5.5f, 4.8f, legTile, legBase,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+                B(b, x, 5.5f, 0f, 5.1f, 1f, 5.1f, legTile, legDark,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+
+                // Cargo pocket and flap are attached to the outer leg, not
+                // buried inside it. Armor replaces the cloth cargo pocket.
+                if (!legsArmor)
+                {
+                    SideDetail(b, side > 0, side * 5.7f, 18f, 0.8f,
+                        3.5f, 3f, 0.6f, VoxelTile.PantsDark, PantsDark);
+                    SideDetail(b, side > 0, side * 5.7f, 20.1f, 0.8f,
+                        0.5f, 3.2f, 0.7f, VoxelTile.Pants, PantsLight);
+                }
+
+                // A restrained knee pad with a symmetric inset and rivets.
+                FrontDetail(b, x, 13.25f, 2.7f, 4.2f, 2.4f, 0.5f, VoxelTile.Leather, LeatherDark);
+                FrontDetail(b, x, 13.25f, 3.2f, 3.2f, 1.2f, 0.2f, VoxelTile.Leather, LeatherLight);
+                FrontDetail(b, x, 14.75f, 2.7f, 5.4f, 0.4f, 0.3f, VoxelTile.Leather, LeatherDark);
+                for (int rivet = -1; rivet <= 1; rivet += 2)
+                    FrontDetail(b, x + rivet * 1.35f, 13.25f, 3.4f,
+                        0.35f, 0.35f, 0.15f, VoxelTile.Metal, Brass);
+
+                // Side pouches hang from the hips and have their own attached
+                // flaps; the old intersecting front pouch blocks are gone.
+                SideDetail(b, side > 0, side * 6f, 26.5f, 0f,
+                    4f, 3f, 1.2f, VoxelTile.Canvas, side > 0 ? Canvas : CanvasDark);
+                SideDetail(b, side > 0, side * 7.2f, 27.5f, 0f,
+                    1f, 3.2f, 0.2f, VoxelTile.Leather, LeatherLight);
+
+                BuildBoot(b, x, feetArmor, feetArmorColor);
             }
-            B(b, 0f, 29.5f, 3.4f, 13f, 2f, 1f, VoxelTile.Leather, LeatherDark);
-            B(b, 0f, 29.5f, 4.1f, 2f, 2f, 0.5f, VoxelTile.Metal, Brass);
-            B(b, -5f, 28.5f, 3.5f, 3f, 3f, 2f, VoxelTile.Canvas, Canvas);
-            B(b, 5f, 28.5f, 3.5f, 3f, 3f, 2f, VoxelTile.Canvas, CanvasDark);
-            B(b, -5f, 29.7f, 4.6f, 3.2f, 0.6f, 0.4f, VoxelTile.Leather, LeatherLight);
-            B(b, 5f, 29.7f, 4.6f, 3.2f, 0.6f, 0.4f, VoxelTile.Leather, LeatherLight);
         }
 
-        static void BuildBoot(VoxelMeshBuilder b, float x)
+        static void BuildBoot(VoxelMeshBuilder b, float x, bool armored, Color armor)
         {
-            B(b, x, 0.8f, 1f, 5.5f, 1.6f, 8f, VoxelTile.Sole, Sole);
-            B(b, x, 3f, 0.5f, 5f, 4f, 6f, VoxelTile.Leather, Leather);
-            B(b, x, 2.2f, 3.5f, 5f, 2.5f, 3f, VoxelTile.Leather, LeatherLight);
-            B(b, x, 3f, -2.5f, 5f, 4f, 2f, VoxelTile.LeatherDark, LeatherDark);
-            B(b, x, 1.8f, 5.1f, 4.5f, 1.2f, 0.6f, VoxelTile.LeatherDark, LeatherDark);
+            VoxelTile upperTile = armored ? VoxelTile.Woven : VoxelTile.Leather;
+            Color upper = armored ? armor : Leather;
+            Color upperLight = armored ? Shade(armor, 1.16f) : LeatherLight;
+            Color upperDark = armored ? Shade(armor, 0.62f) : LeatherDark;
+
+            // Sole, upper, toe and heel meet at explicit planes. Hidden join
+            // faces are omitted, while the sole rim and boot top remain visible.
+            B(b, x, 0.5f, 1f, 5.5f, 1f, 8f, VoxelTile.Sole, Sole);
+            B(b, x, 3f, 0.5f, 5f, 4f, 6f, upperTile, upper,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+            B(b, x, 2.25f, 4.25f, 5f, 2.5f, 1.5f, upperTile, upperLight,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom &
+                ~VoxelMeshBuilder.FaceMask.Back);
+            B(b, x, 3f, -2.75f, 5f, 4f, 0.5f, upperTile, upperDark,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom &
+                ~VoxelMeshBuilder.FaceMask.Front);
+            FrontDetail(b, x, 1.8f, 5f, 4.5f, 1.2f, 0.15f, upperTile, upperDark);
+
+            // Laces and eyelets sit on the exposed front part of the boot top,
+            // clear of the ankle volume and the toe cap.
             for (int i = 0; i < 3; i++)
             {
-                float z = 0.2f + i * 1.25f;
-                B(b, x, 5.1f, z, 4.2f, 0.45f, 0.35f, VoxelTile.Cloth, LeatherLight);
-                B(b, x - 1.8f, 5.1f, z, 0.45f, 0.6f, 0.45f, VoxelTile.Metal, Metal);
-                B(b, x + 1.8f, 5.1f, z, 0.45f, 0.6f, 0.45f, VoxelTile.Metal, Metal);
+                float z = 2.75f + i * 0.3f;
+                TopDetail(b, x, 5f, z, 3.2f, 0.18f, 0.1f, VoxelTile.Cloth, LeatherLight);
+                TopDetail(b, x - 1.9f, 5f, z, 0.3f, 0.35f, 0.2f, VoxelTile.Metal, Metal);
+                TopDetail(b, x + 1.9f, 5f, z, 0.3f, 0.35f, 0.2f, VoxelTile.Metal, Metal);
             }
         }
 
-        static void BuildTorso(VoxelMeshBuilder b)
+        static void BuildTorso(VoxelMeshBuilder b, bool chestArmor, Color armor)
         {
-            // Broad shoulders, a tapered waist and overlapping clothing layers
-            // establish an adult silhouette rather than a childlike cube body.
-            B(b, 0f, 31f, 0f, 12f, 5f, 6f, VoxelTile.JacketDark, JacketDark);
-            B(b, 0f, 37f, 0f, 15f, 9f, 7f, VoxelTile.Jacket, Jacket);
-            B(b, 0f, 41f, 0f, 16f, 3f, 7f, VoxelTile.Jacket, JacketLight);
-            B(b, 0f, 37f, -3.6f, 14f, 10f, 1f, VoxelTile.JacketDark, JacketDark);
-            B(b, 0f, 36f, 3.65f, 4f, 13f, 0.6f, VoxelTile.Cloth, Shirt);
-            B(b, -4.5f, 36f, 3.8f, 5f, 13f, 0.8f, VoxelTile.Jacket, Jacket);
-            B(b, 4.5f, 36f, 3.8f, 5f, 13f, 0.8f, VoxelTile.Jacket, Jacket);
-            B(b, 0f, 36f, 4.25f, 0.8f, 13f, 0.5f, VoxelTile.Metal, Metal);
-            for (int y = 31; y <= 42; y += 2)
-                B(b, 0f, y, 4.55f, 1.2f, 0.45f, 0.35f, VoxelTile.Metal, Brass);
-            // High collar, layered shoulder pads and front pockets.
-            B(b, -3f, 43.5f, 1.5f, 4f, 3f, 4f, VoxelTile.JacketDark, JacketDark);
-            B(b, 3f, 43.5f, 1.5f, 4f, 3f, 4f, VoxelTile.JacketDark, JacketDark);
-            B(b, 0f, 43.5f, -2.5f, 8f, 3f, 2f, VoxelTile.JacketDark, JacketDark);
-            B(b, -8.5f, 41f, 0f, 5f, 4f, 7f, VoxelTile.JacketDark, JacketDark);
-            B(b, 8.5f, 41f, 0f, 5f, 4f, 7f, VoxelTile.JacketDark, JacketDark);
-            B(b, -9f, 42.5f, 0f, 4f, 2f, 6f, VoxelTile.Jacket, JacketLight);
-            B(b, 9f, 42.5f, 0f, 4f, 2f, 6f, VoxelTile.Jacket, JacketLight);
-            B(b, -4f, 33f, 4.3f, 3.5f, 3f, 0.5f, VoxelTile.JacketDark, JacketDark);
-            B(b, 4f, 33f, 4.3f, 3.5f, 3f, 0.5f, VoxelTile.JacketDark, JacketDark);
-            B(b, -4f, 34.5f, 4.6f, 3.8f, 0.5f, 0.3f, VoxelTile.Jacket, JacketLight);
-            B(b, 4f, 34.5f, 4.6f, 3.8f, 0.5f, 0.3f, VoxelTile.Jacket, JacketLight);
-            for (int y = 31; y <= 41; y += 2)
-            {
-                B(b, -6.5f, y, 4.0f, 0.35f, 0.5f, 0.3f, VoxelTile.Cloth, JacketLight);
-                B(b, 6.5f, y, 4.0f, 0.35f, 0.5f, 0.3f, VoxelTile.Cloth, JacketLight);
-            }
-        }
+            VoxelTile clothTile = chestArmor ? VoxelTile.Woven : VoxelTile.Jacket;
+            Color cloth = chestArmor ? armor : Jacket;
+            Color clothLight = chestArmor ? Shade(armor, 1.16f) : JacketLight;
+            Color clothDark = chestArmor ? Shade(armor, 0.62f) : JacketDark;
 
-        static void BuildArms(VoxelMeshBuilder b)
-        {
+            // Three stacked torso volumes form the original tapered silhouette
+            // without the old overlapping chest/shoulder cubes.
+            B(b, 0f, 32f, 0f, 12f, 3f, 6f, clothTile, clothDark,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+            B(b, 0f, 37.5f, 0f, 16f, 8f, 7f, clothTile, cloth,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+            B(b, 0f, 42.25f, 0f, 16f, 1.5f, 7f, clothTile, clothLight,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+
+            // Front shirt and jacket panels are separate surface layers with
+            // small symmetric gaps, not intersecting full-body boxes.
+            B(b, 0f, 32f, 3.1f, 3.6f, 3f, 0.2f, VoxelTile.Cloth, Shirt,
+                VoxelMeshBuilder.FaceMask.Right | VoxelMeshBuilder.FaceMask.Left |
+                VoxelMeshBuilder.FaceMask.Top | VoxelMeshBuilder.FaceMask.Front);
+            FrontDetail(b, 0f, 37.5f, 3.5f, 3.6f, 8f, 0.2f, VoxelTile.Cloth, Shirt);
+            FrontDetail(b, 0f, 42.25f, 3.5f, 3.6f, 1.5f, 0.2f, VoxelTile.Cloth, Shirt);
             for (int side = -1; side <= 1; side += 2)
             {
-                float x = side * 9f;
-                B(b, x, 37f, 0f, 4f, 12f, 4f, VoxelTile.Jacket, Jacket);
-                B(b, x + side * 2.1f, 37f, 0f, 1f, 10f, 4f, VoxelTile.JacketDark, JacketDark);
-                B(b, x, 31f, 0f, 4.5f, 2f, 4.5f, VoxelTile.JacketDark, JacketDark);
-                B(b, side * 9.7f, 27f, 0.5f, 3.5f, 8f, 3.5f, VoxelTile.Jacket, Jacket);
-                B(b, side * 9.7f, 23.5f, 0.5f, 4f, 1.5f, 4f, VoxelTile.JacketDark, JacketDark);
-                B(b, side * 10f, 21.5f, 1f, 4f, 3f, 4f, VoxelTile.Skin, Skin);
-                // Separate finger voxels and a thumb keep the hands readable
-                // at inventory zoom without adding any draw calls.
+                B(b, side * 4.1f, 32f, 3.15f, 3.8f, 3f, 0.3f, clothTile, cloth,
+                    VoxelMeshBuilder.FaceMask.Right | VoxelMeshBuilder.FaceMask.Left |
+                    VoxelMeshBuilder.FaceMask.Top | VoxelMeshBuilder.FaceMask.Front);
+                FrontDetail(b, side * 5f, 37.5f, 3.5f, 5.8f, 8f, 0.5f, clothTile, cloth);
+                FrontDetail(b, side * 5f, 42.25f, 3.5f, 5.8f, 1.5f, 0.5f, clothTile, cloth);
+            }
+
+            // Central zipper and its fasteners follow the three front planes.
+            B(b, 0f, 32f, 3.275f, 0.8f, 3f, 0.15f, VoxelTile.Metal, Metal,
+                VoxelMeshBuilder.FaceMask.Right | VoxelMeshBuilder.FaceMask.Left |
+                VoxelMeshBuilder.FaceMask.Top | VoxelMeshBuilder.FaceMask.Front);
+            FrontDetail(b, 0f, 37.5f, 3.7f, 0.8f, 8f, 0.15f, VoxelTile.Metal, Metal);
+            FrontDetail(b, 0f, 42.25f, 3.7f, 0.8f, 1.5f, 0.15f, VoxelTile.Metal, Metal);
+            FrontDetail(b, 0f, 31.5f, 3.35f, 1.2f, 0.45f, 0.15f, VoxelTile.Metal, Brass);
+            for (int y = 34; y <= 40; y += 2)
+                FrontDetail(b, 0f, y, 3.85f, 1.2f, 0.45f, 0.15f, VoxelTile.Metal, Brass);
+            FrontDetail(b, 0f, 42.25f, 3.85f, 1.2f, 0.45f, 0.15f, VoxelTile.Metal, Brass);
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float pocketX = side * 4.5f;
+                // Pocket and flap share a clean seam; their internal horizontal
+                // faces are omitted instead of z-fighting.
+                B(b, pocketX, 35f, 4.15f, 3.5f, 3f, 0.3f, clothTile, clothDark,
+                    VoxelMeshBuilder.FaceMask.Right | VoxelMeshBuilder.FaceMask.Left |
+                    VoxelMeshBuilder.FaceMask.Bottom | VoxelMeshBuilder.FaceMask.Front);
+                B(b, pocketX, 36.75f, 4.15f, 3.8f, 0.5f, 0.3f, clothTile, clothLight,
+                    VoxelMeshBuilder.FaceMask.Right | VoxelMeshBuilder.FaceMask.Left |
+                    VoxelMeshBuilder.FaceMask.Top | VoxelMeshBuilder.FaceMask.Front);
+                FrontDetail(b, pocketX, 36.75f, 4.3f, 0.6f, 0.6f, 0.15f, VoxelTile.Metal, Brass);
+
+                // Outer jacket strap and buckle are symmetric and clear of the
+                // pockets. The random diagonal strap and floating knife are gone.
+                FrontDetail(b, side * 7.2f, 38.25f, 4f, 0.8f, 9.5f, 0.25f,
+                    VoxelTile.Leather, LeatherDark);
+                FrontDetail(b, side * 7.2f, 34.5f, 4.25f, 1.1f, 0.8f, 0.15f,
+                    VoxelTile.Metal, Brass);
+            }
+
+            // Neck and collar form a ring around a real opening. Inner collar
+            // faces are omitted where they meet the neck or adjacent panels.
+            B(b, 0f, 44.5f, 0f, 5f, 3f, 5f, VoxelTile.Skin, SkinShadow,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom &
+                ~VoxelMeshBuilder.FaceMask.Top);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var inner = side > 0 ? VoxelMeshBuilder.FaceMask.Left : VoxelMeshBuilder.FaceMask.Right;
+                B(b, side * 3.5f, 44.5f, 0f, 2f, 3f, 5f, clothTile, clothDark,
+                    VoxelMeshBuilder.FaceMask.All & ~inner &
+                    ~VoxelMeshBuilder.FaceMask.Bottom & ~VoxelMeshBuilder.FaceMask.Top);
+            }
+            B(b, 0f, 44.5f, 3f, 9f, 3f, 1f, clothTile, clothDark,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Back &
+                ~VoxelMeshBuilder.FaceMask.Bottom & ~VoxelMeshBuilder.FaceMask.Top);
+            B(b, 0f, 44.5f, -3f, 9f, 3f, 1f, clothTile, clothDark,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Front &
+                ~VoxelMeshBuilder.FaceMask.Bottom & ~VoxelMeshBuilder.FaceMask.Top);
+
+            // The scarf remains a useful accessory, now attached to the collar
+            // and jacket instead of floating in front of the chest.
+            FrontDetail(b, 0f, 44.75f, 3.5f, 6f, 1.5f, 0.3f, VoxelTile.Cloth, Scarf);
+            B(b, 3f, 43.25f, 3.75f, 2f, 0.5f, 0.5f, VoxelTile.Cloth, Scarf,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Back);
+            B(b, 3f, 40.35f, 4.125f, 2f, 6.3f, 0.25f, VoxelTile.Cloth, Scarf,
+                VoxelMeshBuilder.FaceMask.Right | VoxelMeshBuilder.FaceMask.Left |
+                VoxelMeshBuilder.FaceMask.Top | VoxelMeshBuilder.FaceMask.Front);
+            FrontDetail(b, 3f, 37.45f, 4.25f, 2.2f, 0.5f, 0.15f, VoxelTile.Leather, LeatherLight);
+        }
+
+        static void BuildArms(VoxelMeshBuilder b, bool chestArmor, Color armor)
+        {
+            VoxelTile upperTile = chestArmor ? VoxelTile.Woven : VoxelTile.Jacket;
+            Color upper = chestArmor ? armor : Jacket;
+            Color upperLight = chestArmor ? Shade(armor, 1.16f) : JacketLight;
+            Color upperDark = chestArmor ? Shade(armor, 0.62f) : JacketDark;
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * 10f;
+                var inner = side > 0 ? VoxelMeshBuilder.FaceMask.Left : VoxelMeshBuilder.FaceMask.Right;
+                // The inner sleeve face is omitted where it meets the torso.
+                B(b, x, 38.25f, 0f, 4f, 9.5f, 4f, upperTile, upper,
+                    VoxelMeshBuilder.FaceMask.All & ~inner & ~VoxelMeshBuilder.FaceMask.Bottom);
+                B(b, x, 29.25f, 0f, 4f, 8.5f, 4f, VoxelTile.Jacket, Jacket,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+                B(b, x, 24.5f, 0f, 4.5f, 1f, 4.5f, VoxelTile.JacketDark, JacketDark,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+                B(b, x, 43.5f, 0f, 4.5f, 1f, 4.5f, upperTile, upperLight,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+
+                // One symmetrical elbow patch and cuff strap replace the old
+                // intersecting shoulder pads and dark random sleeve blocks.
+                FrontDetail(b, x, 29.25f, 2f, 2.5f, 3f, 0.2f, VoxelTile.JacketDark, JacketDark);
+                FrontDetail(b, x, 24.5f, 2.25f, 3.2f, 0.4f, 0.15f, VoxelTile.Cloth, JacketLight);
+
+                // Palm, fingers and thumb form a connected hand. Fingers touch
+                // the palm at their tops; the thumb points inward on both hands.
+                B(b, x, 22f, 0f, 4f, 4f, 4f, VoxelTile.Skin, Skin);
                 for (int finger = -1; finger <= 1; finger++)
-                    B(b, side * 10f + finger * 1.1f, 19.3f, 2.2f, 0.8f, 1.2f, 1.2f, VoxelTile.Skin, SkinLight);
-                B(b, side * 11.8f, 21.2f, 1.8f, 1f, 1.8f, 1.4f, VoxelTile.Skin, SkinShadow);
-                B(b, side * 9.7f, 27f, 2.35f, 2.5f, 2f, 0.35f, VoxelTile.JacketDark, JacketDark);
-                B(b, side * 9.7f, 23.5f, 2.55f, 3.2f, 0.4f, 0.25f, VoxelTile.Cloth, JacketLight);
+                    B(b, x + finger * 1.2f, 19.1f, 1f, 0.9f, 1.8f, 1.2f,
+                        VoxelTile.Skin, SkinLight,
+                        VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Top);
+                SideDetail(b, side < 0, side * 8f, 22f, 0.8f,
+                    2f, 1.6f, 1.2f, VoxelTile.Skin, SkinShadow);
+                FrontDetail(b, x, 22.5f, 2f, 2.5f, 1.2f, 0.1f, VoxelTile.Skin, SkinLight);
             }
         }
 
-        static void BuildHead(VoxelMeshBuilder b, bool headArmor)
+        static void BuildHead(VoxelMeshBuilder b, bool headArmor, Color armor)
         {
-            B(b, 0f, 44.5f, 0f, 5f, 3f, 5f, VoxelTile.Skin, SkinShadow);
-            B(b, 0f, 50f, 0f, 9f, 8f, 8f, VoxelTile.Skin, Skin);
-            B(b, 0f, 47f, 1f, 7f, 2f, 7f, VoxelTile.Skin, SkinShadow);
-            B(b, 0f, 46.5f, 3.8f, 6f, 1f, 1f, VoxelTile.Skin, Skin);
-            // Ears and their small inner planes are separate voxel layers.
-            B(b, -4.7f, 50f, 0f, 1f, 3f, 2f, VoxelTile.Skin, SkinShadow);
-            B(b, 4.7f, 50f, 0f, 1f, 3f, 2f, VoxelTile.Skin, SkinShadow);
-            B(b, -5.1f, 50f, 0.4f, 0.35f, 1.4f, 1f, VoxelTile.SkinLight, SkinLight);
-            B(b, 5.1f, 50f, 0.4f, 0.35f, 1.4f, 1f, VoxelTile.SkinLight, SkinLight);
-            // Angular cheek planes, small eyes, brows, nose and a restrained
-            // mouth give the face an adult survivor expression.
+            // A single head volume replaces the overlapping jaw/cheek cubes.
+            // With a cap, hidden skin faces are removed because the cap is the
+            // actual outer shell rather than another intersecting mesh.
+            var headFaces = headArmor
+                ? VoxelMeshBuilder.FaceMask.Front | VoxelMeshBuilder.FaceMask.Bottom
+                : VoxelMeshBuilder.FaceMask.All;
+            B(b, 0f, 50f, 0f, 9f, 8f, 8f, VoxelTile.Skin, Skin, headFaces);
+
+            // Symmetric ears attach to the skin or to the cap's outer side.
             for (int side = -1; side <= 1; side += 2)
             {
-                float x = side * 2f;
-                B(b, x, 51f, 4.25f, 2.4f, 1.8f, 0.4f, VoxelTile.Skin, SkinShadow);
-                B(b, x, 51f, 4.48f, 1.2f, 0.55f, 0.25f, VoxelTile.Cloth, EyeWhite);
-                B(b, x, 51f, 4.65f, 0.55f, 0.65f, 0.2f, VoxelTile.Hair, Iris);
-                B(b, x - side * 0.15f, 51.15f, 4.78f, 0.2f, 0.25f, 0.15f, VoxelTile.SkinLight, SkinLight);
-                B(b, x, 52.8f, 4.35f, 2.8f, 0.7f, 0.5f, VoxelTile.Hair, Hair);
-                B(b, side * 3.5f, 48.5f, 4.1f, 2f, 2f, 0.4f, VoxelTile.SkinLight, SkinLight);
+                float earSurface = headArmor ? 5.5f : 4.5f;
+                SideDetail(b, side > 0, side * earSurface, 49.5f, 0f,
+                    2.5f, 2f, 0.6f, VoxelTile.Skin, SkinShadow);
+                SideDetail(b, side > 0, side * (earSurface + 0.6f), 49.5f, 0.4f,
+                    1.2f, 1f, 0.1f, VoxelTile.Skin, SkinLight);
             }
-            B(b, 0f, 50f, 4.5f, 1.4f, 3f, 1.2f, VoxelTile.SkinLight, SkinLight);
-            B(b, 0f, 49f, 5.2f, 1.8f, 1.2f, 1.2f, VoxelTile.Skin, SkinShadow);
-            B(b, -0.45f, 48.7f, 5.8f, 0.35f, 0.3f, 0.2f, VoxelTile.Skin, SkinShadow);
-            B(b, 0.45f, 48.7f, 5.8f, 0.35f, 0.3f, 0.2f, VoxelTile.Skin, SkinShadow);
-            B(b, 0f, 47.5f, 4.65f, 3f, 0.6f, 0.4f, VoxelTile.Cloth, Mouth);
-            B(b, 0f, 47.1f, 4.75f, 2.4f, 0.4f, 0.3f, VoxelTile.SkinLight, SkinLight);
-            // Short stubble and a small scar add identity without a full beard.
-            B(b, -3.5f, 47f, 4.2f, 1f, 2f, 0.5f, VoxelTile.Hair, Hair);
-            B(b, 3.5f, 47f, 4.2f, 1f, 2f, 0.5f, VoxelTile.Hair, HairAsh);
-            B(b, 0f, 46.5f, 4.2f, 4f, 1f, 0.5f, VoxelTile.Hair, HairAsh);
-            B(b, -3.8f, 50f, 4.4f, 0.35f, 2f, 0.3f, VoxelTile.SkinLight, SkinLight);
-            B(b, -5.4f, 49f, 1f, 0.5f, 0.5f, 0.5f, VoxelTile.Metal, Brass);
-            if (!headArmor)
+
+            // Unified facial features: shallow, attached relief panels with
+            // identical dimensions on both sides and no random stubble/scar.
+            for (int side = -1; side <= 1; side += 2)
             {
-                B(b, 0f, 55f, -0.5f, 10f, 2f, 9f, VoxelTile.Hair, Hair);
-                B(b, 0f, 51f, -4.2f, 9f, 7f, 2f, VoxelTile.Hair, Hair);
-                B(b, -4.7f, 51f, -0.5f, 1.5f, 6f, 7f, VoxelTile.Hair, Hair);
-                B(b, 4.7f, 52f, -1f, 1f, 4f, 6f, VoxelTile.HairLight, HairAsh);
-                // Asymmetric fringe and individual strands are deliberately
-                // unlike the stock Steve/Alex hair silhouettes.
-                B(b, -3.5f, 53.5f, 4.3f, 4f, 2f, 1f, VoxelTile.Hair, Hair);
-                B(b, -1f, 54f, 4.8f, 3f, 1.5f, 0.8f, VoxelTile.HairLight, HairLight);
-                B(b, 2.5f, 53.5f, 4.5f, 2f, 2f, 0.8f, VoxelTile.Hair, HairAsh);
-                for (int i = 0; i < 7; i++)
-                {
-                    float x = -4.5f + i * 1.5f;
-                    float y = 56.2f + (i % 3) * 0.35f;
-                    B(b, x, y, -0.5f + (i % 2) * 0.8f, 0.8f, 1.2f, 2.2f,
-                        i % 2 == 0 ? VoxelTile.HairLight : VoxelTile.Hair, i % 2 == 0 ? HairLight : Hair);
-                }
+                FrontDetail(b, side * 3f, 48.5f, 4f, 1.4f, 1.4f, 0.1f, VoxelTile.Skin, SkinLight);
+                FrontDetail(b, side * 2f, 51.2f, 4f, 2.2f, 1.4f, 0.15f, VoxelTile.Skin, SkinShadow);
+                FrontDetail(b, side * 2f, 51.2f, 4.15f, 1.3f, 0.55f, 0.1f, VoxelTile.Cloth, EyeWhite);
+                FrontDetail(b, side * 2f, 51.2f, 4.25f, 0.45f, 0.65f, 0.1f, VoxelTile.Hair, Iris);
+                FrontDetail(b, side * 2f, 52.2f, 4f, 2.6f, 0.4f, 0.25f, VoxelTile.Hair, Hair);
             }
-            // A muted scarf is a separate layered accessory at the neck.
-            B(b, 0f, 44f, 3f, 6f, 2f, 1f, VoxelTile.Cloth, Scarf);
-            B(b, 3f, 39f, 4.8f, 2f, 5f, 0.6f, VoxelTile.Cloth, Scarf);
-            B(b, 3f, 36.8f, 5.1f, 2.2f, 0.5f, 0.3f, VoxelTile.Cloth, LeatherLight);
+            FrontDetail(b, 0f, 50.3f, 4f, 1.2f, 3f, 0.9f, VoxelTile.Skin, SkinLight);
+            FrontDetail(b, 0f, 49.2f, 4.9f, 1.6f, 1.2f, 0.5f, VoxelTile.Skin, Skin);
+            for (int side = -1; side <= 1; side += 2)
+                FrontDetail(b, side * 0.4f, 48.9f, 5.4f, 0.25f, 0.25f, 0.1f,
+                    VoxelTile.Skin, SkinShadow);
+            FrontDetail(b, 0f, 47.4f, 4f, 3f, 0.45f, 0.2f, VoxelTile.Cloth, Mouth);
+            FrontDetail(b, 0f, 47f, 4f, 2.4f, 0.3f, 0.15f, VoxelTile.Skin, SkinLight);
+            FrontDetail(b, 0f, 46.55f, 4f, 4f, 0.4f, 0.1f, VoxelTile.Skin, SkinShadow);
+
+            if (headArmor)
+            {
+                Color light = Shade(armor, 1.16f);
+                Color dark = Shade(armor, 0.62f);
+                // Cap shell: top, back and sides meet at explicit boundaries.
+                B(b, 0f, 55f, -0.5f, 11f, 2f, 9f, VoxelTile.Woven, armor,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+                B(b, 0f, 50f, -4.5f, 9f, 8f, 1f, VoxelTile.Woven, dark,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Front);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var inner = side > 0 ? VoxelMeshBuilder.FaceMask.Left : VoxelMeshBuilder.FaceMask.Right;
+                    B(b, side * 5f, 50f, 0f, 1f, 8f, 8f, VoxelTile.Woven, armor,
+                        VoxelMeshBuilder.FaceMask.All & ~inner);
+                    SideDetail(b, side > 0, side * 5.5f, 52.5f, 0f,
+                        2f, 6f, 0.2f, VoxelTile.Leather, LeatherDark);
+                }
+                B(b, 0f, 53.5f, 4.5f, 10f, 1f, 1f, VoxelTile.Woven, light,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Back);
+                B(b, 0f, 56.5f, -0.5f, 8f, 1f, 8f, VoxelTile.Woven, light,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+                for (int side = -1; side <= 1; side += 2)
+                    FrontDetail(b, side * 4.5f, 53.5f, 5f, 0.7f, 1f, 0.2f,
+                        VoxelTile.Metal, Brass);
+            }
+            else
+            {
+                // Original short dark hairstyle, rebuilt as a coherent cap and
+                // side/back shell. Three aligned ridges replace random spikes.
+                B(b, 0f, 55f, -0.5f, 11f, 2f, 9f, VoxelTile.Hair, Hair,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
+                B(b, 0f, 50f, -4.5f, 9f, 8f, 1f, VoxelTile.Hair, Hair,
+                    VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Front);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var inner = side > 0 ? VoxelMeshBuilder.FaceMask.Left : VoxelMeshBuilder.FaceMask.Right;
+                    B(b, side * 5f, 52.5f, 0f, 1f, 3f, 8f, VoxelTile.Hair, Hair,
+                        VoxelMeshBuilder.FaceMask.All & ~inner);
+                    SideDetail(b, side > 0, side * 4.5f, 50f, 3.5f,
+                        1f, 1f, 0.3f, VoxelTile.Hair, Hair);
+                }
+                for (int ridge = -1; ridge <= 1; ridge++)
+                    TopDetail(b, ridge * 3f, 56f, -0.5f, 2f, 6f, 0.6f,
+                        VoxelTile.HairLight, HairLight);
+
+                // A continuous fringe with one restrained highlight preserves
+                // the original asymmetric hairstyle without stray geometry.
+                FrontDetail(b, 0f, 53.25f, 4f, 9f, 1.5f, 0.35f, VoxelTile.Hair, Hair);
+                FrontDetail(b, -2.5f, 53.25f, 4.35f, 4f, 1.5f, 0.15f,
+                    VoxelTile.HairLight, HairLight);
+            }
         }
 
         static void BuildBackpack(VoxelMeshBuilder b)
         {
-            B(b, 0f, 37f, -5.2f, 10f, 13f, 3f, VoxelTile.Canvas, Canvas);
-            B(b, 0f, 37f, -7f, 8f, 11f, 1f, VoxelTile.Canvas, CanvasDark);
-            B(b, 0f, 44f, -5.5f, 12f, 3f, 3f, VoxelTile.Cloth, CanvasLight);
-            B(b, -5.5f, 44f, -5.5f, 1f, 3f, 3f, VoxelTile.Leather, LeatherDark);
-            B(b, 5.5f, 44f, -5.5f, 1f, 3f, 3f, VoxelTile.Leather, LeatherDark);
+            // The pack touches the torso back; its hidden front face is omitted.
+            B(b, 0f, 38.25f, -5f, 10f, 9.5f, 3f, VoxelTile.Canvas, Canvas,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Front);
+            BackDetail(b, 0f, 38f, -6.5f, 8f, 7f, 0.2f, VoxelTile.Canvas, CanvasDark);
+            B(b, 0f, 44f, -5.25f, 12f, 2f, 3.5f, VoxelTile.Cloth, CanvasLight,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom &
+                ~VoxelMeshBuilder.FaceMask.Front);
             for (int side = -1; side <= 1; side += 2)
             {
-                B(b, side * 4f, 37f, -3.8f, 1.5f, 10f, 1f, VoxelTile.Leather, LeatherDark);
-                B(b, side * 4f, 36f, 3.9f, 1.2f, 12f, 0.6f, VoxelTile.Leather, LeatherDark);
-                B(b, side * 4f, 31f, 4.25f, 1.5f, 1f, 0.4f, VoxelTile.Metal, Brass);
-            }
-            // Diagonal chest strap and buckle are separate voxel layers.
-            for (int i = 0; i < 6; i++)
-                B(b, -5f + i * 2f, 40f - i * 2f, 4.8f, 1.4f, 2f, 0.5f, VoxelTile.Leather, LeatherDark);
-            B(b, 0f, 34f, 5.1f, 2f, 2f, 0.5f, VoxelTile.Metal, Brass);
-            // Small belt knife: handle, guard and blade are intentionally
-            // asymmetric accessories rather than part of the body mesh.
-            B(b, 7f, 27f, -1f, 1f, 7f, 1f, VoxelTile.Leather, LeatherLight);
-            B(b, 7f, 31f, -1f, 3f, 1f, 1f, VoxelTile.Metal, Metal);
-            B(b, 7f, 33.5f, -1f, 1.5f, 3f, 0.6f, VoxelTile.Metal, Metal);
-        }
-
-        static void BuildHeadArmor(VoxelMeshBuilder b, Color armor, Color light, Color dark)
-        {
-            B(b, 0f, 56f, 0f, 11f, 2f, 10f, VoxelTile.Woven, armor);
-            B(b, 0f, 55f, -0.5f, 9f, 2f, 8f, VoxelTile.Woven, light);
-            B(b, 0f, 51f, -4.8f, 10f, 5f, 1f, VoxelTile.Woven, dark);
-            B(b, -4.8f, 50.5f, 0f, 1f, 5f, 8f, VoxelTile.Woven, armor);
-            B(b, 4.8f, 50.5f, 0f, 1f, 5f, 8f, VoxelTile.Woven, dark);
-            B(b, 0f, 53.5f, 4.9f, 10f, 1f, 1f, VoxelTile.Woven, light);
-            B(b, 0f, 57.2f, 0f, 8f, 1f, 8f, VoxelTile.Woven, light);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                B(b, side * 4.5f, 53f, 4.7f, 0.7f, 1f, 0.5f, VoxelTile.Metal, Brass);
-                B(b, side * 5.5f, 48f, 0f, 0.5f, 4f, 6f, VoxelTile.Leather, LeatherDark);
-            }
-        }
-
-        static void BuildChestArmor(VoxelMeshBuilder b, Color armor, Color light, Color dark)
-        {
-            B(b, 0f, 37f, 0f, 16f, 10f, 8f, VoxelTile.Woven, armor);
-            B(b, 0f, 37f, 4.2f, 14f, 9f, 0.8f, VoxelTile.Woven, light);
-            B(b, 0f, 37f, -4.2f, 14f, 9f, 0.8f, VoxelTile.Woven, dark);
-            B(b, -9f, 37f, 0f, 4.5f, 10f, 4.5f, VoxelTile.Woven, armor);
-            B(b, 9f, 37f, 0f, 4.5f, 10f, 4.5f, VoxelTile.Woven, dark);
-            B(b, 0f, 30f, 3.9f, 14f, 2f, 1f, VoxelTile.Leather, dark);
-            B(b, 0f, 37f, 4.7f, 1f, 9f, 0.5f, VoxelTile.Leather, dark);
-            for (int y = 33; y <= 41; y += 2)
-                B(b, 0f, y, 5f, 1.2f, 0.5f, 0.4f, VoxelTile.Metal, Brass);
-            B(b, -5f, 36f, 4.5f, 3f, 3f, 0.5f, VoxelTile.Woven, dark);
-            B(b, 5f, 36f, 4.5f, 3f, 3f, 0.5f, VoxelTile.Woven, dark);
-            B(b, -5f, 37.5f, 4.8f, 3.2f, 0.5f, 0.3f, VoxelTile.Leather, light);
-            B(b, 5f, 37.5f, 4.8f, 3.2f, 0.5f, 0.3f, VoxelTile.Leather, light);
-        }
-
-        static void BuildLegArmor(VoxelMeshBuilder b, Color armor, Color light, Color dark)
-        {
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float x = side * 3.1f;
-                B(b, x, 18f, 0f, 5.5f, 18f, 5.5f, VoxelTile.Woven, armor);
-                B(b, x, 8.5f, 0f, 5f, 7f, 5f, VoxelTile.Woven, dark);
-                B(b, x, 14f, 3.2f, 4.5f, 3f, 1f, VoxelTile.Woven, light);
-                B(b, x, 20.5f, 3.0f, 4.5f, 1f, 0.5f, VoxelTile.Leather, dark);
-                B(b, x - 2.9f, 14f, 0.5f, 0.5f, 1f, 5.5f, VoxelTile.Leather, dark);
-                B(b, x + 2.9f, 14f, 0.5f, 0.5f, 1f, 5.5f, VoxelTile.Leather, dark);
-            }
-        }
-
-        static void BuildFeetArmor(VoxelMeshBuilder b, Color armor, Color light, Color dark)
-        {
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float x = side * 3.1f;
-                B(b, x, 3f, 0.5f, 5.5f, 4.5f, 6.5f, VoxelTile.Woven, armor);
-                B(b, x, 2.2f, 3.8f, 5.5f, 2.5f, 3f, VoxelTile.Woven, light);
-                B(b, x, 0.8f, 1f, 6f, 1.6f, 8f, VoxelTile.Sole, Sole);
-                B(b, x, 3f, -2.5f, 5.5f, 4f, 2f, VoxelTile.Woven, dark);
-                for (int i = 0; i < 3; i++)
-                {
-                    float z = 0.2f + i * 1.25f;
-                    B(b, x, 5.3f, z, 4.5f, 0.5f, 0.4f, VoxelTile.Leather, dark);
-                    B(b, x - 1.9f, 5.3f, z, 0.5f, 0.7f, 0.5f, VoxelTile.Metal, Brass);
-                    B(b, x + 1.9f, 5.3f, z, 0.5f, 0.7f, 0.5f, VoxelTile.Metal, Brass);
-                }
+                BackDetail(b, side * 4f, 37.5f, -6.7f, 1f, 8f, 0.2f,
+                    VoxelTile.Leather, LeatherDark);
+                BackDetail(b, side * 4f, 44f, -7f, 1f, 2f, 0.3f,
+                    VoxelTile.Leather, LeatherDark);
             }
         }
 
         static void B(VoxelMeshBuilder b, float x, float y, float z,
-            float sx, float sy, float sz, VoxelTile tile, Color color)
+            float sx, float sy, float sz, VoxelTile tile, Color color,
+            VoxelMeshBuilder.FaceMask faces = VoxelMeshBuilder.FaceMask.All)
         {
-            b.Box(x, y, z, sx, sy, sz, tile, color);
+            b.Box(x, y, z, sx, sy, sz, tile, color, faces);
+        }
+
+        static void FrontDetail(VoxelMeshBuilder b, float x, float y, float surfaceZ,
+            float sx, float sy, float depth, VoxelTile tile, Color color)
+        {
+            B(b, x, y, surfaceZ + depth * 0.5f, sx, sy, depth, tile, color,
+                VoxelMeshBuilder.FaceMask.Right | VoxelMeshBuilder.FaceMask.Left |
+                VoxelMeshBuilder.FaceMask.Top | VoxelMeshBuilder.FaceMask.Bottom |
+                VoxelMeshBuilder.FaceMask.Front);
+        }
+
+        static void BackDetail(VoxelMeshBuilder b, float x, float y, float surfaceZ,
+            float sx, float sy, float depth, VoxelTile tile, Color color)
+        {
+            B(b, x, y, surfaceZ - depth * 0.5f, sx, sy, depth, tile, color,
+                VoxelMeshBuilder.FaceMask.Right | VoxelMeshBuilder.FaceMask.Left |
+                VoxelMeshBuilder.FaceMask.Top | VoxelMeshBuilder.FaceMask.Bottom |
+                VoxelMeshBuilder.FaceMask.Back);
+        }
+
+        static void SideDetail(VoxelMeshBuilder b, bool right, float surfaceX,
+            float y, float z, float sy, float sz, float depth, VoxelTile tile, Color color)
+        {
+            float centerX = right ? surfaceX + depth * 0.5f : surfaceX - depth * 0.5f;
+            var faces = right
+                ? VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Left
+                : VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Right;
+            B(b, centerX, y, z, depth, sy, sz, tile, color, faces);
+        }
+
+        static void TopDetail(VoxelMeshBuilder b, float x, float surfaceY, float z,
+            float sx, float sz, float height, VoxelTile tile, Color color)
+        {
+            B(b, x, surfaceY + height * 0.5f, z, sx, height, sz, tile, color,
+                VoxelMeshBuilder.FaceMask.All & ~VoxelMeshBuilder.FaceMask.Bottom);
         }
 
         static Vector3 HeadPivot()
@@ -515,6 +620,20 @@ namespace LestingCraft
         const int AtlasSize = 256;
         const int TileSize = 64;
         const int TilesPerRow = 4;
+
+        [System.Flags]
+        public enum FaceMask : byte
+        {
+            None = 0,
+            Right = 1,
+            Left = 2,
+            Top = 4,
+            Bottom = 8,
+            Front = 16,
+            Back = 32,
+            All = 63
+        }
+
         readonly List<Vector3> _vertices = new List<Vector3>();
         readonly List<Vector3> _normals = new List<Vector3>();
         readonly List<Vector2> _uvs = new List<Vector2>();
@@ -524,7 +643,8 @@ namespace LestingCraft
         public int BoxCount { get; private set; }
 
         public void Box(float x, float y, float z, float sx, float sy, float sz,
-            InventoryVoxelModelFactory.VoxelTile tile, Color color)
+            InventoryVoxelModelFactory.VoxelTile tile, Color color,
+            FaceMask faces = FaceMask.All)
         {
             Vector3 center = new Vector3(x, y, z) * Voxel;
             Vector3 half = new Vector3(sx, sy, sz) * Voxel * 0.5f;
@@ -533,12 +653,18 @@ namespace LestingCraft
                 Mathf.Clamp01(color.b * variation), color.a);
             // p0, p1=+u, p2=+v, p3=+u+v. These axes match the project's
             // terrain mesher: cross(u,v) is the outward face normal.
-            AddFace(center, half, Vector3.back, Vector3.up, half.z, half.y, Vector3.right, tile, color);
-            AddFace(center, half, Vector3.forward, Vector3.up, half.z, half.y, Vector3.left, tile, color);
-            AddFace(center, half, Vector3.forward, Vector3.right, half.z, half.x, Vector3.up, tile, color);
-            AddFace(center, half, Vector3.right, Vector3.forward, half.x, half.z, Vector3.down, tile, color);
-            AddFace(center, half, Vector3.right, Vector3.up, half.x, half.y, Vector3.forward, tile, color);
-            AddFace(center, half, Vector3.left, Vector3.up, half.x, half.y, Vector3.back, tile, color);
+            if ((faces & FaceMask.Right) != 0)
+                AddFace(center, half, Vector3.back, Vector3.up, half.z, half.y, Vector3.right, tile, color);
+            if ((faces & FaceMask.Left) != 0)
+                AddFace(center, half, Vector3.forward, Vector3.up, half.z, half.y, Vector3.left, tile, color);
+            if ((faces & FaceMask.Top) != 0)
+                AddFace(center, half, Vector3.forward, Vector3.right, half.z, half.x, Vector3.up, tile, color);
+            if ((faces & FaceMask.Bottom) != 0)
+                AddFace(center, half, Vector3.right, Vector3.forward, half.x, half.z, Vector3.down, tile, color);
+            if ((faces & FaceMask.Front) != 0)
+                AddFace(center, half, Vector3.right, Vector3.up, half.x, half.y, Vector3.forward, tile, color);
+            if ((faces & FaceMask.Back) != 0)
+                AddFace(center, half, Vector3.left, Vector3.up, half.x, half.y, Vector3.back, tile, color);
             BoxCount++;
         }
 

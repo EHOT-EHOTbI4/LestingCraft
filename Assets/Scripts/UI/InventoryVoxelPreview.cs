@@ -112,6 +112,70 @@ namespace LestingCraft
             _camera.Render();
         }
 
+        public void SetOrbitForCapture(float yaw, float pitch)
+        {
+            _orbitYaw = yaw;
+            _orbitPitch = Mathf.Clamp(pitch, -0.12f, 0.65f);
+            UpdateCameraTransform();
+        }
+
+        public string GeometryAudit()
+        {
+            if (_modelMesh == null) return "geometry=FAIL missing";
+            Vector3[] vertices = _modelMesh.vertices;
+            Vector3[] normals = _modelMesh.normals;
+            Vector2[] uvs = _modelMesh.uv;
+            int[] triangles = _modelMesh.triangles;
+            int invalidVertices = 0;
+            int invalidNormals = 0;
+            int invalidUVs = 0;
+            int invalidIndices = 0;
+            int degenerateTriangles = 0;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vector3 v = vertices[i];
+                if (float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z) ||
+                    float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z)) invalidVertices++;
+                if (i < normals.Length)
+                {
+                    Vector3 n = normals[i];
+                    float lengthSquared = n.sqrMagnitude;
+                    if (float.IsNaN(lengthSquared) || float.IsInfinity(lengthSquared) ||
+                        lengthSquared < 0.25f || lengthSquared > 4f) invalidNormals++;
+                }
+                if (i < uvs.Length)
+                {
+                    Vector2 uv = uvs[i];
+                    if (float.IsNaN(uv.x) || float.IsNaN(uv.y) ||
+                        float.IsInfinity(uv.x) || float.IsInfinity(uv.y) ||
+                        uv.x < 0f || uv.x > 1f || uv.y < 0f || uv.y > 1f) invalidUVs++;
+                }
+            }
+            for (int i = 0; i + 2 < triangles.Length; i += 3)
+            {
+                int a = triangles[i];
+                int b = triangles[i + 1];
+                int c = triangles[i + 2];
+                if (a < 0 || b < 0 || c < 0 || a >= vertices.Length || b >= vertices.Length || c >= vertices.Length)
+                {
+                    invalidIndices++;
+                    continue;
+                }
+                Vector3 cross = Vector3.Cross(vertices[b] - vertices[a], vertices[c] - vertices[a]);
+                if (cross.sqrMagnitude < 1e-14f) degenerateTriangles++;
+            }
+            bool ok = vertices.Length > 0 && triangles.Length > 0 && triangles.Length % 3 == 0 &&
+                vertices.Length == normals.Length && vertices.Length == uvs.Length &&
+                invalidVertices == 0 && invalidNormals == 0 && invalidUVs == 0 &&
+                invalidIndices == 0 && degenerateTriangles == 0;
+            return "geometry=" + (ok ? "OK" : "FAIL") +
+                ",vertices=" + vertices.Length + ",triangles=" + (triangles.Length / 3) +
+                ",invalidVertices=" + invalidVertices + ",invalidNormals=" + invalidNormals +
+                ",invalidUVs=" + invalidUVs + ",invalidIndices=" + invalidIndices +
+                ",degenerateTriangles=" + degenerateTriangles +
+                ",bounds=" + _modelMesh.bounds.min + ".." + _modelMesh.bounds.max;
+        }
+
         public void OnPointerDown(PointerEventData eventData)
         {
             if (eventData.button != PointerEventData.InputButton.Left) return;

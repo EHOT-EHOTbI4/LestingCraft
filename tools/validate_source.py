@@ -25,6 +25,7 @@ manager_source = text("Assets/Scripts/World/ChunkManager.cs")
 workflow_source = text(".github/workflows/build.yml")
 ui_factory_source = text("Assets/Scripts/UI/UIFactory.cs")
 runtime_bootstrap_source = text("Assets/Scripts/RuntimeBootstrap.cs")
+preview_source = text("Assets/Scripts/UI/InventoryVoxelPreview.cs")
 
 # Every enum ID must have exactly one database entry and the database count
 # must cover the complete contiguous range used by the texture array/mesher.
@@ -66,6 +67,15 @@ for shader in ("VoxelTerrain.shader", "VoxelLeaves.shader", "VoxelWater.shader")
 check("screenshot_overview.png" in workflow_source, "CI does not upload the overview screenshot")
 check("screenshot_water.png" in workflow_source, "CI does not upload the water screenshot")
 check("WaitForExit(180000)" in workflow_source, "CI screenshot timeout was not updated")
+check("CaptureInventoryGeometryViews" in runtime_bootstrap_source,
+      "CI does not capture the inventory model from multiple sides")
+check("GeometryAudit" in runtime_bootstrap_source and "GeometryAudit" in preview_source,
+      "Voxel mesh geometry audit is missing")
+check("voxel_geometry_audit.txt" in workflow_source,
+      "CI does not upload the voxel geometry audit")
+for view in ("front", "back", "left", "right", "perspective"):
+    check('Name = "' + view + '"' in runtime_bootstrap_source,
+          "Inventory geometry view is missing: " + view)
 
 # The player loads the editor-baked static TMP asset. It must not silently
 # fall back to TMP Settings or create a font through FontEngine at runtime.
