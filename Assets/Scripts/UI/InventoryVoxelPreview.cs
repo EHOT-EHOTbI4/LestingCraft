@@ -48,25 +48,29 @@ namespace LestingCraft
             BuildModel();
             BuildCamera();
             BuildLights();
-            RenderNow();
+            UpdateCameraEnabled();
         }
 
-        void OnEnable() => RenderNow();
+        void OnEnable() => UpdateCameraEnabled();
 
-        void LateUpdate()
+        void LateUpdate() => UpdateCameraEnabled();
+
+        void UpdateCameraEnabled()
         {
-            if (!_built || _camera == null || Target == null || !Target.gameObject.activeInHierarchy) return;
-            // The camera is deliberately disabled for automatic rendering.
-            // Rendering only while the inventory is visible avoids a second
-            // full-scene camera pass in the main game.
-            RenderNow();
+            if (!_built || _camera == null || Target == null) return;
+            // URP renders enabled texture cameras before the screen cameras.
+            // Keep this small preview pass active only while it is visible.
+            bool visible = Target.gameObject.activeInHierarchy;
+            if (_camera.enabled != visible) _camera.enabled = visible;
         }
 
         public void RenderNow()
         {
             if (!_built || _camera == null || _texture == null) return;
             _camera.targetTexture = _texture;
-            _camera.Render();
+            // Normally URP renders the enabled camera automatically. The
+            // manual path is only a fallback for an explicitly disabled camera.
+            if (!_camera.enabled) _camera.Render();
         }
 
         public string RenderAudit()

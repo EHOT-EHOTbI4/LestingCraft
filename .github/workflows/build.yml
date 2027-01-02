@@ -29,9 +29,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Library
+          # Never restore an older Library for a different asset hash. Generated
+          # UI textures must be reimported instead of reusing stale GPU data.
           key: Library-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: |
-            Library-
 
       - name: Prepare Docker data root
         shell: pwsh
