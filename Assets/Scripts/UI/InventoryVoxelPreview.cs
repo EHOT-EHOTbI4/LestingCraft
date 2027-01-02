@@ -329,7 +329,7 @@ namespace LestingCraft
 
         void CopyRendererFromGameplayCamera(UniversalAdditionalCameraData targetData)
         {
-            var cameras = Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectSortMode.None);
+            var cameras = Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude);
             for (int i = 0; i < cameras.Length; i++)
             {
                 if (cameras[i] == null || cameras[i] == _camera) continue;
