@@ -463,6 +463,9 @@ namespace LestingCraft
                 string[] removedButtons = { "Button_НИКНЕЙМ", "Button_СОХРАНИТЬ", "Button_ЗАГРУЗИТЬ" };
                 for (int i = 0; i < removedButtons.Length; i++)
                     if (_inventoryPanel.Find(removedButtons[i]) != null) errors.Add("Removed inventory button is still present: " + removedButtons[i]);
+                var portraitTransform = _inventoryPanel.Find("CharacterPreview/AI_InventoryPlayer");
+                var portrait = portraitTransform != null ? portraitTransform.GetComponent<RawImage>() : null;
+                if (portrait == null || portrait.texture == null) errors.Add("AI inventory player portrait is missing");
             }
             if (_hearts == null || _hearts.Length != 10 || _hungerIcons == null || _hungerIcons.Length != 10 ||
                 _saturationIcons == null || _saturationIcons.Length != 10)

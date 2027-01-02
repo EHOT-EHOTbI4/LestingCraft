@@ -34,24 +34,15 @@ namespace LestingCraft
         {
             var root = _ui.Panel(parent, "CharacterPreview", Vector2.one * 0.5f, position, new Vector2(250f, 330f), new Color(0.055f, 0.085f, 0.12f, 0.94f));
             _ui.Text(root.transform, "ПЕРСОНАЖ", new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(220f, 26f), 17, UIFactory.TextColor);
-            Color skin = new Color(0.78f, 0.58f, 0.40f);
-            Color hair = new Color(0.20f, 0.12f, 0.08f);
-            Color cloth = new Color(0.20f, 0.48f, 0.42f);
-            Color pants = new Color(0.20f, 0.25f, 0.38f);
-            Color boots = new Color(0.12f, 0.10f, 0.09f);
-            _ui.Image(root.transform, "Head", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(0f, 72f), new Vector2(52f, 52f), skin);
-            _ui.Image(root.transform, "Hair", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(0f, 96f), new Vector2(54f, 14f), hair);
-            _ui.Image(root.transform, "EyeL", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(-12f, 75f), new Vector2(6f, 7f), Color.black);
-            _ui.Image(root.transform, "EyeR", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(12f, 75f), new Vector2(6f, 7f), Color.black);
-            _ui.Image(root.transform, "Body", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(0f, 8f), new Vector2(66f, 82f), cloth);
-            _ui.Image(root.transform, "LeftArm", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(-47f, 8f), new Vector2(20f, 82f), cloth);
-            _ui.Image(root.transform, "RightArm", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(47f, 8f), new Vector2(20f, 82f), cloth);
-            _ui.Image(root.transform, "LeftHand", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(-47f, -38f), new Vector2(22f, 18f), skin);
-            _ui.Image(root.transform, "RightHand", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(47f, -38f), new Vector2(22f, 18f), skin);
-            _ui.Image(root.transform, "LeftLeg", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(-18f, -70f), new Vector2(26f, 62f), pants);
-            _ui.Image(root.transform, "RightLeg", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(18f, -70f), new Vector2(26f, 62f), pants);
-            _ui.Image(root.transform, "LeftBoot", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(-18f, -105f), new Vector2(28f, 16f), boots);
-            _ui.Image(root.transform, "RightBoot", _ui.WhiteSprite, Vector2.one * 0.5f, new Vector2(18f, -105f), new Vector2(28f, 16f), boots);
+            // AI-generated portrait is a Resources asset, so it is included in
+            // standalone players just like the main-menu artwork. RawImage
+            // avoids creating a runtime sprite from an imported texture.
+            var portraitRect = _ui.Rect(root.transform, "AI_InventoryPlayer", Vector2.one * 0.5f,
+                new Vector2(0f, -20f), new Vector2(210f, 280f));
+            var portrait = portraitRect.gameObject.AddComponent<RawImage>();
+            portrait.texture = Resources.Load<Texture2D>("UI/InventoryPlayer");
+            portrait.color = portrait.texture != null ? Color.white : new Color(0.055f, 0.085f, 0.12f, 1f);
+            portrait.raycastTarget = false;
         }
 
         void RefreshInventoryGrid()
