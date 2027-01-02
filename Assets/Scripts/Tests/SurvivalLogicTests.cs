@@ -107,15 +107,21 @@ namespace LestingCraft
         {
             Check(errors, OreDatabase.Defs.Length == 20, "exactly twenty ore definitions are required");
             bool uniqueOres = true;
+            bool veinTablesMatch = OreVeinGenerator.Count == OreDatabase.Defs.Length;
             for (int i = 0; i < OreDatabase.Defs.Length; i++)
             {
                 var ore = OreDatabase.Defs[i];
+                var vein = OreVeinGenerator.Get(i);
+                if (vein.block != ore.block || vein.rarity != ore.rarity ||
+                    vein.minDepth != ore.minDepth || vein.maxDepth != ore.maxDepth)
+                    veinTablesMatch = false;
                 if (ItemDatabase.GetBlockItem((byte)ore.block) == ItemId.None || !FurnaceRecipes.Get(ItemDatabase.GetBlockItem((byte)ore.block)).HasValue)
                     uniqueOres = false;
                 for (int j = i + 1; j < OreDatabase.Defs.Length; j++)
                     if (ore.block == OreDatabase.Defs[j].block) uniqueOres = false;
             }
             Check(errors, uniqueOres, "every ore needs a distinct block, drop and smelting path");
+            Check(errors, veinTablesMatch, "Burst vein parameters must match the ore metadata table");
             Check(errors, BlockGameplay.CanMine((byte)BlockType.IronOre, new ItemStack(ItemId.WoodenPickaxe), out _), "wood pickaxe should mine iron ore");
             Check(errors, !BlockGameplay.CanMine((byte)BlockType.NickelOre, new ItemStack(ItemId.StonePickaxe), out _), "nickel ore should require a higher-tier pickaxe");
             Check(errors, BlockGameplay.CanMine((byte)BlockType.NickelOre, new ItemStack(ItemId.IronPickaxe), out _), "iron pickaxe should mine nickel ore");

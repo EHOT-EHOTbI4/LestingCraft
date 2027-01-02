@@ -88,6 +88,68 @@ namespace LestingCraft
             return definition.HasValue ? definition.Value.hardness : 0f;
         }
 
+        // Kept as a managed convenience API for gameplay and tests. Terrain
+        // generation calls OreVeinGenerator directly so Burst never has to
+        // compile this string-bearing metadata table.
+        public static bool TryGetVeinBlock(int wx, int y, int wz, int seed, out byte block)
+        {
+            return OreVeinGenerator.TryGetVeinBlock(wx, y, wz, seed, out block);
+        }
+    }
+
+    // Blittable, numeric-only view of the vein parameters. OreDefinition also
+    // carries display strings for the inventory; keeping those strings out of
+    // this type is required by the Burst terrain job.
+    public struct OreVeinDefinition
+    {
+        public BlockType block;
+        public OreRarity rarity;
+        public int minDepth;
+        public int maxDepth;
+
+        public OreVeinDefinition(BlockType block, OreRarity rarity, int minDepth, int maxDepth)
+        {
+            this.block = block;
+            this.rarity = rarity;
+            this.minDepth = minDepth;
+            this.maxDepth = maxDepth;
+        }
+    }
+
+    // Pure Burst-friendly vein field. The values mirror OreDatabase.Defs;
+    // SurvivalLogicTests checks the two tables stay in sync.
+    public static class OreVeinGenerator
+    {
+        public const int Count = 20;
+
+        public static OreVeinDefinition Get(int index)
+        {
+            switch (index)
+            {
+                case 0: return new OreVeinDefinition(BlockType.IronOre, OreRarity.Common, 5, 80);
+                case 1: return new OreVeinDefinition(BlockType.CopperOre, OreRarity.Common, 8, 90);
+                case 2: return new OreVeinDefinition(BlockType.GoldOre, OreRarity.Rare, 5, 35);
+                case 3: return new OreVeinDefinition(BlockType.SilverOre, OreRarity.Uncommon, 20, 100);
+                case 4: return new OreVeinDefinition(BlockType.TinOre, OreRarity.Uncommon, 10, 70);
+                case 5: return new OreVeinDefinition(BlockType.LeadOre, OreRarity.Uncommon, 15, 90);
+                case 6: return new OreVeinDefinition(BlockType.ZincOre, OreRarity.Uncommon, 10, 80);
+                case 7: return new OreVeinDefinition(BlockType.NickelOre, OreRarity.Rare, 25, 110);
+                case 8: return new OreVeinDefinition(BlockType.CobaltOre, OreRarity.Rare, 35, 130);
+                case 9: return new OreVeinDefinition(BlockType.ChromiteOre, OreRarity.Rare, 30, 120);
+                case 10: return new OreVeinDefinition(BlockType.ManganeseOre, OreRarity.Uncommon, 20, 100);
+                case 11: return new OreVeinDefinition(BlockType.BauxiteOre, OreRarity.Common, 5, 60);
+                case 12: return new OreVeinDefinition(BlockType.TitaniumOre, OreRarity.Rare, 40, 150);
+                case 13: return new OreVeinDefinition(BlockType.TungstenOre, OreRarity.VeryRare, 60, 180);
+                case 14: return new OreVeinDefinition(BlockType.MolybdenumOre, OreRarity.VeryRare, 50, 160);
+                case 15: return new OreVeinDefinition(BlockType.UraniumOre, OreRarity.VeryRare, 70, 190);
+                case 16: return new OreVeinDefinition(BlockType.PlatinumOre, OreRarity.VeryRare, 80, 200);
+                case 17: return new OreVeinDefinition(BlockType.PalladiumOre, OreRarity.VeryRare, 90, 210);
+                case 18: return new OreVeinDefinition(BlockType.AntimonyOre, OreRarity.Uncommon, 15, 100);
+                case 19: return new OreVeinDefinition(BlockType.MercuryOre, OreRarity.Rare, 60, 180);
+                default: return new OreVeinDefinition(BlockType.Air, OreRarity.Common, 0, 0);
+            }
+        }
+
         // A vein is selected in 3x3x3 cells. The shared noise makes clusters,
         // while depth and rarity gates prevent every ore from appearing everywhere.
         public static bool TryGetVeinBlock(int wx, int y, int wz, int seed, out byte block)
@@ -104,7 +166,7 @@ namespace LestingCraft
             uint roll = (hash >> 8) & 255u;
             for (int i = 0; i < Count; i++)
             {
-                var definition = Defs[(start + i) % Count];
+                var definition = Get((start + i) % Count);
                 if (y < definition.minDepth || y > definition.maxDepth) continue;
                 float threshold = definition.rarity == OreRarity.Common ? 0.34f :
                     definition.rarity == OreRarity.Uncommon ? 0.46f :

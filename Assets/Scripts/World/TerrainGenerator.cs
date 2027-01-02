@@ -316,7 +316,7 @@ namespace LestingCraft
                 {
                     block = CaveGenerator.GetBlock(wx, y, wz, h, seed, caveColumn, block);
                     if (block != (byte)BlockType.Air && block != (byte)BlockType.Water && y < h - 2 &&
-                        OreDatabase.TryGetVeinBlock(wx, y, wz, seed, out byte oreBlock)) block = oreBlock;
+                        OreVeinGenerator.TryGetVeinBlock(wx, y, wz, seed, out byte oreBlock)) block = oreBlock;
                 }
                 voxels[HaloIndex(lx, y, lz, W2, D2)] = block;
             }
