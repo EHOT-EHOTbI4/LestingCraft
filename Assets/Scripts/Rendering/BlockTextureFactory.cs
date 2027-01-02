@@ -84,8 +84,8 @@ namespace LestingCraft
                     {
                         if (block == BlockType.Torch)
                         {
-                            float stick = Mathf.Abs(u - 0.5f) < 0.055f && v < 0.70f;
-                            float flame = ((u - 0.5f) * (u - 0.5f) / 0.018f +
+                            bool stick = Mathf.Abs(u - 0.5f) < 0.055f && v < 0.70f;
+                            bool flame = ((u - 0.5f) * (u - 0.5f) / 0.018f +
                                 (v - 0.80f) * (v - 0.80f) / 0.035f) < 1f;
                             cutout = !stick && !flame;
                             col = stick ? new Color(0.42f, 0.25f, 0.10f) :
