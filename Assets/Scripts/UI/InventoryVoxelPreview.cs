@@ -76,17 +76,23 @@ namespace LestingCraft
         public string RenderAudit()
         {
             if (_camera == null || _texture == null) return "unavailable";
-            RenderNow();
             int variedPixels = 0;
+            Color32[] pixels = null;
             RenderTexture previous = RenderTexture.active;
             Texture2D copy = null;
+            bool cameraWasEnabled = _camera.enabled;
             try
             {
+                // Force one explicit render with an enabled camera. This is
+                // diagnostic only; normal rendering remains URP-driven.
+                _camera.enabled = true;
+                _camera.targetTexture = _texture;
+                _camera.Render();
                 RenderTexture.active = _texture;
                 copy = new Texture2D(_texture.width, _texture.height, TextureFormat.RGBA32, false);
                 copy.ReadPixels(new Rect(0, 0, _texture.width, _texture.height), 0, 0);
                 copy.Apply();
-                Color32[] pixels = copy.GetPixels32();
+                pixels = copy.GetPixels32();
                 if (pixels.Length > 0)
                 {
                     Color32 reference = pixels[0];
@@ -101,18 +107,32 @@ namespace LestingCraft
             }
             finally
             {
+                _camera.enabled = cameraWasEnabled;
                 RenderTexture.active = previous;
                 if (copy != null) Object.Destroy(copy);
             }
+            if (pixels != null)
+                System.IO.File.WriteAllBytes("voxel_preview_render.png",
+                    PngEncoder.EncodePNG(_texture.width, _texture.height, pixels));
             var renderers = _rig != null ? _rig.GetComponentsInChildren<MeshRenderer>() : new MeshRenderer[0];
             int enabledMeshes = 0;
             for (int i = 0; i < renderers.Length; i++) if (renderers[i] != null && renderers[i].enabled) enabledMeshes++;
+            string modelInfo = "";
+            if (renderers.Length > 0 && renderers[0] != null)
+            {
+                var renderer = renderers[0];
+                modelInfo = ",model=" + renderer.transform.position +
+                    ",active=" + renderer.gameObject.activeInHierarchy + ",layer=" + renderer.gameObject.layer +
+                    ",shader=" + (renderer.sharedMaterial != null && renderer.sharedMaterial.shader != null
+                        ? renderer.sharedMaterial.shader.name : "null");
+            }
             var cameraData = _camera.GetUniversalAdditionalCameraData();
             return "meshes=" + renderers.Length + ",enabledMeshes=" + enabledMeshes +
                 ",variedPixels=" + variedPixels + ",output=" +
                 (cameraData != null ? CameraOutputDiagnostic(cameraData) : "none") +
                 ",msaa=" + _texture.antiAliasing + ",camera=" + _camera.transform.position +
-                ",mask=" + _camera.cullingMask;
+                ",forward=" + _camera.transform.forward + ",enabled=" + _camera.enabled +
+                ",target=" + (_camera.targetTexture != null) + ",mask=" + _camera.cullingMask + modelInfo;
         }
 
         void BuildModel()
@@ -208,6 +228,8 @@ namespace LestingCraft
             _camera.clearFlags = CameraClearFlags.SolidColor;
             _camera.backgroundColor = new Color(0.055f, 0.085f, 0.12f, 1f);
             _camera.orthographic = true;
+            _camera.allowHDR = false;
+            _camera.allowMSAA = false;
             _camera.orthographicSize = 1.25f;
             _camera.nearClipPlane = 0.05f;
             _camera.farClipPlane = 100f;
