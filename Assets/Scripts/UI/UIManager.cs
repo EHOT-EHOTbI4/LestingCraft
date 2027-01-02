@@ -44,12 +44,12 @@ namespace LestingCraft
 
         readonly List<TMP_Text> _allTexts = new List<TMP_Text>();
         readonly List<Texture2D> _ownedTextures = new List<Texture2D>();
-        readonly List<Sprite> _ownedSprites = new List<Sprite>();
         TMP_FontAsset _font;
         BlockInteraction _interaction;
         readonly Dictionary<CanvasGroup, Coroutine> _fades = new Dictionary<CanvasGroup, Coroutine>();
 
-        Sprite _roundedWhite, _roundedDark, _aiButtonSprite;
+        Sprite _roundedWhite, _roundedDark;
+        Texture2D _aiButtonTexture;
         Texture2D _blurTexture;
 
         public bool MenuVisible => _mainMenuGroup != null && _mainMenuGroup.alpha > 0.5f;
@@ -74,9 +74,6 @@ namespace LestingCraft
 
         void OnDestroy()
         {
-            foreach (var sprite in _ownedSprites)
-                if (sprite != null) Destroy(sprite);
-            _ownedSprites.Clear();
             foreach (var texture in _ownedTextures)
                 if (texture != null) Destroy(texture);
             _ownedTextures.Clear();
@@ -107,17 +104,7 @@ namespace LestingCraft
         {
             _roundedWhite = MakeRoundedSprite(128, 6, Color.white);
             _roundedDark = MakeRoundedSprite(128, 6, new Color(0.12f, 0.14f, 0.20f, 0.75f));
-            _aiButtonSprite = LoadAIButtonSprite() ?? _roundedWhite;
-        }
-
-        Sprite LoadAIButtonSprite()
-        {
-            var texture = Resources.Load<Texture2D>("UI/Buttons/button_background");
-            if (texture == null) return null;
-            var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
-                new Vector2(0.5f, 0.5f), 100f);
-            _ownedSprites.Add(sprite);
-            return sprite;
+            _aiButtonTexture = Resources.Load<Texture2D>("UI/Buttons/button_background");
         }
 
         Sprite MakeRoundedSprite(int size, int radius, Color color)
@@ -499,14 +486,14 @@ namespace LestingCraft
             // Image and TextMeshProUGUI are separate Graphics. Keeping the
             // label on a child avoids adding two Graphic components to one
             // GameObject and gives the button a reliable hit target.
-            var go = new GameObject("Button", typeof(RectTransform), typeof(Image), typeof(Button));
+            var go = new GameObject("Button", typeof(RectTransform), typeof(RawImage), typeof(Button));
             go.transform.SetParent(parent, false);
             var r = (RectTransform)go.transform;
             r.anchorMin = anchor; r.anchorMax = anchor;
             r.pivot = new Vector2(0.5f, 0.5f);
             r.sizeDelta = size;
-            var img = go.GetComponent<Image>();
-            img.sprite = _aiButtonSprite;
+            var img = go.GetComponent<RawImage>();
+            img.texture = _aiButtonTexture != null ? _aiButtonTexture : _roundedWhite.texture;
             img.color = color;
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;

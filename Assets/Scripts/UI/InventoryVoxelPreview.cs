@@ -32,7 +32,7 @@ namespace LestingCraft
             _texture = new RenderTexture(256, 340, 24, RenderTextureFormat.ARGB32)
             {
                 name = "InventoryVoxelPreviewTexture",
-                antiAliasing = 4,
+                antiAliasing = 1,
                 filterMode = FilterMode.Bilinear
             };
             _texture.Create();
@@ -100,9 +100,15 @@ namespace LestingCraft
                 RenderTexture.active = previous;
                 if (copy != null) Object.Destroy(copy);
             }
-            int meshes = _rig != null ? _rig.GetComponentsInChildren<MeshRenderer>().Length : 0;
-            return "meshes=" + meshes + ",variedPixels=" + variedPixels +
-                ",camera=" + _camera.transform.position + ",mask=" + _camera.cullingMask;
+            var renderers = _rig != null ? _rig.GetComponentsInChildren<MeshRenderer>() : new MeshRenderer[0];
+            int enabledMeshes = 0;
+            for (int i = 0; i < renderers.Length; i++) if (renderers[i] != null && renderers[i].enabled) enabledMeshes++;
+            var cameraData = _camera.GetUniversalAdditionalCameraData();
+            return "meshes=" + renderers.Length + ",enabledMeshes=" + enabledMeshes +
+                ",variedPixels=" + variedPixels + ",output=" +
+                (cameraData != null ? cameraData.cameraOutput.ToString() : "none") +
+                ",msaa=" + _texture.antiAliasing + ",camera=" + _camera.transform.position +
+                ",mask=" + _camera.cullingMask;
         }
 
         void BuildModel()
@@ -192,7 +198,11 @@ namespace LestingCraft
                 new Vector3(0f, 1.0f, 0f) - _camera.transform.localPosition, Vector3.up);
             _camera.enabled = false;
             var cameraData = _camera.GetUniversalAdditionalCameraData();
-            if (cameraData != null) cameraData.volumeLayerMask = 0;
+            if (cameraData != null)
+            {
+                cameraData.cameraOutput = CameraOutput.Texture;
+                cameraData.volumeLayerMask = 0;
+            }
         }
 
         void BuildLights()

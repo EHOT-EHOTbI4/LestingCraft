@@ -432,6 +432,11 @@ namespace LestingCraft
 
         public string RuntimeStateDiagnostic()
         {
+            var buttonTexture = Resources.Load<Texture2D>("UI/Buttons/button_background");
+            var heartTexture = Resources.Load<Texture2D>("UI/Icons/heart_full");
+            string assetAudit = ",assets=button:" +
+                (buttonTexture != null ? buttonTexture.width + "x" + buttonTexture.height : "null") +
+                ",heart:" + (heartTexture != null ? heartTexture.width + "x" + heartTexture.height : "null");
             string voxelAudit = "";
             if (_inventoryRoot != null && _inventoryRoot.activeInHierarchy && _inventoryPanel != null)
             {
@@ -445,7 +450,7 @@ namespace LestingCraft
                 ",inventory=" + (_inventoryRoot != null && _inventoryRoot.activeInHierarchy) +
                 ",crafting=" + (_craftingRoot != null && _craftingRoot.activeInHierarchy) +
                 ",chat=" + (_chatRoot != null && _chatRoot.activeInHierarchy) +
-                ",built=" + _built + voxelAudit;
+                ",built=" + _built + assetAudit + voxelAudit;
         }
 
         // Runs in the standalone screenshot runner before that runner hides the

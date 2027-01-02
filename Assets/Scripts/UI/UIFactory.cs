@@ -14,7 +14,8 @@ namespace LestingCraft
     {
         public readonly List<Texture2D> OwnedTextures = new List<Texture2D>();
         public readonly List<Sprite> OwnedSprites = new List<Sprite>();
-        Sprite _panelSprite, _slotSprite, _whiteSprite, _buttonSprite;
+        Sprite _panelSprite, _slotSprite, _whiteSprite;
+        Texture2D _buttonTexture;
         TMP_FontAsset _font;
 
         public static readonly Color PanelColor = new Color(0.035f, 0.055f, 0.085f, 0.78f);
@@ -30,18 +31,8 @@ namespace LestingCraft
             _panelSprite = MakeRounded(128, 6, Color.white);
             _slotSprite = MakeRounded(64, 6, Color.white);
             _whiteSprite = MakeRounded(32, 2, Color.white);
-            _buttonSprite = LoadButtonSprite() ?? _slotSprite;
+            _buttonTexture = Resources.Load<Texture2D>("UI/Buttons/button_background");
             _font = LoadDefaultFont();
-        }
-
-        Sprite LoadButtonSprite()
-        {
-            var texture = Resources.Load<Texture2D>("UI/Buttons/button_background");
-            if (texture == null) return null;
-            var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
-                new Vector2(0.5f, 0.5f), 100f);
-            OwnedSprites.Add(sprite);
-            return sprite;
         }
 
         public static string FontDiagnostic { get; private set; } = "";
@@ -187,8 +178,9 @@ namespace LestingCraft
         {
             color = new Color(color.r, color.g, color.b, Mathf.Min(color.a, 0.82f));
             var rect = Rect(parent, "Button_" + label, anchor, position, size);
-            var image = rect.gameObject.AddComponent<Image>();
-            image.sprite = _buttonSprite; image.color = color; image.raycastTarget = true;
+            var image = rect.gameObject.AddComponent<RawImage>();
+            image.texture = _buttonTexture != null ? _buttonTexture : _slotSprite.texture;
+            image.color = color; image.raycastTarget = true;
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             // Keep the explicit fill instead of relying on a second color tint.
