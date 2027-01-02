@@ -314,10 +314,20 @@ namespace LestingCraft
 
         Material MakeMaterial(Color color)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Diffuse");
-            if (shader == null) return null;
-            var material = new Material(shader) { name = "LC_InventoryVoxelMaterial" };
+            // The Resources material keeps the URP shader alive in standalone
+            // builds. Runtime Shader.Find alone can otherwise fall back to a
+            // legacy shader which URP does not draw.
+            var template = Resources.Load<Material>("LC/Mat_InventoryVoxel");
+            Material material = template != null && template.shader != null
+                ? Object.Instantiate(template) : null;
+            if (material == null)
+            {
+                Shader shader = Shader.Find("LestingCraft/InventoryVoxel");
+                if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+                if (shader != null) material = new Material(shader);
+            }
+            if (material == null) return null;
+            material.name = "LC_InventoryVoxelMaterial";
             if (material.HasProperty("_Color")) material.SetColor("_Color", color);
             if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
             _materials.Add(material);

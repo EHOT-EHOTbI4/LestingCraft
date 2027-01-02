@@ -394,7 +394,8 @@ namespace LestingCraft.Editor
                 "Assets/Shaders/VoxelTerrain.shader",
                 "Assets/Shaders/VoxelLeaves.shader",
                 "Assets/Shaders/VoxelWater.shader",
-                "Assets/Shaders/SkyboxPartlyCloudy.shader"
+                "Assets/Shaders/SkyboxPartlyCloudy.shader",
+                "Assets/Shaders/InventoryVoxel.shader"
             };
             var shaders = new List<Shader>();
             foreach (var path in paths)
@@ -467,6 +468,8 @@ namespace LestingCraft.Editor
                 "Assets/Shaders/VoxelWater.shader");
             CreateMaterialIfMissing("Assets/Resources/LC/Mat_Sky.mat",
                 "Assets/Shaders/SkyboxPartlyCloudy.shader");
+            CreateMaterialIfMissing("Assets/Resources/LC/Mat_InventoryVoxel.mat",
+                "Assets/Shaders/InventoryVoxel.shader");
         }
 
         static void CreateMaterialIfMissing(string matPath, string shaderPath)
