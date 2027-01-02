@@ -260,9 +260,9 @@ namespace LestingCraft
             _camera.orthographicSize = 1.25f;
             _camera.nearClipPlane = 0.05f;
             _camera.farClipPlane = 100f;
-            // The rig is outside the world camera's far plane. Using all
-            // layers here also works in projects where layer 31 has no name.
-            _camera.cullingMask = ~0;
+            // Render only the preview model. Layer 31 is addressed by bit even
+            // when it has no name, and the world must never leak into the target.
+            _camera.cullingMask = 1 << PreviewLayer;
             _camera.targetTexture = _texture;
             _camera.transform.localPosition = new Vector3(3.2f, 2.3f, 5.5f);
             _camera.transform.localRotation = Quaternion.LookRotation(
@@ -294,7 +294,9 @@ namespace LestingCraft
             light.color = color;
             light.intensity = intensity;
             light.shadows = LightShadows.None;
-            light.cullingMask = ~0;
+            // Directional lights affect every camera unless their layer mask is
+            // restricted. Keep these preview lights out of gameplay rendering.
+            light.cullingMask = 1 << PreviewLayer;
         }
 
         void Cube(string name, Transform parent, Vector3 position, Vector3 scale, Color color)
